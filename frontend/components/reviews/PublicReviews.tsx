@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, ChevronLeft, ChevronRight, MessageSquareQuote, Quote, Star } from 'lucide-react';
 import { cn } from '@/utils/cn';
@@ -14,10 +14,9 @@ import { StarDisplay } from './ReviewStars';
  * reviews the section hides itself or, where it is the page's subject, says so.
  */
 export function PublicReviews({ hideWhenEmpty = false, className }: { hideWhenEmpty?: boolean; className?: string }) {
-  const [sort, setSort] = useState<'newest' | 'rating'>('newest');
   const query = useQuery({
-    queryKey: ['reviews', 'public', sort],
-    queryFn: async () => (await reviewsApi.publicList({ sort, limit: 12 })).data,
+    queryKey: ['reviews', 'public', 'newest'],
+    queryFn: async () => (await reviewsApi.publicList({ sort: 'newest', limit: 12 })).data,
     staleTime: 60_000,
   });
 
@@ -47,22 +46,6 @@ export function PublicReviews({ hideWhenEmpty = false, className }: { hideWhenEm
       <div className="flex flex-col gap-6">
         <RatingSummary stats={stats} />
         <div className="min-w-0">
-          <div className="mb-3 flex items-center justify-end gap-1" role="group" aria-label="Sort reviews">
-            {(['newest', 'rating'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={sort === value}
-                onClick={() => setSort(value)}
-                className={cn(
-                  'min-h-9 rounded-lg px-3 text-xs font-semibold transition',
-                  sort === value ? 'bg-surface-elevated text-foreground shadow-card' : 'text-muted hover:text-foreground',
-                )}
-              >
-                {value === 'newest' ? 'Newest' : 'Highest rated'}
-              </button>
-            ))}
-          </div>
           <ReviewCarousel reviews={reviews} />
         </div>
       </div>
@@ -71,20 +54,19 @@ export function PublicReviews({ hideWhenEmpty = false, className }: { hideWhenEm
 }
 
 /**
- * The section's frame, on the home page's shared emerald panel (it follows the theme): the heading
- * on the left, a quote bubble with a star on the right, and the content below.
+ * The section's frame, on the home page's shared panel (it follows the theme): the heading, then
+ * the content below.
  */
 function PublicShell({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <section aria-labelledby="public-reviews-title" className={cn('w-full', className)}>
       <div className="mk-panel relative overflow-hidden rounded-[2rem] px-5 py-9 sm:px-10 sm:py-11 lg:px-12">
-        <ReviewsArt className="pointer-events-none absolute right-6 top-6 hidden h-44 w-56 lg:right-14 lg:top-8 lg:block lg:h-56 lg:w-72" />
         <div className="relative max-w-2xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-accent-2/40 bg-accent/15 px-3.5 py-1.5 text-sm font-bold uppercase tracking-wide text-foreground">
-            <Star aria-hidden className="h-4 w-4 fill-accent-2 text-accent-2" /> Reviews
+          <p className="mk-eyebrow inline-flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-accent-2 sm:text-sm">
+            <span aria-hidden className="h-0.5 w-10 shrink-0 rounded-full bg-current" /> Reviews
           </p>
-          <h2 id="public-reviews-title" className="mt-4 text-balance text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-[44px]">
-            What Our <span className="text-accent-2">Users Say</span>
+          <h2 id="public-reviews-title" className="mk-title mt-4 text-balance text-[30px] font-extrabold leading-[1.1] tracking-[-0.01em] text-foreground sm:text-[42px]">
+            What Our <span className="mk-mark">Users Say</span>
           </h2>
           <p className="mt-3 text-[15px] text-foreground-soft sm:text-[17px]">Real feedback from people using Media Tool — approved reviews only.</p>
         </div>
@@ -114,34 +96,6 @@ function Laurel({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** A glossy quote bubble with a star on its corner, on an orbit ring (decorative). */
-function ReviewsArt({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 300 230" className={className} fill="none">
-      <defs>
-        <linearGradient id="rv-bubble" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" style={{ stopColor: 'var(--accent-2)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--accent)' }} />
-        </linearGradient>
-        <linearGradient id="rv-star" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fde047" />
-          <stop offset="1" stopColor="#f59e0b" />
-        </linearGradient>
-      </defs>
-      {/* Orbit, behind and in front of the bubble */}
-      <ellipse cx="150" cy="168" rx="128" ry="34" style={{ stroke: 'var(--accent-2)' }} strokeWidth="3" opacity="0.35" />
-      {/* Bubble */}
-      <path d="M86 40 Q86 22 104 22 L206 22 Q224 22 224 40 L224 132 Q224 150 206 150 L132 150 L100 182 L106 150 L104 150 Q86 150 86 132 Z" fill="url(#rv-bubble)" />
-      <path d="M96 34 Q96 30 104 30 L196 30" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="5" strokeLinecap="round" />
-      {/* The quote marks */}
-      <path d="M122 74 Q122 62 136 60 L136 70 Q130 72 130 80 L140 80 L140 102 L120 102 Z M160 74 Q160 62 174 60 L174 70 Q168 72 168 80 L178 80 L178 102 L158 102 Z" fill="#ffffff" />
-      {/* Star */}
-      <path d="M232 6 L242 28 L266 30 L248 46 L254 70 L232 58 L210 70 L216 46 L198 30 L222 28 Z" fill="url(#rv-star)" stroke="#fef3c7" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M150 202 C 230 200, 278 186, 278 168" style={{ stroke: 'var(--accent-2)' }} strokeWidth="3.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function RatingSummary({ stats }: { stats: PublicReviewStats }) {
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10 lg:max-w-3xl">
@@ -165,7 +119,7 @@ function RatingSummary({ stats }: { stats: PublicReviewStats }) {
           return (
             <li key={star} className="flex items-center gap-3 text-sm" aria-label={`${star} stars: ${count} (${pct}%)`}>
               <span className="w-3 text-right font-semibold tabular-nums text-foreground">{star}</span>
-              <Star aria-hidden className="h-4 w-4 fill-amber-400 text-amber-400" />
+              <Star aria-hidden className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" />
               <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-border">
                 {/* At least a sliver, so an empty row still reads as a bar. */}
                 <span className="block h-full rounded-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-700" style={{ width: `${Math.max(pct, 2)}%` }} />
@@ -238,7 +192,7 @@ export function ReviewCard({ review }: { review: PublicReview }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{review.displayName}</p>
           {review.verified && (
-            <p className="flex items-center gap-1 text-xs font-medium text-emerald-500">
+            <p className="flex items-center gap-1 text-xs font-medium text-[#266569]">
               <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
               Verified User
             </p>

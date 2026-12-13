@@ -2610,3 +2610,425 @@ html:has(.mk-root) {
 }
 :root[data-motion='reduce'] .kl-float, :root[data-motion='reduce'] .kl-speaking, :root[data-motion='reduce'] .kl-wave { animation: none; }
 :root[data-motion='reduce'] .kl-burst { display: none; }
+
+/* ===========================================================================
+   Home page theme. Only the home page (app/page.tsx) renders MarketingShell
+   with variant="home", which adds .mk-home to .mk-root — every rule here is
+   scoped to it, so the other public pages and the app are untouched.
+   Light in both themes (the theme switch is hidden here). White and warm cream
+   (#FBF6F3) sections, near-black type, and three colours:
+     - sky blue #6BB3E2 (primary): main buttons, the hero's pill and shape, the
+       current nav link — always with dark navy type, as white on it is too faint;
+     - deep teal #266569 (secondary): key words in headings, eyebrows, icons,
+       checks, secondary buttons — dark enough to read as text on white;
+     - amber #F59E0B: small touches only — eyebrow lines, stars, the crown.
+   Selectors start with `:root .mk-home` to outrank the site's light/dark rules.
+=========================================================================== */
+:root .mk-root.mk-home {
+  --mk-blue: #6bb3e2;
+  --mk-blue-light: #8cc6ec;
+  --mk-blue-dark: #4a9fd6;
+  --mk-blue-ink: #0b2638;
+  --mk-teal: #266569;
+  --mk-teal-light: #3a8a8f;
+  --mk-amber: #f59e0b;
+  --mk-cream: #fbf6f3;
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-hover: #f2f8fc;
+  --border: #ece6df;
+  --border-strong: #dcd4ca;
+  --foreground: #111417;
+  --foreground-soft: #3d4246;
+  --muted: #555b60;
+  --subtle: #737a80;
+  --accent: #6bb3e2;
+  --accent-hover: #4a9fd6;
+  --accent-2: #266569;
+  /* Anything on the blue reads in white: text and icons alike. */
+  --accent-foreground: #ffffff;
+  --danger: #dc3b41;
+  --success: #266569;
+  --warning: #b45309;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --glass: rgba(255, 255, 255, 0.9);
+  --glow: rgba(107, 179, 226, 0.18);
+  --mk-hairline: rgba(17, 20, 23, 0.08);
+  --mk-faint: rgba(107, 179, 226, 0.05);
+  --mk-faint-strong: rgba(107, 179, 226, 0.08);
+  --mk-track: rgba(17, 20, 23, 0.08);
+  --mk-sunken: #fbf6f3;
+  --mk-panel: #ffffff;
+  --mk-header-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  /* The shared panels (Highlights, Features, Media, Documents, Classes, Reviews, FAQ, footer). */
+  --mk-panel-bg:
+    radial-gradient(45% 60% at 92% 8%, rgba(107, 179, 226, 0.1), transparent 70%),
+    radial-gradient(40% 55% at 4% 100%, rgba(245, 158, 11, 0.05), transparent 70%),
+    linear-gradient(135deg, #ffffff 0%, #fdfaf8 55%, #fbf6f3 100%);
+  --mk-panel-border: #ece6df;
+  --mk-panel-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  --mk-panel-deep: #fbf6f3;
+  /* Footer wave and the cap-on-books art (MarketingShell, visuals.tsx). */
+  --ft-wave-1: #8cc6ec;
+  --ft-wave-2: #6bb3e2;
+  --ft-wave-line: #266569;
+  --gc-1: #266569;
+  --gc-2: #3a8a8f;
+  --gc-3: #8cc6ec;
+  --gc-4: #6bb3e2;
+  --gc-5: #1d4f52;
+  --gc-6: #4a9fd6;
+  --gc-page: #fbf6f3;
+  --gc-tassel: #f59e0b;
+  --gc-tassel-2: #d97706;
+  color-scheme: light;
+}
+/* The page behind the content (overscroll, short pages): white. */
+:root:has(.mk-root.mk-home) {
+  background-color: #ffffff;
+  color-scheme: light;
+}
+:root .mk-home::before { opacity: 0; }
+
+/* The page is light whatever the theme, so the light/dark switch would do nothing here. */
+:root .mk-home .theme-switch { display: none; }
+
+/* ---- Header: white, a hairline underneath, the current link in a blue pill ---- */
+:root .mk-home > header {
+  background-color: #ffffff;
+  border-bottom-color: var(--border);
+}
+:root .mk-home .mk-nav {
+  border-color: var(--border);
+  background: #ffffff;
+  box-shadow: none;
+}
+:root .mk-home .mk-nav-indicator {
+  background: rgba(107, 179, 226, 0.16);
+  box-shadow: inset 0 0 0 1.5px var(--mk-blue);
+}
+:root .mk-home .mk-nav a:hover,
+:root .mk-home #mk-mobile-menu a:not(.btn-primary):hover { color: var(--mk-teal); }
+:root .mk-home #mk-mobile-menu a[aria-current] { background-color: rgba(107, 179, 226, 0.16); }
+
+/* The logo's tile in blue and teal on this page (components/brand/Logo.tsx keeps its own colours elsewhere). */
+:root .mk-home #logo-tile stop:nth-child(1) { stop-color: #8cc6ec; }
+:root .mk-home #logo-tile stop:nth-child(2) { stop-color: #6bb3e2; }
+:root .mk-home #logo-tile stop:nth-child(3) { stop-color: #266569; }
+:root .mk-home svg[aria-label='media_tool'] path[fill='#047857'] { fill: #266569; }
+
+/* ---- Buttons: blue with navy type; secondary in a teal outline ---- */
+:root .mk-home .btn-primary {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(11, 38, 56, 0.35);
+  background-image: linear-gradient(180deg, #8cc6ec 0%, #6bb3e2 100%);
+  box-shadow: 0 0 0 1px rgba(74, 159, 214, 0.6), 0 4px 12px -4px rgba(74, 159, 214, 0.5);
+  transition: transform 0.2s var(--ease-out), box-shadow 0.25s ease-out, filter 0.25s ease-out;
+}
+@media (hover: hover) {
+  :root .mk-home .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: none;
+    background-image: linear-gradient(180deg, #6bb3e2 0%, #4a9fd6 100%);
+    box-shadow: 0 0 0 1px rgba(74, 159, 214, 0.8), 0 6px 16px -6px rgba(74, 159, 214, 0.55);
+  }
+}
+:root .mk-home .mk-sheen::after {
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+}
+:root .mk-home .mk-btn-ghost {
+  border: 1.5px solid var(--mk-teal);
+  background: #ffffff;
+  color: var(--mk-teal);
+  box-shadow: none;
+  transition: background-color 0.25s ease-out, color 0.25s ease-out;
+}
+:root .mk-home .mk-btn-ghost:hover {
+  background: var(--mk-teal);
+  color: #ffffff;
+}
+
+/* ---- Type: a teal eyebrow after an amber line, a near-black uppercase heading whose key
+   words are teal, and dark grey body copy. ---- */
+:root .mk-home .mk-eyebrow { color: var(--mk-teal); }
+:root .mk-home .mk-eyebrow > span[aria-hidden] {
+  width: 2.5rem;
+  height: 2px;
+  background: var(--mk-amber);
+}
+:root .mk-home .mk-title {
+  color: #111417;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+}
+:root .mk-home .mk-mark,
+:root .mk-home .mk-text-gradient,
+:root .mk-home .mk-title span.text-accent-2 {
+  color: var(--mk-teal);
+  -webkit-text-fill-color: currentColor;
+  background: none;
+}
+:root .mk-home :is(p, a, li, span:not(:has(svg))).text-accent-2:not(.mk-eyebrow),
+:root .mk-home :is(p, a, li, span:not(:has(svg))).text-accent { color: var(--mk-teal); }
+
+/* ---- Surfaces: sections alternate white and cream, edge to edge; panels take the other ---- */
+:root .mk-home #main-content > section:nth-of-type(even),
+:root .mk-home #main-content > section.mk-band { background-color: var(--mk-cream); }
+:root .mk-home #main-content > section:nth-of-type(even) .mk-panel { background: #ffffff; }
+:root .mk-home .mk-panel { box-shadow: var(--mk-panel-shadow); }
+
+:root .mk-home .mk-band {
+  background:
+    linear-gradient(90deg, transparent, rgba(38, 101, 105, 0.16), transparent) top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(38, 101, 105, 0.16), transparent) bottom / 100% 1px no-repeat,
+    var(--mk-cream);
+}
+:root .mk-home .mk-games-glow {
+  background:
+    radial-gradient(40% 50% at 85% 40%, rgba(107, 179, 226, 0.14), transparent 70%),
+    radial-gradient(30% 40% at 60% 95%, rgba(245, 158, 11, 0.07), transparent 70%);
+}
+:root .mk-home .mk-kid-panel {
+  border-color: var(--border);
+  background: linear-gradient(135deg, #ffffff 0%, #fbf6f3 100%);
+  box-shadow: var(--mk-panel-shadow);
+}
+:root .mk-home .mk-kid-glow {
+  opacity: 1;
+  background:
+    radial-gradient(40% 45% at 10% 10%, rgba(245, 158, 11, 0.1), transparent 70%),
+    radial-gradient(40% 50% at 95% 90%, rgba(107, 179, 226, 0.14), transparent 70%);
+}
+:root .mk-home .mk-cta {
+  border-color: var(--border);
+  background:
+    radial-gradient(45% 70% at 15% 0%, rgba(107, 179, 226, 0.18), transparent 70%),
+    radial-gradient(45% 70% at 85% 100%, rgba(245, 158, 11, 0.08), transparent 70%),
+    linear-gradient(135deg, #ffffff 0%, #fbf6f3 100%);
+  box-shadow: var(--mk-panel-shadow);
+}
+:root .mk-home .mk-cta-glow { opacity: 0; }
+:root .mk-home .mk-grid {
+  background-image:
+    linear-gradient(to right, rgba(17, 20, 23, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 20, 23, 0.04) 1px, transparent 1px);
+}
+
+/* ---- Cards: white, a warm hairline, a light shadow; a 2px lift and a blue edge on hover ---- */
+:root .mk-home .mk-card {
+  border-color: var(--border);
+  background: #ffffff;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.25s ease-out, transform 0.25s var(--ease-out), box-shadow 0.25s ease-out;
+}
+:root .mk-home .mk-card:hover { border-color: rgba(107, 179, 226, 0.7); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .mk-home .card-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+/* The class picker (shared with /classes): the chosen class ringed in blue, not a glow. */
+:root .mk-home [role='radiogroup'] [aria-checked='true'] {
+  border-color: var(--mk-blue);
+  box-shadow: 0 0 0 3px rgba(107, 179, 226, 0.22), var(--shadow-card);
+}
+:root .mk-home [role='radiogroup'] [role='radio'] { transition-duration: 250ms; }
+/* Accordion rows (FAQ, Features): hover in teal. */
+:root .mk-home details > summary:hover { color: var(--mk-teal); }
+
+/* How it works, Security */
+:root .mk-home .mk-step-line {
+  background: linear-gradient(90deg, rgba(107, 179, 226, 0), rgba(107, 179, 226, 0.7) 20%, rgba(38, 101, 105, 0.5) 80%, rgba(38, 101, 105, 0));
+}
+:root .mk-home .mk-step {
+  border-color: rgba(107, 179, 226, 0.6);
+  background: linear-gradient(180deg, #ffffff, #fbf6f3);
+  box-shadow: 0 0 0 6px var(--background), var(--shadow-card);
+}
+:root .mk-home .mk-step .mk-text-gradient { color: var(--mk-teal); }
+:root .mk-home .mk-shield {
+  border-color: rgba(38, 101, 105, 0.3);
+  background:
+    radial-gradient(60% 60% at 50% 30%, rgba(107, 179, 226, 0.2), transparent 70%),
+    linear-gradient(180deg, #ffffff, #fbf6f3);
+  box-shadow: var(--shadow-card);
+}
+
+/* ---- Motion: the same animations, a little calmer ---- */
+:root .mk-home .mk-float { animation-duration: 8s; }
+@keyframes mk-home-tile-pop { 0%, 80%, 100% { scale: 1; } 88% { scale: 1.05; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .mk-home .mk-orbit-tile { animation-name: mk-orbit-back, mk-home-tile-pop; }
+  :root:not([data-motion='reduce']) .mk-home .mk-glow-pulse { animation-duration: 6s; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .mk-home .mk-tile:hover > * { transform: scale(1.03); }
+}
+
+/* ---- Open layout: no card has a border or a shadow ---- */
+/* Section panels: no frame at all — the content sits on the section's own white or cream, and
+   lines up with the rest of the page. */
+:root .mk-home :is(.mk-panel, .mk-cta, .mk-kid-panel) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+:root .mk-home #main-content > section:nth-of-type(even) .mk-panel { background: transparent; }
+:root .mk-home :is(.mk-panel, .mk-kid-panel) { padding-left: 0; padding-right: 0; }
+:root .mk-home :is(.mk-cta-glow, .mk-grid, .mk-kid-glow) { display: none; }
+/* The waves drawn along a panel's lower edge only made sense inside a frame. */
+:root .mk-home .mk-panel > svg.bottom-0,
+:root .mk-home #kid-games .mk-panel > svg { display: none; }
+:root .mk-home .mk-band { background: var(--mk-cream); }
+
+/* Cards and tiles inside: no border, no shadow (keyboard focus rings are kept). */
+:root .mk-home main :is([class*='rounded'][class*='border'], .mk-card, .mk-step, .mk-shield):not(.mk-btn-ghost, .pointer-events-none) {
+  border-color: transparent;
+}
+:root .mk-home main :not(.btn-primary, .mk-btn-ghost):not(:focus-visible) { box-shadow: none; }
+:root .mk-home main [class*='drop-shadow'] { filter: none; }
+/* A flat fill keeps each card readable as one item: cream on white sections, white on cream. */
+:root .mk-home #main-content > section:nth-of-type(odd) :is([class*='bg-surface-elevated'], .mk-card, details, .mk-step, .mk-shield) { background: var(--mk-cream); }
+:root .mk-home #main-content > section:nth-of-type(even) :is([class*='bg-surface-elevated'], .mk-card, details, .mk-step, .mk-shield),
+:root .mk-home #main-content > section.mk-band :is([class*='bg-surface-elevated'], .mk-card, details, .mk-step, .mk-shield) { background: #ffffff; }
+/* The chosen class still stands out without a ring: a blue fill. */
+:root .mk-home main [role='radiogroup'] [aria-checked='true'] { background: rgba(107, 179, 226, 0.22); }
+
+/* ---- Content easier to read: darker body text, nothing smaller than 13px ---- */
+:root .mk-root.mk-home {
+  --foreground-soft: #24292d;
+  --muted: #3b4146;
+  --subtle: #555b60;
+}
+:root .mk-home main :is(.text-\[10px\], .text-\[11px\], .text-xs) { font-size: 0.8125rem; line-height: 1.35; }
+:root .mk-home main .text-\[13px\] { font-size: 0.875rem; }
+:root .mk-home main .text-sm { font-size: 0.9375rem; }
+
+/* ---- Hero banner: full-width photos that slide on their own (components/marketing/HeroSlider) ---- */
+:root .mk-home .mk-hs {
+  background: #0b1418;
+  color: #ffffff;
+  /* Exactly one screen under the 4rem header, whatever the slide; never so short the copy spills. */
+  height: calc(100vh - 4rem);
+  height: calc(100svh - 4rem);
+  min-height: 520px;
+}
+:root .mk-home .mk-hs-slide {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
+}
+:root .mk-home .mk-hs-slide[data-active='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.9s ease, visibility 0s;
+  z-index: 1;
+}
+/* A slow push-in on the photo while its slide is up. */
+:root .mk-home .mk-hs-img { transform: scale(1.08); transition: transform 7.5s ease-out; }
+:root .mk-home .mk-hs-slide[data-active='true'] .mk-hs-img { transform: scale(1); }
+/* Dark on the copy's side, clear over the subject. */
+:root .mk-home .mk-hs-shade {
+  background:
+    linear-gradient(90deg, rgba(8, 18, 26, 0.9) 0%, rgba(8, 18, 26, 0.74) 38%, rgba(8, 18, 26, 0.28) 68%, rgba(8, 18, 26, 0.12) 100%),
+    linear-gradient(0deg, rgba(8, 18, 26, 0.55) 0%, transparent 35%);
+}
+@media (max-width: 639.98px) {
+  :root .mk-home .mk-hs-shade { background: linear-gradient(180deg, rgba(8, 18, 26, 0.25) 0%, rgba(8, 18, 26, 0.62) 40%, rgba(8, 18, 26, 0.7) 75%, rgba(8, 18, 26, 0.85) 100%); }
+}
+/* The copy rises in, one line after another, each time its slide comes up. */
+:root .mk-home .mk-hs-in {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root .mk-home .mk-hs-slide[data-active='true'] .mk-hs-in {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.35s + var(--d, 0) * 0.12s);
+}
+:root .mk-home .mk-hs-eyebrow { color: #ffffff; }
+:root .mk-home .mk-hs-line { background: var(--mk-amber); }
+:root .mk-home .mk-hs-title { color: #ffffff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.25); }
+:root .mk-home .mk-hs-hl { color: var(--mk-blue); }
+/* The banner's main button: white words and arrow on the blue, over the photo. */
+:root .mk-home .mk-hs .btn-primary { color: #ffffff; text-shadow: 0 1px 2px rgba(11, 38, 56, 0.35); }
+:root .mk-home .mk-hs-desc { color: rgba(255, 255, 255, 0.86); }
+:root .mk-home .mk-hs-ghost {
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+:root .mk-home .mk-hs-ghost:hover { background: #ffffff; color: var(--mk-teal); transform: translateY(-2px); }
+/* The angled white caption box in the corner: one width on every slide, its slanted corner softly rounded. */
+:root .mk-home .mk-hs-info {
+  color: #111417;
+  width: 39rem;
+  max-width: calc(100% - 18rem);
+  padding: 1.5rem 2rem 1.5rem 4rem;
+  isolation: isolate;
+}
+:root .mk-home .mk-hs-info::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3rem 0 0;
+  z-index: -1;
+  background: #ffffff;
+  border-top-left-radius: 0.9rem;
+  transform: skewX(-24deg);
+  transform-origin: bottom left;
+}
+:root .mk-home .mk-hs-info-label { color: var(--mk-teal); }
+:root .mk-home .mk-hs-sep { background: #c9c2ba; }
+/* Controls: round arrows and a pill for the slide that is up, filling as its time runs out. */
+:root .mk-home .mk-hs-ctl {
+  display: inline-flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(6px);
+  transition: background-color 0.2s ease;
+}
+:root .mk-home .mk-hs-ctl:hover { background: rgba(255, 255, 255, 0.28); }
+:root .mk-home .mk-hs-dot {
+  height: 0.5rem;
+  width: 0.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.45);
+  transition: width 0.4s ease, background-color 0.2s ease;
+}
+:root .mk-home .mk-hs-dot:hover { background: rgba(255, 255, 255, 0.75); }
+:root .mk-home .mk-hs-dot[aria-current='true'] { width: 2.5rem; background: rgba(255, 255, 255, 0.35); }
+:root .mk-home .mk-hs-dot-fill { width: 0; border-radius: inherit; background: var(--mk-blue); }
+:root .mk-home .mk-hs-dot[aria-current='true'] .mk-hs-dot-fill { width: 100%; }
+:root .mk-home .mk-hs[data-running='true'] .mk-hs-dot[aria-current='true'] .mk-hs-dot-fill {
+  animation: mk-hs-progress var(--hs-interval, 6.5s) linear both;
+}
+@keyframes mk-hs-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .mk-home :is(.mk-hs-slide, .mk-hs-img, .mk-hs-in) { transition: none; }
+  :root .mk-home .mk-hs-img { transform: none; }
+}
+:root[data-motion='reduce'] .mk-home .mk-hs-img { transform: none; }
+
+/* ---- Headings: heavy capitals with a solid offset shadow in the other theme colour ---- */
+:root .mk-home :is(.mk-title, .mk-hs-title) {
+  font-weight: 800;
+  letter-spacing: 0;
+  text-shadow: 0.05em 0.05em 0 var(--mk-amber);
+}
+:root .mk-home .mk-title :is(.mk-mark, .mk-text-gradient, span.text-accent-2),
+:root .mk-home .mk-hs-title .mk-hs-hl {
+  text-shadow: 0.05em 0.05em 0 var(--mk-blue-ink);
+}

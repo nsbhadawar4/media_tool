@@ -14,7 +14,6 @@ import {
   HowItWorks,
   KidGamesSection,
   LearnByClassSection,
-  MediaSection,
   Pricing,
   SecuritySection,
 } from '@/components/marketing/sections';
@@ -110,10 +109,9 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
   // The classes come straight after the headline (while Kid Games, where they live, is on).
   // Classes come only from the managed catalog (none from code when it can't be read), and what
   // shows is decided in Manage Courses — visible classes — not by the Kid Games feature switch.
-  hero: ({ on, catalog }) => <Hero featuresLink={on('features')} classes={catalog.fromServer ? catalog.classViews : []} />,
+  hero: ({ on, catalog, featureOn }) => <Hero featuresLink={on('features')} kidGames={featureOn('kid-games')} security={on('security')} classes={catalog.fromServer ? catalog.classViews : []} />,
   highlights: () => <Highlights />,
   features: () => <Features />,
-  media: () => <MediaSection />,
   documents: () => <DocumentsSection />,
   // Learn by Class: every listed class, the same data and card as the app. Its pages belong to
   // Kid Games, so it shows only while that feature is on.
@@ -158,7 +156,7 @@ export default async function HomePage() {
   const shown = new Set(blocks.map((b) => b.key));
   const ctx: Ctx = { catalog: resolveCatalog(raw), featureOn: (key) => isSectionOn(raw, key), on: (key) => shown.has(key) || (key === 'contact' && isSectionOn(raw, key)) };
   return (
-    <MarketingShell>
+    <MarketingShell variant="home">
       {/* Only while the FAQ itself is shown. */}
       {blocks.some((b) => b.key === 'faq') && (
         <script

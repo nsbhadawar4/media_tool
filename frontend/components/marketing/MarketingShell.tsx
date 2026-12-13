@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
+import { cn } from '@/utils/cn';
 import { GradCapBooksArt } from './visuals';
 import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH, roleHintFromToken } from '@/lib/auth/routes';
 import { MarketingHeader } from './MarketingHeader';
@@ -77,13 +78,14 @@ function MarketingFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]
         <svg aria-hidden viewBox="0 0 600 200" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 left-0 h-28 w-[80%] sm:h-40 sm:w-1/2">
           <defs>
             <linearGradient id="ft-wave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#22c55e" stopOpacity="0.55" />
-              <stop offset="0.6" stopColor="#16a34a" stopOpacity="0.18" />
-              <stop offset="1" stopColor="#16a34a" stopOpacity="0" />
+              {/* Colours overridable per page (the home page's gold theme); green otherwise. */}
+              <stop offset="0" style={{ stopColor: 'var(--ft-wave-1, #22c55e)' }} stopOpacity="0.55" />
+              <stop offset="0.6" style={{ stopColor: 'var(--ft-wave-2, #16a34a)' }} stopOpacity="0.18" />
+              <stop offset="1" style={{ stopColor: 'var(--ft-wave-2, #16a34a)' }} stopOpacity="0" />
             </linearGradient>
             <linearGradient id="ft-wave-line" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#4ade80" stopOpacity="0.9" />
-              <stop offset="1" stopColor="#4ade80" stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: 'var(--ft-wave-line, #4ade80)' }} stopOpacity="0.9" />
+              <stop offset="1" style={{ stopColor: 'var(--ft-wave-line, #4ade80)' }} stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d="M0 90 C 150 110, 260 200, 600 190 L600 200 L0 200 Z" fill="url(#ft-wave)" />
@@ -167,7 +169,21 @@ function LegalLine({ legal }: { legal: typeof LEGAL_LINKS }) {
  * Links to sections an administrator switched off are left out (/admin/content/sections), so a
  * page rendering this must be dynamic — see getServerCatalog.
  */
-export async function MarketingShell({ children }: { children: ReactNode }) {
+export async function MarketingShell({
+  children,
+  variant,
+  className,
+}: {
+  children: ReactNode;
+  /**
+   * A page's own theme, as a class on the root (`mk-home`, `mk-contact`): `home` is the home page's
+   * golden light theme (globals.css, .mk-home), `contact` the Contact page's dark cyan one
+   * (app/contact/contact.css). Without it, the site's usual theme.
+   */
+  variant?: 'home' | 'contact';
+  /** Extra classes for the root, e.g. a page's own font variable. */
+  className?: string;
+}) {
   const [catalog, appearance] = await Promise.all([getServerCatalog(), getServerAppearance()]);
   const viewer = await currentViewer();
   // Switched-off sections lose their links; Games and Kid Games point where this viewer can go.
@@ -175,7 +191,7 @@ export async function MarketingShell({ children }: { children: ReactNode }) {
   const nav = items.filter((item) => !item.button);
   const buttons = items.filter((item) => item.button);
   return (
-    <div className="mk-root relative min-h-screen overflow-x-clip bg-background">
+    <div className={cn('mk-root relative min-h-screen overflow-x-clip bg-background', variant && `mk-${variant}`, className)}>
       {/* The site's appearance setting, applied before the content below paints (the root
           layout's script only knows the last setting this browser saw). */}
       {/* As markup inside a hidden element, not a React <script>: the browser runs it while parsing

@@ -1,0 +1,308 @@
+/* ===========================================================================
+   Contact page only: dark charcoal with cyan light (angled streaks, a glowing
+   hexagon, dot grids), alternating with light sections. Quicksand throughout.
+   Imported by app/contact/page.tsx alone. Every rule is scoped to .mk-contact,
+   which only the Contact page's MarketingShell carries (variant="contact"), so
+   even if this stylesheet stays loaded after navigating away, it matches nothing
+   on any other page. The page looks the same whatever the theme setting.
+   Selectors start with `:root` so they outrank the site's light/dark rules.
+=========================================================================== */
+:root .mk-root.mk-contact {
+  --ct-cyan: #22d3ee;
+  --ct-cyan-2: #06b6d4;
+  --ct-cyan-deep: #0891b2;
+  --ct-ink: #0b0f12;
+  /* The site's tokens, redrawn for this page (header, menu and footer use them). */
+  --background: #0b0f12;
+  --surface: #12171b;
+  --surface-elevated: #161c21;
+  --surface-hover: #1b2228;
+  --border: #222a31;
+  --border-strong: #2e3840;
+  --foreground: #ffffff;
+  --foreground-soft: #c3cad1;
+  --muted: #9aa5af;
+  --subtle: #7c8791;
+  --accent: #22d3ee;
+  --accent-hover: #67e8f9;
+  --accent-2: #22d3ee;
+  --accent-foreground: #04161b;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --glow: rgba(34, 211, 238, 0.16);
+  --mk-hairline: rgba(255, 255, 255, 0.06);
+  --mk-track: rgba(255, 255, 255, 0.08);
+  --mk-header-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.8);
+  /* The footer band and its art (MarketingShell, visuals.tsx). */
+  --mk-panel-bg:
+    radial-gradient(45% 80% at 0% 100%, rgba(34, 211, 238, 0.1), transparent 70%),
+    linear-gradient(180deg, #12171b 0%, #0b0f12 100%);
+  --mk-panel-border: #1d252b;
+  --mk-panel-shadow: none;
+  --mk-panel-deep: #080b0d;
+  --ft-wave-1: #22d3ee;
+  --ft-wave-2: #0891b2;
+  --ft-wave-line: #67e8f9;
+  --gc-1: #0891b2;
+  --gc-2: #22d3ee;
+  --gc-3: #67e8f9;
+  --gc-4: #06b6d4;
+  --gc-5: #083344;
+  --gc-6: #155e75;
+  --gc-page: #ecfeff;
+  --gc-tassel: #ffffff;
+  --gc-tassel-2: #cffafe;
+  color-scheme: dark;
+  background: #0b0f12;
+}
+:root:has(.mk-root.mk-contact) {
+  background-color: #0b0f12;
+  color-scheme: dark;
+}
+:root .mk-contact::before { opacity: 0.03; }
+
+/* Quicksand for everything on this page (code stays monospaced). */
+:root .mk-contact,
+:root .mk-contact :not(code, kbd, pre, samp) {
+  font-family: var(--font-quicksand), sans-serif;
+}
+
+/* The page has one look, so the light/dark switch would do nothing here. */
+:root .mk-contact .theme-switch { display: none; }
+
+/* ---- Header: charcoal, a cyan main button and cyan hover ---- */
+:root .mk-contact > header {
+  background-color: rgba(11, 15, 18, 0.97);
+  border-bottom-color: #1b2228;
+}
+:root .mk-contact .mk-nav {
+  border-color: #232b31;
+  background: #11161a;
+  box-shadow: none;
+}
+:root .mk-contact .mk-nav a { transition: color 0.25s ease-out; }
+:root .mk-contact .mk-nav a:hover,
+:root .mk-contact #mk-mobile-menu a:not(.btn-primary):hover,
+:root .mk-contact footer a:hover { color: var(--ct-cyan); }
+:root .mk-contact footer a { transition: color 0.2s ease-out; }
+:root .mk-contact .btn-primary {
+  color: #04161b;
+  background-image: linear-gradient(180deg, #67e8f9 -30%, #22d3ee 60%);
+  box-shadow: 0 4px 14px -6px rgba(34, 211, 238, 0.55);
+}
+@media (hover: hover) {
+  :root .mk-contact .btn-primary:hover:not(:disabled) {
+    filter: none;
+    background-image: linear-gradient(180deg, #a5f3fc -30%, #67e8f9 60%);
+    box-shadow: 0 6px 18px -6px rgba(34, 211, 238, 0.6);
+  }
+}
+
+/* The logo in cyan on this page (components/brand/Logo.tsx keeps its own colours elsewhere). */
+:root .mk-contact #logo-tile stop:nth-child(1) { stop-color: #67e8f9; }
+:root .mk-contact #logo-tile stop:nth-child(2) { stop-color: #22d3ee; }
+:root .mk-contact #logo-tile stop:nth-child(3) { stop-color: #0891b2; }
+:root .mk-contact svg[aria-label='media_tool'] path[fill='#047857'] { fill: #0e7490; }
+
+/* ---- Dark sections: charcoal with angled light panels and cyan streaks ---- */
+:root .mk-contact .ct-dark {
+  background:
+    radial-gradient(40% 50% at 80% 30%, rgba(34, 211, 238, 0.1), transparent 70%),
+    linear-gradient(135deg, #0b0f12 0%, #141a1f 45%, #0d1114 100%);
+  color: #ffffff;
+}
+:root .mk-contact .ct-dark-2 {
+  background:
+    radial-gradient(35% 50% at 10% 60%, rgba(34, 211, 238, 0.07), transparent 70%),
+    linear-gradient(180deg, #0d1114 0%, #11161a 100%);
+  border-top: 1px solid #1a2127;
+}
+/* Two lighter slanted planes and two thin cyan light streaks, as in the reference. */
+:root .mk-contact .ct-streaks {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, transparent 0 58%, rgba(255, 255, 255, 0.035) 58% 74%, transparent 74%),
+    linear-gradient(115deg, transparent 0 80%, rgba(255, 255, 255, 0.025) 80% 92%, transparent 92%),
+    linear-gradient(115deg, transparent 0 57.7%, rgba(34, 211, 238, 0.55) 57.8%, rgba(34, 211, 238, 0) 58.3%, transparent 58.4%),
+    linear-gradient(115deg, transparent 0 91.8%, rgba(34, 211, 238, 0.35) 91.9%, rgba(34, 211, 238, 0) 92.3%, transparent 92.4%);
+}
+:root .mk-contact .ct-streaks-flip { transform: scaleX(-1); opacity: 0.8; }
+/* Dot grids in the corners. */
+:root .mk-contact .ct-dots {
+  pointer-events: none;
+  position: absolute;
+  width: 112px;
+  height: 64px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.28) 1.2px, transparent 1.4px);
+  background-size: 14px 14px;
+}
+@media (max-width: 639.98px) { :root .mk-contact .ct-dots { display: none; } }
+
+/* ---- Light sections: white and a pale cool grey ---- */
+:root .mk-contact .ct-light {
+  background: linear-gradient(180deg, #ffffff 0%, #f6f9fb 100%);
+  color: var(--ct-ink);
+}
+:root .mk-contact .ct-light-2 { background: #f1f6f8; }
+
+/* ---- Type ---- */
+:root .mk-contact .ct-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ct-cyan);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+:root .mk-contact .ct-light .ct-eyebrow { color: var(--ct-cyan-deep); }
+:root .mk-contact .ct-eyebrow-line {
+  width: 2.5rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+:root .mk-contact .ct-mark { color: var(--ct-cyan); }
+:root .mk-contact .ct-light .ct-mark { color: var(--ct-cyan-deep); }
+/* The slanted cyan badge under the hero heading. */
+:root .mk-contact .ct-slant {
+  background: linear-gradient(90deg, #22d3ee, #06b6d4);
+  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
+  border-radius: 0.6rem;
+  line-height: 1.25;
+}
+:root .mk-contact .ct-pill {
+  border: 1px solid #2a343b;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ---- Buttons ---- */
+:root .mk-contact .ct-btn {
+  color: #04161b;
+  background: linear-gradient(180deg, #67e8f9 -30%, #22d3ee 60%);
+  box-shadow: 0 4px 14px -6px rgba(34, 211, 238, 0.55);
+  transition: transform 0.2s ease-out, background 0.25s ease-out, box-shadow 0.25s ease-out;
+}
+:root .mk-contact .ct-btn:hover {
+  background: linear-gradient(180deg, #a5f3fc -30%, #67e8f9 60%);
+  box-shadow: 0 6px 18px -6px rgba(34, 211, 238, 0.6);
+}
+:root .mk-contact .ct-btn-ghost {
+  color: #ffffff;
+  border: 1px solid #3a454d;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.25s ease-out, color 0.25s ease-out, background-color 0.25s ease-out;
+}
+:root .mk-contact .ct-btn-ghost:hover {
+  border-color: var(--ct-cyan);
+  color: var(--ct-cyan);
+  background: rgba(34, 211, 238, 0.06);
+}
+:root .mk-contact :is(.ct-btn, .ct-btn-ghost, .ct-link, .ct-tile, summary):focus-visible {
+  outline: 2px solid var(--ct-cyan);
+  outline-offset: 3px;
+}
+
+/* ---- Hero art ---- */
+:root .mk-contact .ct-hex { filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.35)); }
+:root .mk-contact .ct-hex-icon {
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  background: radial-gradient(circle at 50% 40%, rgba(34, 211, 238, 0.18), rgba(11, 15, 18, 0.6) 70%);
+}
+:root .mk-contact .ct-chip {
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(13, 19, 23, 0.9);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+/* ---- Cards ---- */
+:root .mk-contact .ct-card {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  transition: border-color 0.25s ease-out, transform 0.25s ease-out, box-shadow 0.25s ease-out;
+}
+:root .mk-contact .ct-card-dark {
+  border: 1px solid #242d34;
+  background: linear-gradient(160deg, #171e23 0%, #12171b 100%);
+}
+:root .mk-contact .ct-card-light {
+  border: 1px solid #e2eaee;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(11, 15, 18, 0.06);
+}
+:root .mk-contact .ct-card-dark:hover { border-color: rgba(34, 211, 238, 0.55); }
+:root .mk-contact .ct-card-light:hover { border-color: rgba(8, 145, 178, 0.45); }
+:root .mk-contact .ct-icon {
+  color: var(--ct-cyan);
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  transition: transform 0.25s ease-out, background-color 0.25s ease-out;
+}
+:root .mk-contact .ct-link {
+  color: var(--ct-cyan);
+  transition: color 0.2s ease-out;
+}
+:root .mk-contact .ct-link:hover,
+:root .mk-contact .ct-tile:hover .ct-link { color: #67e8f9; }
+:root .mk-contact .ct-arrow { display: inline-block; transition: transform 0.2s ease-out; }
+
+/* Reset steps: a cyan line joining hexagonal badges. */
+:root .mk-contact .ct-step-line {
+  background: linear-gradient(90deg, rgba(8, 145, 178, 0), rgba(8, 145, 178, 0.5) 20%, rgba(8, 145, 178, 0.5) 80%, rgba(8, 145, 178, 0));
+}
+:root .mk-contact .ct-step {
+  margin-top: -2rem;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: linear-gradient(180deg, #ecfeff, #cffafe);
+}
+:root .mk-contact .ct-card-light:has(.ct-step) { margin-top: 2rem; }
+
+/* FAQ rows on the light band. */
+:root .mk-contact .ct-faq {
+  border: 1px solid #e2eaee;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(11, 15, 18, 0.05);
+  transition: border-color 0.25s ease-out;
+}
+:root .mk-contact .ct-faq[open] { border-color: rgba(8, 145, 178, 0.45); }
+:root .mk-contact .ct-faq summary { transition: color 0.2s ease-out; }
+:root .mk-contact .ct-faq summary:hover { color: var(--ct-cyan-deep); }
+
+/* Closing band. */
+:root .mk-contact .ct-cta {
+  border: 1px solid #243038;
+  background:
+    radial-gradient(60% 90% at 50% 0%, rgba(34, 211, 238, 0.16), transparent 70%),
+    linear-gradient(135deg, #0f1418 0%, #161d22 50%, #0d1114 100%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+/* ---- Motion: a fade-up on arrival, small lifts on hover; none if motion is reduced ---- */
+@keyframes ct-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ct-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.18); }
+  50% { box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .mk-contact .ct-rise {
+    animation: ct-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  :root:not([data-motion='reduce']) .mk-contact .ct-hex-icon {
+    animation: ct-pulse 4s ease-in-out infinite;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .mk-contact .ct-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+  }
+  :root:not([data-motion='reduce']) .mk-contact .ct-card-light:hover { box-shadow: 0 8px 24px rgba(11, 15, 18, 0.09); }
+  :root:not([data-motion='reduce']) .mk-contact .ct-card:hover .ct-icon { transform: scale(1.06); background-color: rgba(34, 211, 238, 0.15); }
+  :root:not([data-motion='reduce']) .mk-contact :is(.ct-link:hover, .ct-tile:hover) .ct-arrow { transform: translateX(3px); }
+  :root:not([data-motion='reduce']) .mk-contact .ct-btn:hover { transform: translateY(-1px); }
+}
