@@ -137,7 +137,7 @@ export function HeroSlider({ slides }: { slides: readonly HeroSlide[] }) {
               <span className="sr-only">{slide.alt}</span>
 
               <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-center px-4 pb-24 pt-10 sm:px-6 lg:px-8 lg:pb-28">
-                <div className="mk-hs-copy max-w-2xl text-center sm:text-left">
+                <div className="mk-hs-copy max-w-2xl text-center sm:text-left lg:max-w-none">
                   <p style={{ '--d': 0 } as CSSProperties} className="mk-hs-eyebrow mk-hs-in inline-flex items-center gap-3 text-[13px] font-bold uppercase tracking-[0.22em] sm:text-sm">
                     <span aria-hidden className="mk-hs-line h-0.5 w-10 shrink-0 rounded-full" />
                     {slide.eyebrow}
@@ -146,7 +146,7 @@ export function HeroSlider({ slides }: { slides: readonly HeroSlide[] }) {
                     style={{ '--d': 1 } as CSSProperties}
                     className="mk-hs-title mk-hs-in mt-5 text-[38px] font-extrabold uppercase leading-[1.05] tracking-[-0.01em] min-[400px]:text-[44px] sm:text-[52px] lg:text-[60px]"
                   >
-                    <span className="block">{slide.title}</span>
+                    <span className="block lg:whitespace-nowrap">{slide.title}</span>
                     <span className="mk-hs-hl block">{slide.highlight}</span>
                   </Heading>
                   <p style={{ '--d': 2 } as CSSProperties} className="mk-hs-desc mk-hs-in mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed sm:mx-0 sm:text-lg">

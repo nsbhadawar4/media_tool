@@ -4,7 +4,6 @@ import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
 import { cn } from '@/utils/cn';
-import { GradCapBooksArt } from './visuals';
 import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH, roleHintFromToken } from '@/lib/auth/routes';
 import { MarketingHeader } from './MarketingHeader';
 import { getServerCatalog } from '@/lib/server/contentCatalog';
@@ -92,7 +91,7 @@ function MarketingFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]
           <path d="M0 90 C 150 110, 260 200, 600 190" stroke="url(#ft-wave-line)" strokeWidth="3" fill="none" />
         </svg>
 
-        <div className="relative mx-auto grid max-w-7xl grid-cols-3 gap-x-4 gap-y-10 px-6 pb-24 pt-14 sm:px-10 md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:gap-10 md:pb-28 md:pt-20 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))_auto] lg:gap-8">
+        <div className="relative mx-auto grid max-w-7xl grid-cols-3 gap-x-4 gap-y-10 px-6 pb-24 pt-14 sm:px-10 md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:gap-10 md:pb-28 md:pt-20 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,0.8fr))] lg:gap-8">
           <div className="col-span-3 md:col-span-1">
             <Link href="/" className="flex w-fit items-center gap-3" aria-label="media_tool home">
               <Logo className="h-10 w-10" />
@@ -107,9 +106,6 @@ function MarketingFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]
           <FooterColumn title="Account" label="Footer: account" links={ACCOUNT_LINKS[viewer]} />
           <FooterColumn title="Company" label="Footer: legal" links={legal} />
 
-          <div className="hidden items-center border-l border-border pl-8 lg:flex">
-            <GradCapBooksArt className="h-44 w-52" />
-          </div>
         </div>
         </div>
 

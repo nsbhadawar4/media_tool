@@ -10,7 +10,7 @@ import {
   ChevronRight,
   CirclePlay,
   Crown,
-  CloudUpload,
+  Image as ImageIcon,
   FileSpreadsheet,
   File as FileIcon,
   FileText,
@@ -22,7 +22,6 @@ import {
   GraduationCap,
   KeyRound,
   Layers,
-  LibraryBig,
   Lock,
   LogIn,
   MonitorSmartphone,
@@ -31,7 +30,6 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
   Timer,
   Trash2,
@@ -48,7 +46,6 @@ import { builtInSubtitle, classPicture, classVars } from "@/components/kid-games
 import { LOGIN_PATH } from "@/lib/auth/routes";
 import { PricingCards } from "@/components/billing/PricingCards";
 import { cn } from "@/utils/cn";
-import { AuroraArt, MountainSunsetArt } from "./visuals";
 import { HeroSlider, type HeroSlide } from "./HeroSlider";
 
 /*
@@ -399,23 +396,22 @@ const HIGHLIGHT_POINTS = [
   "Private and secure by default",
 ] as const;
 
-/** Rounded picture tile of the highlights collage, with a soft accent ring. */
-const HL_TILE = "relative overflow-hidden rounded-2xl ring-1 ring-accent-2/40 shadow-[var(--shadow-card)]";
+/** The documents beside the photos in the highlights collage (examples, not anyone's files). */
+const HL_DOCS = [
+  { name: "Class 3 worksheet.pdf", kind: "PDF", tone: "bg-[#FEE2E2] text-[#DC2626]" },
+  { name: "Holiday homework.docx", kind: "DOC", tone: "bg-[#E0EEFA] text-[#2563EB]" },
+  { name: "School fees.xlsx", kind: "XLS", tone: "bg-[#DCFCE7] text-[#16A34A]" },
+] as const;
 
 /**
- * One home for everything, on the shared emerald panel: the promise and a checklist on the left; on
- * the right a photo, a video, a PDF and a Word file side by side, and the library they fill
- * (decorative: the figures are an example, not anyone's account).
+ * One home for everything: the promise and a checklist on the left; on the right a photo album, a
+ * video, a few documents and the library they fill (decorative: the names and figures are examples,
+ * not anyone's account).
  */
 export function Highlights() {
   return (
     <Section id="highlights">
       <div className="mk-panel relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-12 lg:px-12">
-        {/* A green hill rising along the bottom left. */}
-        <svg aria-hidden viewBox="0 0 600 160" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 left-0 h-28 w-[60%] text-accent-2">
-          <path d="M0 160 L0 120 C 150 120, 260 40, 420 60 C 500 70, 560 110, 600 160 Z" fill="currentColor" opacity="0.16" />
-          <path d="M0 120 C 150 120, 260 40, 420 60 C 500 70, 560 110, 600 160" stroke="currentColor" strokeWidth="2.5" opacity="0.45" fill="none" />
-        </svg>
 
         <div className="relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10">
           <div className="mk-reveal">
@@ -441,52 +437,71 @@ export function Highlights() {
           </div>
 
           <div aria-hidden className="mk-reveal">
-            <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 sm:gap-4">
-              {/* The photo */}
-              <div className={cn(HL_TILE, "row-span-2 min-h-56 ring-2 ring-white/60")}>
-                <MountainSunsetArt className="absolute inset-0" />
+            <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-3 sm:gap-4">
+              {/* A photo album */}
+              <div className="relative row-span-2 min-h-64 overflow-hidden rounded-[1.5rem] bg-[#e8dfd6]">
+                <Image src="/images/home/family.jpg" alt="" fill sizes="(min-width: 1024px) 320px, 55vw" className="object-cover" />
+                <span className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-black/45 to-transparent" />
+                <span className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-xl bg-white/95 px-3 py-2.5 backdrop-blur sm:inset-x-4 sm:bottom-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF3E2] text-[#F59E0B]">
+                    <ImageIcon className="h-5 w-5" strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold text-[#111417]">Beach holiday</span>
+                    <span className="block text-xs text-[#555b60]">48 photos · Album</span>
+                  </span>
+                </span>
               </div>
-              {/* The video */}
-              <div className={cn(HL_TILE, "aspect-[16/10]")}>
-                <AuroraArt className="absolute inset-0" />
+              {/* A video */}
+              <div className="relative aspect-[16/10] overflow-hidden rounded-[1.5rem] bg-[#e8dfd6]">
+                <Image src="/images/home/kids.jpg" alt="" fill sizes="(min-width: 1024px) 280px, 45vw" className="object-cover" />
+                <span className="absolute inset-0 bg-black/15" />
                 <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white ring-2 ring-white/80 backdrop-blur">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-[#266569]">
                     <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
                   </span>
                 </span>
-                <span className="absolute bottom-2 right-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[10px] font-semibold text-white">04:28</span>
+                <span className="absolute bottom-2.5 left-2.5 rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-bold text-[#111417]">Sports day.mp4</span>
+                <span className="absolute bottom-2.5 right-2.5 rounded-md bg-[#111417]/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">02:14</span>
               </div>
-              {/* The documents */}
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="flex aspect-square items-center justify-center rounded-2xl border border-accent-2/30 bg-surface-elevated/80 shadow-[var(--shadow-lift)]">
-                  <span className="relative flex h-[62%] w-[52%] flex-col items-center justify-end rounded-md bg-white pb-[10%] shadow-md">
-                    <span className="absolute right-0 top-0 h-[24%] w-[30%] rounded-bl-md bg-[#fecaca]" />
-                    <span className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[10px] font-extrabold text-white sm:text-xs">PDF</span>
-                  </span>
-                </div>
-                <div className="flex aspect-square items-center justify-center rounded-2xl border border-accent-2/30 bg-surface-elevated/80 shadow-[var(--shadow-lift)]">
-                  <span className="flex h-[56%] w-[56%] items-center justify-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#1d4ed8] text-2xl font-extrabold text-white shadow-md sm:text-3xl">
-                    W
-                  </span>
-                </div>
+              {/* Documents, filed with them */}
+              <div className="rounded-[1.5rem] bg-white p-3 sm:p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#266569]">Documents</p>
+                <ul className="mt-2 space-y-2">
+                  {HL_DOCS.map(({ name, kind, tone }) => (
+                    <li key={name} className="flex items-center gap-2.5">
+                      <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[9px] font-extrabold", tone)}>{kind}</span>
+                      <span className="min-w-0 truncate text-[13px] font-semibold text-[#111417]">{name}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
             {/* The library they fill */}
-            <div className="mt-3 flex items-center gap-4 rounded-2xl border border-accent-2/40 bg-surface-elevated/80 px-5 py-4 shadow-[var(--shadow-lift)] sm:mt-4">
-              <CloudUpload className="h-10 w-10 shrink-0 text-accent-2" strokeWidth={1.75} />
+            <div className="mt-3 flex items-center gap-4 rounded-[1.5rem] bg-white px-4 py-4 sm:mt-4 sm:px-5">
+              <span className="flex shrink-0 -space-x-3">
+                {["/images/home/family.jpg", "/images/home/kids.jpg", "/images/home/mountains.jpg"].map((src) => (
+                  <span key={src} className="relative h-10 w-10 overflow-hidden rounded-full ring-2 ring-white">
+                    <Image src={src} alt="" fill sizes="40px" className="object-cover" />
+                  </span>
+                ))}
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-foreground">Your Media</p>
-                <p className="mt-0.5 flex items-center justify-between text-xs text-foreground-soft">
-                  <span>24.6 GB stored</span>
-                  <span className="font-bold text-foreground">1,284 files</span>
+                <p className="flex items-center justify-between text-sm font-bold text-[#111417]">
+                  <span>Your Media</span>
+                  <span>1,284 files</span>
                 </p>
-                {/* Photos, videos and documents, as shares of the library */}
-                <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-border">
-                  <span className="h-full w-[46%] bg-accent-2" />
-                  <span className="h-full w-[32%] bg-accent" />
-                  <span className="h-full w-[22%] bg-accent-2/50" />
+                <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-[#ece6df]">
+                  <span className="h-full w-[46%] bg-[#266569]" />
+                  <span className="h-full w-[32%] bg-[#6BB3E2]" />
+                  <span className="h-full w-[22%] bg-[#F59E0B]" />
                 </span>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#555b60]">
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#266569]" />Photos</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#6BB3E2]" />Videos</span>
+                  <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#F59E0B]" />Documents</span>
+                </p>
               </div>
             </div>
           </div>
@@ -669,28 +684,28 @@ const DOC_ROWS = [
 function DocsLaptop() {
   return (
     <div aria-hidden className="relative mx-auto w-full max-w-[600px] lg:[transform:perspective(1800px)_rotateY(-10deg)]">
-      {/* Lid: aluminium edge, black bezel, the screen. */}
-      <div className="rounded-t-[1.4rem] bg-gradient-to-b from-[#e5e7eb] to-[#9ca3af] p-[3px] shadow-[0_12px_28px_-12px_rgba(0,0,0,0.25)]">
-        <div className="rounded-t-[1.25rem] bg-[#0a0f0d] p-2.5 sm:p-3.5">
-          <div className="aspect-[16/10] overflow-hidden rounded-lg bg-[linear-gradient(160deg,#262626,#171717)] text-white">
+      {/* Lid: aluminium edge, white bezel, the screen in the light theme. */}
+      <div className="rounded-t-[1.4rem] bg-gradient-to-b from-[#e5e7eb] to-[#b8bec6] p-[3px]">
+        <div className="rounded-t-[1.25rem] bg-white p-2.5 sm:p-3.5">
+          <div className="aspect-[16/10] overflow-hidden rounded-lg bg-[#FBF6F3] text-[#111417]">
             {/* Top bar */}
             <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
               <span className="flex items-center gap-2 text-sm font-bold sm:text-base">
-                <FolderClosed className="h-4 w-4 text-[#6BB3E2] sm:h-5 sm:w-5" /> Documents
+                <FolderClosed className="h-4 w-4 text-[#F59E0B] sm:h-5 sm:w-5" /> Documents
               </span>
-              <span className="flex w-2/5 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[9px] text-white/50 sm:text-[11px]">
+              <span className="flex w-2/5 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[9px] text-[#555b60] sm:text-[11px]">
                 <Search className="h-3 w-3" /> Search files...
               </span>
             </div>
             <div className="grid h-[calc(100%-3.25rem)] grid-cols-[30%_1fr] gap-2 px-2 pb-2 sm:gap-3 sm:px-3 sm:pb-3">
               {/* Sidebar */}
-              <ul className="space-y-0.5 rounded-lg border border-white/5 bg-white/[0.03] p-1.5 sm:space-y-1 sm:p-2">
+              <ul className="space-y-0.5 rounded-lg bg-white p-1.5 sm:space-y-1 sm:p-2">
                 {DOC_FILTERS.map(({ icon: Icon, label }, i) => (
                   <li
                     key={label}
                     className={cn(
                       "flex items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-medium sm:gap-2 sm:py-1.5 sm:text-[11px]",
-                      i === 0 ? "bg-linear-to-r from-[#6BB3E2] to-[#8CC6EC] text-white" : "text-white/75",
+                      i === 0 ? "bg-linear-to-r from-[#6BB3E2] to-[#8CC6EC] text-white" : "text-[#3b4146]",
                     )}
                   >
                     <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {label}
@@ -700,15 +715,15 @@ function DocsLaptop() {
               {/* Files */}
               <ul className="space-y-1.5 sm:space-y-2">
                 {DOC_ROWS.map(({ icon: Icon, color, name, kind, meta }) => (
-                  <li key={name} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.04] px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+                  <li key={name} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white sm:h-8 sm:w-8" style={{ backgroundColor: color }}>
                       <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[9px] font-semibold sm:text-xs">{name}</span>
-                      <span className="block text-[8px] text-white/50 sm:text-[10px]">{meta}</span>
+                      <span className="block text-[8px] text-[#555b60] sm:text-[10px]">{meta}</span>
                     </span>
-                    <span className="rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 text-[8px] font-bold text-white/85 sm:text-[10px]">{kind}</span>
+                    <span className="rounded-md bg-[#FBF6F3] px-1.5 py-0.5 text-[8px] font-bold text-[#266569] sm:text-[10px]">{kind}</span>
                   </li>
                 ))}
               </ul>
@@ -717,7 +732,7 @@ function DocsLaptop() {
         </div>
       </div>
       {/* Base: the hinge, the deck and its thumb notch. */}
-      <div className="relative -mx-[7%] h-3 rounded-b-[1.2rem] bg-gradient-to-b from-[#f3f4f6] via-[#d1d5db] to-[#6b7280] shadow-[0_8px_16px_-8px_rgba(0,0,0,0.25)] sm:h-4">
+      <div className="relative -mx-[7%] h-3 rounded-b-[1.2rem] bg-gradient-to-b from-[#f3f4f6] via-[#dfe3e8] to-[#aab1ba] sm:h-4">
         <span className="absolute left-1/2 top-0 h-1.5 w-1/5 -translate-x-1/2 rounded-b-lg bg-[#9ca3af]" />
       </div>
     </div>
@@ -725,8 +740,8 @@ function DocsLaptop() {
 }
 
 /**
- * Documents: a dark emerald panel in both themes (like Media) — the copy and a checklist on the
- * left, the Documents library on a laptop on the right.
+ * Documents: the copy and a checklist on the left, the Documents library on a laptop (in the light
+ * theme) on the right.
  */
 export function DocumentsSection() {
   return (
@@ -1114,19 +1129,16 @@ export function LearnByClassSection({ classes, kidGamesOn, status = 'ready', ret
  * How it works
  * ---------------------------------------------------------------------------------------- */
 
-const STEPS: readonly { icon: LucideIcon; title: string; body: string }[] = [
+const STEPS: readonly { title: string; body: string }[] = [
   {
-    icon: UserPlus,
     title: "Create your account",
     body: "Sign up in a minute and start on the Free plan — no card needed.",
   },
   {
-    icon: LibraryBig,
     title: "Organise your library",
     body: "Upload photos, videos and documents, then file them into folders that make sense to you.",
   },
   {
-    icon: Sparkles,
     title: "Open it anywhere",
     body: "Your library is waiting in any browser you sign in from — on your desktop, tablet or phone.",
   },
@@ -1136,6 +1148,7 @@ export function HowItWorks() {
   return (
     <Section id="how-it-works">
       <SectionHeading
+        align="left"
         eyebrow="How it works"
         title={
           <>
@@ -1159,10 +1172,7 @@ export function HowItWorks() {
                 {String(i + 1).padStart(2, "0")}
               </span>
             </span>
-            <div className="mt-7 flex items-center gap-2 text-accent-2">
-              <step.icon className="h-4 w-4" />
-            </div>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-foreground">
+            <h3 className="mt-6 text-lg font-semibold tracking-tight text-foreground">
               {step.title}
             </h3>
             <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">

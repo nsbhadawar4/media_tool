@@ -2670,19 +2670,10 @@ html:has(.mk-root) {
   --mk-panel-border: #ece6df;
   --mk-panel-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
   --mk-panel-deep: #fbf6f3;
-  /* Footer wave and the cap-on-books art (MarketingShell, visuals.tsx). */
+  /* Footer wave (MarketingShell). */
   --ft-wave-1: #8cc6ec;
   --ft-wave-2: #6bb3e2;
   --ft-wave-line: #266569;
-  --gc-1: #266569;
-  --gc-2: #3a8a8f;
-  --gc-3: #8cc6ec;
-  --gc-4: #6bb3e2;
-  --gc-5: #1d4f52;
-  --gc-6: #4a9fd6;
-  --gc-page: #fbf6f3;
-  --gc-tassel: #f59e0b;
-  --gc-tassel-2: #d97706;
   color-scheme: light;
 }
 /* The page behind the content (overscroll, short pages): white. */
@@ -3032,3 +3023,32 @@ html:has(.mk-root) {
 :root .mk-home .mk-hs-title .mk-hs-hl {
   text-shadow: 0.05em 0.05em 0 var(--mk-blue-ink);
 }
+
+/* Icons on the cream fill are amber (arrows and chevrons keep their own colour; icons on a blue or
+   teal fill stay white). */
+:root .mk-home #main-content > section:nth-of-type(odd) :is([class*='bg-surface-elevated'], .mk-card, details, .mk-step, .mk-shield)
+  svg.lucide:not([class*='lucide-chevron'], [class*='lucide-arrow'], [class*='bg-accent'] *, [class*='bg-linear'] *, [class*='bg-gradient'] *) {
+  color: var(--mk-amber);
+}
+
+/* ---- One vertical rhythm: every section 50px top and bottom (40px on phones), nothing more ---- */
+:root .mk-root.mk-home { --mk-gap-y: 40px; }
+@media (min-width: 640px) { :root .mk-root.mk-home { --mk-gap-y: 50px; } }
+:root .mk-home #main-content > section {
+  padding-top: var(--mk-gap-y);
+  padding-bottom: var(--mk-gap-y);
+}
+/* The banner sits flush under the header; only the space below it follows the rhythm. */
+:root .mk-home #main-content > section#home { padding-top: 0; }
+/* Panels inside a section add no height of their own. */
+:root .mk-home #main-content > section :is(.mk-panel, .mk-kid-panel, .mk-cta) {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Panels are see-through here, so rounded corners would only clip their content (a list's last icon). */
+:root .mk-home #main-content > section :is(.mk-panel, .mk-kid-panel, .mk-cta) { border-radius: 0; }
+/* The footer follows the last section directly: no strip of page and no line between them. */
+:root .mk-home > footer,
+:root .mk-home footer:has(> .mk-panel-band) { margin-top: 0; }
+:root .mk-home footer > .mk-panel-band { border-top-color: transparent; }
