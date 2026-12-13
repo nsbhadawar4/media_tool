@@ -139,7 +139,7 @@ export function DailyGoalCard({ progress }: { progress: KidProgress }) {
   return (
     <section aria-label="Today's learning" className={panel}>
       <div className="flex items-center gap-2">
-        <Target aria-hidden className="h-5 w-5 text-emerald-500" />
+        <Target aria-hidden className="h-5 w-5 text-[#266569]" />
         <h2 className="text-base font-bold text-foreground">Today&apos;s Learning</h2>
       </div>
       <p className="mt-1 text-sm text-muted">
@@ -170,7 +170,7 @@ export function DailyGoalCard({ progress }: { progress: KidProgress }) {
         </span>
       </div>
       {met && (
-        <p className="kg-feedback mt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-500">
+        <p className="kg-feedback mt-2 flex items-center gap-1.5 text-sm font-semibold text-[#266569]">
           <PartyPopper aria-hidden className="h-4 w-4" />
           Daily goal completed!
         </p>
@@ -293,7 +293,7 @@ export function LearningJourney({ progress }: { progress: KidProgress }) {
         {/* Class progress */}
         <div className="kg-journey-card rounded-3xl border border-border p-4 shadow-card sm:p-5" style={classStyle(selected)}>
           <div className="mb-3 flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#266569]/15 text-[#266569]">
               <BarChart3 aria-hidden className="h-5 w-5" />
             </span>
             <div>

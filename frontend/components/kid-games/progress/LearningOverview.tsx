@@ -34,7 +34,7 @@ export function LearningOverview() {
             <StatCard index={0} icon={GraduationCap} label="Classes" value={catalog.fromServer ? String(catalog.classViews.length) : '—'} hint="Open to you" />
             <StatCard index={1} icon={BookOpenCheck} label="Courses" value={String(catalog.coursesFor().length)} hint="Lessons to follow" color="#06b6d4" />
             <StatCard index={2} icon={Trophy} label="Games completed" value={`${overall.completed}`} hint={`of ${overall.total} learning games`} color="#f59e0b" />
-            <StatCard index={3} icon={CalendarDays} label="This week" value={`${thisWeek}`} hint={thisWeek === 1 ? 'game played' : 'games played'} color="#34d399" />
+            <StatCard index={3} icon={CalendarDays} label="This week" value={`${thisWeek}`} hint={thisWeek === 1 ? 'game played' : 'games played'} color="#266569" />
           </>
         )}
       </div>

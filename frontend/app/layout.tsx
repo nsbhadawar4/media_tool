@@ -60,8 +60,8 @@ export const viewport: Viewport = {
   // Zoom is deliberately left enabled. Pinning maximumScale would make the app feel more
   // like a native shell and would also stop anyone who needs to magnify text.
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5fffb' },
-    { media: '(prefers-color-scheme: dark)', color: '#061a16' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1418' },
   ],
 };
 

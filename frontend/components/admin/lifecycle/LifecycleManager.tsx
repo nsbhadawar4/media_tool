@@ -50,7 +50,7 @@ const TYPE_OPTIONS: Array<{ label: string; value: LifecycleKind | 'all' }> = [
 
 /** A subtle tint per kind, so a mixed list reads at a glance. */
 const KIND_TINT: Record<LifecycleKind, string> = {
-  class: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  class: 'border-[#266569]/30 bg-[#266569]/10 text-[#266569] dark:text-[#5fb3b8]',
   subject: 'border-violet-400/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
   course: 'border-sky-400/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
   chapter: 'border-amber-400/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',

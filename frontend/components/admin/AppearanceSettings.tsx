@@ -30,8 +30,8 @@ const MODES: Array<{ value: ThemeMode; label: string; hint: string; icon: typeof
 function ThemePreview({ theme, active }: { theme: Theme; active: boolean }) {
   const c =
     theme === 'light'
-      ? { bg: '#f5fffb', surface: '#ffffff', border: '#d1fae5', text: '#0f172a', muted: '#94a3b8', accent: '#059669' }
-      : { bg: '#061a16', surface: '#0f2922', border: 'rgba(167,243,208,0.14)', text: '#f8fafc', muted: '#3d5a52', accent: '#10b981' };
+      ? { bg: '#fbf6f3', surface: '#ffffff', border: '#ece6df', text: '#111417', muted: '#a8b1b8', accent: '#6bb3e2' }
+      : { bg: '#0b1418', surface: '#142329', border: 'rgba(140,198,236,0.14)', text: '#f5f7f8', muted: '#3d5560', accent: '#6bb3e2' };
   return (
     <figure className={cn('flex flex-col gap-2 rounded-2xl border p-2 transition', active ? 'border-accent/60 ring-1 ring-accent/30' : 'border-border opacity-60')}>
       <div aria-hidden className="flex h-24 gap-1.5 overflow-hidden rounded-xl p-2" style={{ background: c.bg }}>

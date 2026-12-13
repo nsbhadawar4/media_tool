@@ -43,10 +43,10 @@ type Kind = 'image' | 'video' | 'document' | 'other';
 
 /** Same colours as the dashboard's storage overview, so a kind of file looks the same everywhere. */
 const KINDS: Array<{ key: Kind; label: string; icon: LucideIcon; bar: string; dot: string; href?: string }> = [
-  { key: 'image', label: 'Images', icon: ImageIcon, bar: 'bg-sky-500', dot: 'bg-sky-500', href: '/media' },
-  { key: 'video', label: 'Videos', icon: Video, bar: 'bg-amber-500', dot: 'bg-amber-500', href: '/media' },
-  { key: 'document', label: 'Documents', icon: FileText, bar: 'bg-emerald-500', dot: 'bg-emerald-500', href: '/documents' },
-  { key: 'other', label: 'Other files', icon: Package, bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+  { key: 'image', label: 'Images', icon: ImageIcon, bar: 'bg-[#6BB3E2]', dot: 'bg-[#6BB3E2]', href: '/media' },
+  { key: 'video', label: 'Videos', icon: Video, bar: 'bg-[#F59E0B]', dot: 'bg-[#F59E0B]', href: '/media' },
+  { key: 'document', label: 'Documents', icon: FileText, bar: 'bg-[#266569]', dot: 'bg-[#266569]', href: '/documents' },
+  { key: 'other', label: 'Other files', icon: Package, bar: 'bg-[#A8B1B8]', dot: 'bg-[#A8B1B8]' },
 ];
 
 const SORTS: Array<{ label: string; value: SortOption }> = [

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Quicksand } from 'next/font/google';
 import type { CSSProperties } from 'react';
 import { siteMetadataBase, supportEmail } from '@/lib/site';
 import Link from 'next/link';
@@ -30,13 +29,6 @@ import { homeBlocks, isSectionOn } from '@/lib/content/sections';
 // This page's own theme; every rule in it is scoped to .mk-contact.
 import './contact.css';
 
-/** Quicksand, for this page only (as a variable the page's stylesheet uses). */
-const quicksand = Quicksand({
-  variable: '--font-quicksand',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  display: 'swap',
-});
 
 const METADATA: Metadata = {
   title: 'Contact — media_tool',
@@ -97,10 +89,10 @@ function SectionHead({ eyebrow, title, mark, body, light = false, center = false
         <span aria-hidden className="ct-eyebrow-line" />
         {eyebrow}
       </p>
-      <h2 className={`mt-4 text-[30px] font-bold leading-[1.12] tracking-[-0.01em] sm:text-[40px] ${light ? 'text-[#0b0f12]' : 'text-white'}`}>
+      <h2 className={`mk-title mt-4 text-[30px] font-bold leading-[1.12] tracking-[-0.01em] sm:text-[40px] ${light ? 'text-[#111417]' : 'text-[#111417]'}`}>
         {title} {mark && <span className="ct-mark">{mark}</span>}
       </h2>
-      {body && <p className={`mt-4 text-[15px] leading-relaxed sm:text-[17px] ${light ? 'text-[#4a5560]' : 'text-[#c3cad1]'}`}>{body}</p>}
+      {body && <p className={`mt-4 text-[15px] leading-relaxed sm:text-[17px] ${light ? 'text-[#555b60]' : 'text-[#3d4246]'}`}>{body}</p>}
     </div>
   );
 }
@@ -112,27 +104,27 @@ function HeroArt() {
       <svg viewBox="0 0 400 400" className="ct-hex absolute inset-0 h-full w-full" fill="none">
         <defs>
           <linearGradient id="ct-hex-edge" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#67e8f9" />
-            <stop offset="0.5" stopColor="#22d3ee" />
-            <stop offset="1" stopColor="#0891b2" />
+            <stop offset="0" stopColor="#8cc6ec" />
+            <stop offset="0.5" stopColor="#6bb3e2" />
+            <stop offset="1" stopColor="#266569" />
           </linearGradient>
           <linearGradient id="ct-hex-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#123038" />
-            <stop offset="1" stopColor="#0b1418" />
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#fbf6f3" />
           </linearGradient>
           <radialGradient id="ct-hex-core" cx="0.5" cy="0.45" r="0.5">
-            <stop offset="0" stopColor="#22d3ee" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#22d3ee" stopOpacity="0" />
+            <stop offset="0" stopColor="#6bb3e2" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#6bb3e2" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <path d="M200 18 L358 109 L358 291 L200 382 L42 291 L42 109 Z" stroke="#22d3ee" strokeOpacity="0.18" strokeWidth="2" />
+        <path d="M200 18 L358 109 L358 291 L200 382 L42 291 L42 109 Z" stroke="#6bb3e2" strokeOpacity="0.18" strokeWidth="2" />
         <path d="M200 44 L336 122 L336 278 L200 356 L64 278 L64 122 Z" fill="url(#ct-hex-fill)" stroke="url(#ct-hex-edge)" strokeWidth="4" />
         <path d="M200 44 L336 122 L336 278 L200 356 L64 278 L64 122 Z" fill="url(#ct-hex-core)" />
-        <path d="M200 74 L310 137 L310 263 L200 326 L90 263 L90 137 Z" stroke="#22d3ee" strokeOpacity="0.25" strokeWidth="1.5" />
+        <path d="M200 74 L310 137 L310 263 L200 326 L90 263 L90 137 Z" stroke="#6bb3e2" strokeOpacity="0.25" strokeWidth="1.5" />
       </svg>
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="ct-hex-icon flex h-28 w-28 items-center justify-center rounded-full sm:h-32 sm:w-32">
-          <Headset className="h-14 w-14 text-[#22d3ee] sm:h-16 sm:w-16" strokeWidth={1.5} />
+          <Headset className="h-14 w-14 text-[#266569] sm:h-16 sm:w-16" strokeWidth={1.5} />
         </span>
       </span>
       <ul className="absolute right-0 top-1/2 hidden -translate-y-1/2 flex-col gap-3 sm:flex">
@@ -141,8 +133,8 @@ function HeroArt() {
           { icon: KeyRound, label: 'Reset' },
           { icon: MessageSquareHeart, label: 'Reviews' },
         ].map(({ icon: Icon, label }, i) => (
-          <li key={label} className={`ct-chip flex items-center gap-3 rounded-xl py-2.5 pl-3 pr-6 text-base font-semibold text-white ${i === 1 ? '-translate-x-5' : ''}`}>
-            <Icon className="h-5 w-5 text-[#22d3ee]" strokeWidth={2} />
+          <li key={label} className={`ct-chip flex items-center gap-3 rounded-xl py-2.5 pl-3 pr-6 text-base font-semibold text-[#111417] ${i === 1 ? '-translate-x-5' : ''}`}>
+            <Icon className="h-5 w-5 text-[#266569]" strokeWidth={2} />
             {label}
           </li>
         ))}
@@ -182,7 +174,7 @@ export default async function ContactPage() {
   const faqs = FAQ_PICKS.map((q) => FAQ_ITEMS.find((item) => item.q === q)).filter((item) => item !== undefined);
 
   return (
-    <MarketingShell variant="contact" className={quicksand.variable}>
+    <MarketingShell variant="contact">
       {/* ---- Hero (dark) ---- */}
       <section className="ct-dark relative overflow-hidden">
         <span aria-hidden className="ct-streaks" />
@@ -190,17 +182,17 @@ export default async function ContactPage() {
         <span aria-hidden className="ct-dots bottom-10 right-8" />
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:pb-24 lg:pt-20">
           <div className="ct-rise text-center lg:text-left">
-            <p className="ct-pill inline-flex items-center gap-2 rounded-full py-1.5 pl-2 pr-4 text-sm font-semibold text-white">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#22d3ee]/15">
-                <Headset className="h-3.5 w-3.5 text-[#22d3ee]" strokeWidth={2.4} />
+            <p className="ct-pill inline-flex items-center gap-2 rounded-full py-1.5 pl-2 pr-4 text-sm font-semibold text-[#111417]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#6BB3E2]/20">
+                <Headset className="h-3.5 w-3.5 text-[#266569]" strokeWidth={2.4} />
               </span>
               Support
             </p>
-            <h1 className="mt-6 text-[44px] font-bold leading-[1.05] tracking-[-0.02em] text-white sm:text-[64px]">
+            <h1 className="mk-title mt-6 text-[44px] font-bold leading-[1.05] tracking-[-0.02em] text-[#111417] sm:text-[64px]">
               <span className="block">Contact</span>
-              <span className="ct-slant mt-3 inline-block px-6 py-1 text-[30px] text-[#04161b] sm:text-[44px]">Help &amp; support</span>
+              <span className="ct-slant mt-3 inline-block px-6 py-1 text-[30px] text-white sm:text-[44px]">Help &amp; support</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-lg text-[16px] leading-relaxed text-[#c3cad1] sm:text-lg lg:mx-0">
+            <p className="mx-auto mt-6 max-w-lg text-[16px] leading-relaxed text-[#3d4246] sm:text-lg lg:mx-0">
               The quickest way to get help depends on what you need.
             </p>
             <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center lg:justify-start">
@@ -217,10 +209,10 @@ export default async function ContactPage() {
                 </Link>
               )}
             </div>
-            <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[14px] text-[#c3cad1] lg:justify-start">
+            <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[14px] text-[#3d4246] lg:justify-start">
               {TRUST.map(({ icon: Icon, label }) => (
                 <li key={label} className="flex items-center gap-2">
-                  <Icon aria-hidden className="h-4 w-4 text-[#22d3ee]" strokeWidth={2.2} />
+                  <Icon aria-hidden className="h-4 w-4 text-[#266569]" strokeWidth={2.2} />
                   {label}
                 </li>
               ))}
@@ -244,8 +236,8 @@ export default async function ContactPage() {
                   <Icon aria-hidden className="h-5 w-5" strokeWidth={2.1} />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-white">{title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#c3cad1] [overflow-wrap:anywhere]">{body}</p>
+                  <h3 className="text-lg font-bold text-[#111417]">{title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#3d4246] [overflow-wrap:anywhere]">{body}</p>
                   {link && (
                     <Link href={link.href} className="ct-link mt-3 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold [overflow-wrap:anywhere]">
                       {link.label} <span aria-hidden className="ct-arrow">→</span>
@@ -267,11 +259,11 @@ export default async function ContactPage() {
             {RESET_STEPS.map(({ icon: Icon, title, body }, i) => (
               <li key={title} style={{ '--i': i } as CSSProperties} className="ct-card ct-card-light relative flex flex-col items-center rounded-2xl px-6 pb-7 pt-0 text-center">
                 <span className="ct-step -mt-0 flex h-16 w-16 items-center justify-center">
-                  <Icon aria-hidden className="h-6 w-6 text-[#0e7490]" strokeWidth={2} />
+                  <Icon aria-hidden className="h-6 w-6 text-[#266569]" strokeWidth={2} />
                 </span>
-                <span className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-[#0891b2]">Step {i + 1}</span>
-                <h3 className="mt-1.5 text-lg font-bold text-[#0b0f12]">{title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-[#4a5560]">{body}</p>
+                <span className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-[#266569]">Step {i + 1}</span>
+                <h3 className="mt-1.5 text-lg font-bold text-[#111417]">{title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-[#555b60]">{body}</p>
               </li>
             ))}
           </ol>
@@ -295,8 +287,8 @@ export default async function ContactPage() {
                 <span className="ct-icon flex h-12 w-12 items-center justify-center rounded-xl">
                   <Icon aria-hidden className="h-5 w-5" strokeWidth={2.1} />
                 </span>
-                <h3 className="mt-5 text-lg font-bold text-white">{title}</h3>
-                <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-[#c3cad1]">{body}</p>
+                <h3 className="mt-5 text-lg font-bold text-[#111417]">{title}</h3>
+                <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-[#3d4246]">{body}</p>
                 <span className="ct-link mt-4 inline-flex items-center gap-1.5 text-[15px] font-bold">
                   {label} <span aria-hidden className="ct-arrow">→</span>
                 </span>
@@ -313,12 +305,12 @@ export default async function ContactPage() {
           <div className="space-y-3.5">
             {faqs.map(({ q, a, icon: Icon }) => (
               <details key={q} name="contact-faq" className="ct-faq group rounded-2xl">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 px-5 py-4 text-left text-[15px] font-bold text-[#0b0f12] sm:px-6 [&::-webkit-details-marker]:hidden">
-                  <Icon aria-hidden className="h-5 w-5 shrink-0 text-[#0891b2]" strokeWidth={2} />
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 px-5 py-4 text-left text-[15px] font-bold text-[#111417] sm:px-6 [&::-webkit-details-marker]:hidden">
+                  <Icon aria-hidden className="h-5 w-5 shrink-0 text-[#266569]" strokeWidth={2} />
                   <span className="flex-1">{q}</span>
-                  <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-[#4a5560] transition-transform duration-300 group-open:rotate-180 group-open:text-[#0891b2]" />
+                  <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-[#555b60] transition-transform duration-300 group-open:rotate-180 group-open:text-[#266569]" />
                 </summary>
-                <p className="px-5 pb-5 pl-14 text-[15px] leading-relaxed text-[#4a5560] sm:px-6 sm:pl-[3.75rem]">{a}</p>
+                <p className="px-5 pb-5 pl-14 text-[15px] leading-relaxed text-[#555b60] sm:px-6 sm:pl-[3.75rem]">{a}</p>
               </details>
             ))}
           </div>
@@ -334,10 +326,10 @@ export default async function ContactPage() {
               <span aria-hidden className="ct-eyebrow-line" />
               Still stuck?
             </p>
-            <h2 className="mt-4 text-[30px] font-bold leading-[1.12] text-white sm:text-[42px]">
+            <h2 className="mk-title mt-4 text-[30px] font-bold leading-[1.12] text-[#111417] sm:text-[42px]">
               We’re <span className="ct-mark">here to help</span>
             </h2>
-            <p className="mx-auto mt-4 max-w-lg text-[15px] leading-relaxed text-[#c3cad1] sm:text-[17px]">
+            <p className="mx-auto mt-4 max-w-lg text-[15px] leading-relaxed text-[#3d4246] sm:text-[17px]">
               {email ? `Write to ${email} — or sign in to leave a review from your Profile page.` : 'Sign in to leave a review from your Profile page — every review is read by an administrator.'}
             </p>
             <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">

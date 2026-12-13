@@ -22,7 +22,7 @@ const siteSettingSchema = new Schema<ISiteSetting>(
   {
     key: { type: String, enum: ['appearance'], required: true, unique: true },
     themeMode: { type: String, enum: THEME_MODES, default: 'both' },
-    defaultTheme: { type: String, enum: THEMES, default: 'dark' },
+    defaultTheme: { type: String, enum: THEMES, default: 'light' },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },

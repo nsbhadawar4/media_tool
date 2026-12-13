@@ -25,8 +25,8 @@ export default async function OpenGraphImage() {
           justifyContent: 'space-between',
           padding: '72px 80px',
           background:
-            'radial-gradient(60% 80% at 100% 0%, rgba(16,185,129,0.5), transparent 60%), radial-gradient(50% 70% at 0% 100%, rgba(52,211,153,0.22), transparent 70%), #061a16',
-          color: '#fafafa',
+            'radial-gradient(60% 80% at 100% 0%, rgba(107,179,226,0.35), transparent 60%), radial-gradient(50% 70% at 0% 100%, rgba(245,158,11,0.14), transparent 70%), #fbf6f3',
+          color: '#111417',
           fontFamily: 'sans-serif',
         }}
       >
@@ -38,9 +38,9 @@ export default async function OpenGraphImage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', fontSize: 84, fontWeight: 700, letterSpacing: -3, lineHeight: 1.05 }}>
             <span>Your Digital World,&nbsp;</span>
-            <span style={{ color: '#34d399' }}>Organized.</span>
+            <span style={{ color: '#266569' }}>Organized.</span>
           </div>
-          <div style={{ fontSize: 32, color: '#a7f3d0', maxWidth: 900 }}>
+          <div style={{ fontSize: 32, color: '#3d4246', maxWidth: 900 }}>
             Photos, videos, documents and learning games — in one private place.
           </div>
         </div>
@@ -52,9 +52,9 @@ export default async function OpenGraphImage() {
                 fontSize: 22,
                 padding: '10px 18px',
                 borderRadius: 999,
-                border: '1px solid rgba(255,255,255,0.16)',
-                background: 'rgba(255,255,255,0.05)',
-                color: '#e4e4e7',
+                border: '1px solid #ece6df',
+                background: '#ffffff',
+                color: '#111417',
               }}
             >
               {label}

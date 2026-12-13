@@ -57,10 +57,10 @@ after(async () => {
   await mongo.stop();
 });
 
-test('before anything is saved: both themes, dark by default — readable signed out, nothing private', async () => {
+test('before anything is saved: both themes, light by default — readable signed out, nothing private', async () => {
   const res = await call('GET', '/api/settings/appearance');
   assert.equal(res.status, 200);
-  assert.deepEqual(res.data, { themeMode: 'both', defaultTheme: 'dark' });
+  assert.deepEqual(res.data, { themeMode: 'both', defaultTheme: 'light' });
 });
 
 test('only administrators can read the admin view or change it: 401 signed out, 403 for a user', async () => {
@@ -69,7 +69,7 @@ test('only administrators can read the admin view or change it: 401 signed out, 
   assert.equal((await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'light' })).status, 401);
   assert.equal((await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'light' }, user)).status, 403);
   assert.equal((await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'light', role: 'admin' }, user)).status, 403);
-  assert.deepEqual(await publicAppearance(), { themeMode: 'both', defaultTheme: 'dark' }, 'unchanged');
+  assert.deepEqual(await publicAppearance(), { themeMode: 'both', defaultTheme: 'light' }, 'unchanged');
 });
 
 test('validated strictly: only known values, only these fields, something to change', async () => {
@@ -79,10 +79,10 @@ test('validated strictly: only known values, only these fields, something to cha
 });
 
 test('an administrator saves it; everyone reads the new setting at once; the change is audited', async () => {
-  const res = await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'light', defaultTheme: 'light' }, admin);
+  const res = await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'light', defaultTheme: 'dark' }, admin);
   assert.equal(res.status, 200);
-  assert.deepEqual(res.data, { themeMode: 'light', defaultTheme: 'light' });
-  assert.deepEqual(await publicAppearance(), { themeMode: 'light', defaultTheme: 'light' });
+  assert.deepEqual(res.data, { themeMode: 'light', defaultTheme: 'dark' });
+  assert.deepEqual(await publicAppearance(), { themeMode: 'light', defaultTheme: 'dark' });
 
   const view = (await call('GET', '/api/admin/settings/appearance', undefined, admin)).data;
   assert.equal(view.themeMode, 'light');
@@ -90,12 +90,12 @@ test('an administrator saves it; everyone reads the new setting at once; the cha
 
   const audit = await ActivityLog.findOne({ action: 'settings_updated' }).sort({ createdAt: -1 }).lean();
   assert.ok(audit);
-  assert.match(audit!.message, /themes Light \+ Dark → Light only, default theme dark → light/);
+  assert.match(audit!.message, /themes Light \+ Dark → Light only, default theme light → dark/);
   assert.equal(audit!.metadata?.previousThemeMode, 'both');
 
   // One field at a time keeps the other; one document only, however often it is saved.
   await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'dark' }, admin);
-  assert.deepEqual(await publicAppearance(), { themeMode: 'dark', defaultTheme: 'light' });
+  assert.deepEqual(await publicAppearance(), { themeMode: 'dark', defaultTheme: 'dark' });
   await call('PATCH', '/api/admin/settings/appearance', { themeMode: 'both', defaultTheme: 'dark' }, admin);
   assert.equal(await SiteSetting.countDocuments(), 1);
   assert.deepEqual(await publicAppearance(), { themeMode: 'both', defaultTheme: 'dark' });

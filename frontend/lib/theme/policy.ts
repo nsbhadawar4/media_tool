@@ -21,7 +21,7 @@ export interface ThemePolicy {
 }
 
 /** The server's own default, until the setting has been read. */
-export const DEFAULT_POLICY: ThemePolicy = { themeMode: 'both', defaultTheme: 'dark' };
+export const DEFAULT_POLICY: ThemePolicy = { themeMode: 'both', defaultTheme: 'light' };
 
 /** localStorage: the visitor's choice, and the last known site setting (for the first paint). */
 export const THEME_STORAGE_KEY = 'media_tool_theme';

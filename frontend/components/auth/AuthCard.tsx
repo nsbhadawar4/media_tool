@@ -35,7 +35,7 @@ export function AuthCard({
       <header className="flex flex-col items-center text-center">
         <Logo className="anim-logo logo-glow h-12 w-12 sm:h-14 sm:w-14" />
         {step && <StepIndicator {...step} />}
-        <h1 className={cn('text-balance text-xl font-semibold tracking-tight text-foreground sm:text-[22px]', step ? 'mt-3' : 'mt-4')}>
+        <h1 className={cn('brand-title text-balance text-xl text-foreground sm:text-[22px]', step ? 'mt-3' : 'mt-4')}>
           {title}
         </h1>
         {subtitle && <p className="mt-1.5 text-pretty text-sm leading-relaxed text-muted">{subtitle}</p>}

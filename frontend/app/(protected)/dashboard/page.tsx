@@ -91,7 +91,7 @@ export default function DashboardPage() {
     { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#38bdf8', href: '/media' },
     { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', onClick: () => requestUpload(null) },
     { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', onClick: () => crud.setIsCreateOpen(true) },
-    { label: 'Browse documents', hint: 'PDF, Word, Excel', icon: FileText, color: '#34d399', href: '/documents' },
+    { label: 'Browse documents', hint: 'PDF, Word, Excel', icon: FileText, color: '#266569', href: '/documents' },
     { label: 'Courses', hint: 'Classes, subjects & chapters', icon: BookOpenCheck, color: '#a78bfa', href: '/courses' },
     ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#f472b6', href: '/games' }] : []),
     ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#fbbf24', href: '/kid-games' }] : []),
@@ -157,7 +157,7 @@ export default function DashboardPage() {
                 />
                 <StatCard index={1} icon={ImageIcon} label="Images" value={stats.data.totalImages.toLocaleString()} hint="Photos & graphics" color="#38bdf8" />
                 <StatCard index={2} icon={Video} label="Videos" value={stats.data.totalVideos.toLocaleString()} hint="Clips & recordings" color="#fbbf24" />
-                <StatCard index={3} icon={FileText} label="Documents" value={stats.data.totalDocuments.toLocaleString()} hint="PDF, Word, Excel, text" color="#34d399" />
+                <StatCard index={3} icon={FileText} label="Documents" value={stats.data.totalDocuments.toLocaleString()} hint="PDF, Word, Excel, text" color="#266569" />
                 <StatCard index={4} icon={FolderClosed} label="Folders" value={stats.data.totalFolders.toLocaleString()} hint="Top-level & nested" color="var(--accent-2)" />
                 <StatCard
                   index={5}
@@ -476,9 +476,9 @@ function StorageOverview({
 }) {
   const total = images + videos + documents;
   const parts = [
-    { label: 'Images', count: images, color: 'bg-sky-500' },
-    { label: 'Videos', count: videos, color: 'bg-amber-500' },
-    { label: 'Documents', count: documents, color: 'bg-emerald-500' },
+    { label: 'Images', count: images, color: 'bg-[#6BB3E2]' },
+    { label: 'Videos', count: videos, color: 'bg-[#F59E0B]' },
+    { label: 'Documents', count: documents, color: 'bg-[#266569]' },
   ];
 
   return (

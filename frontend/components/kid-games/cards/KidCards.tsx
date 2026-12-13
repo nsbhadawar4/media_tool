@@ -164,7 +164,7 @@ export function KidGameCard({ game, record, index, showContext = false }: { game
           <game.icon className="h-7 w-7" strokeWidth={2} />
         </span>
         {status === 'completed' ? (
-          <span className="flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-1 text-xs font-bold text-emerald-500">
+          <span className="flex items-center gap-1 rounded-full bg-[#266569]/14 px-2.5 py-1 text-xs font-bold text-[#266569]">
             <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
             Completed
           </span>

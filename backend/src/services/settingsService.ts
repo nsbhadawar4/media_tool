@@ -8,7 +8,7 @@ export interface PublicAppearance {
 }
 
 /** Until an administrator saves anything: both themes allowed, dark first (the brand's own look). */
-export const DEFAULT_APPEARANCE: PublicAppearance = { themeMode: 'both', defaultTheme: 'dark' };
+export const DEFAULT_APPEARANCE: PublicAppearance = { themeMode: 'both', defaultTheme: 'light' };
 
 /** Milliseconds a read is served from memory; every save clears it at once on this instance. */
 const CACHE_MS = 30_000;

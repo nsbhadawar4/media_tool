@@ -336,7 +336,7 @@ export interface Regenerators {
 
 const STATUS_STYLE: Record<ChapterStatus, string> = {
   draft: 'border-sky-400/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
-  published: 'border-emerald-400/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
+  published: 'border-[#266569]/30 bg-[#266569]/12 text-[#266569] dark:text-[#5fb3b8]',
   hidden: 'border-amber-400/30 bg-amber-500/10 text-amber-600 dark:text-amber-300',
 };
 

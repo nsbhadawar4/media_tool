@@ -131,8 +131,8 @@ export function KidGamesHome() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <KidStat icon={Sparkles} label="Total XP" value={progress.xp.toLocaleString('en-IN')} tone="bg-amber-400/15 text-amber-500" />
               <KidStat icon={Flame} label="Daily Streak" value={dayCount(currentStreak(progress))} tone="bg-orange-500/15 text-orange-500" />
-              <KidStat icon={Trophy} label="Achievements" value={`${earned} / ${ACHIEVEMENTS.length}`} tone="bg-emerald-500/15 text-emerald-400" />
-              <KidStat icon={Star} label="Completed" value={`${overall.completed} / ${overall.total}`} tone="bg-emerald-500/15 text-emerald-500" />
+              <KidStat icon={Trophy} label="Achievements" value={`${earned} / ${ACHIEVEMENTS.length}`} tone="bg-[#266569]/15 text-[#266569]" />
+              <KidStat icon={Star} label="Completed" value={`${overall.completed} / ${overall.total}`} tone="bg-[#266569]/15 text-[#266569]" />
             </div>
           </div>
         </div>

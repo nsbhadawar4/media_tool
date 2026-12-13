@@ -24,7 +24,7 @@ export function PageHeader({ title, description, actions, eyebrow, icon: Icon }:
           {eyebrow && (
             <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-2">{eyebrow}</div>
           )}
-          <h1 className="bg-linear-to-b from-foreground to-foreground/85 bg-clip-text text-[28px] font-semibold leading-tight tracking-tight text-transparent sm:text-[34px]">
+          <h1 className="brand-title text-[28px] leading-tight text-foreground sm:text-[34px]">
             {title}
           </h1>
           {description && <p className="mt-1.5 max-w-2xl text-sm text-muted sm:text-[15px]">{description}</p>}

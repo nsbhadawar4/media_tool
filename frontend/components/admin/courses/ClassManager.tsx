@@ -62,7 +62,7 @@ const SORTS: Array<{ label: string; value: Sort }> = [
 const STATUS_BADGE = {
   published: {
     label: 'Published',
-    className: 'border-emerald-400/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
+    className: 'border-[#266569]/30 bg-[#266569]/12 text-[#266569] dark:text-[#5fb3b8]',
   },
   draft: {
     label: 'Draft',
@@ -562,7 +562,7 @@ function VisibilityBadge({ cls }: { cls: AdminClass }) {
       title={cls.status === 'off' ? 'Switched off in Content → Classes' : undefined}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-        listed ? 'border-emerald-400/30 text-emerald-600 dark:text-emerald-300' : 'border-amber-400/30 bg-amber-500/10 text-amber-600 dark:text-amber-300',
+        listed ? 'border-[#266569]/30 text-[#266569] dark:text-[#5fb3b8]' : 'border-amber-400/30 bg-amber-500/10 text-amber-600 dark:text-amber-300',
       )}
     >
       {listed ? <Eye aria-hidden className="h-3 w-3" /> : <EyeOff aria-hidden className="h-3 w-3" />}
