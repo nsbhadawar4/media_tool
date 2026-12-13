@@ -2670,10 +2670,6 @@ html:has(.mk-root) {
   --mk-panel-border: #ece6df;
   --mk-panel-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
   --mk-panel-deep: #fbf6f3;
-  /* Footer wave (MarketingShell). */
-  --ft-wave-1: #8cc6ec;
-  --ft-wave-2: #6bb3e2;
-  --ft-wave-line: #266569;
   color-scheme: light;
 }
 /* The page behind the content (overscroll, short pages): white. */
@@ -3048,7 +3044,31 @@ html:has(.mk-root) {
 
 /* Panels are see-through here, so rounded corners would only clip their content (a list's last icon). */
 :root .mk-home #main-content > section :is(.mk-panel, .mk-kid-panel, .mk-cta) { border-radius: 0; }
-/* The footer follows the last section directly: no strip of page and no line between them. */
-:root .mk-home > footer,
-:root .mk-home footer:has(> .mk-panel-band) { margin-top: 0; }
-:root .mk-home footer > .mk-panel-band { border-top-color: transparent; }
+
+/* ---- Footer (MarketingShell, HomeFooter) ---- */
+:root .mk-home .mk-hf {
+  background:
+    radial-gradient(50% 70% at 100% 0%, rgba(107, 179, 226, 0.14), transparent 70%),
+    radial-gradient(40% 60% at 0% 100%, rgba(245, 158, 11, 0.08), transparent 70%),
+    #ffffff;
+}
+:root .mk-home .mk-hf-rule { background: linear-gradient(90deg, var(--mk-teal), var(--mk-blue) 55%, var(--mk-amber)); }
+:root .mk-home .mk-hf-label { color: var(--mk-teal); }
+:root .mk-home .mk-hf-link { color: #3b4146; transition: color 0.2s ease; }
+:root .mk-home .mk-hf-link:hover { color: var(--mk-teal); }
+:root .mk-home .mk-hf-chip { background: var(--mk-cream); color: #111417; }
+:root .mk-home .mk-hf-chip svg { color: var(--mk-amber); }
+:root .mk-home .mk-hf-mark {
+  font-size: clamp(3.5rem, 15vw, 13rem);
+  background: linear-gradient(180deg, rgba(38, 101, 105, 0.13), rgba(107, 179, 226, 0.03));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root .mk-home .mk-hf-bar { background: var(--mk-cream); }
+:root .mk-home .mk-hf-top {
+  background: var(--mk-teal);
+  color: #ffffff;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+:root .mk-home .mk-hf-top:hover { background: var(--mk-blue); transform: translateY(-2px); }
