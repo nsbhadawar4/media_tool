@@ -46,7 +46,7 @@ export function KidLeaveDialog({ subject, onContinue, onExit }: { subject: Subje
           <DoorOpen className="h-6 w-6" />
         </span>
         <h2 id={titleId} className="text-xl font-bold tracking-tight text-foreground">
-          Leave this game?
+          Are you sure you want to quit the game?
         </h2>
         <p id={descId} className="mt-2 text-sm text-muted">
           Your answers so far are saved. You can carry on from here next time.

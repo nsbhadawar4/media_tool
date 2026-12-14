@@ -1,15 +1,19 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { LogOut, type LucideIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { useLeaveGuard } from './useLeaveGuard';
 
 export interface GameLeaveConfig {
   /** Ask "Are you sure you want to quit the game?" first. Off when there is nothing to lose. */
   confirm: boolean;
-  /** Runs when the player really quits, before navigating to /games (clears the saved session). */
-  onLeave: () => void;
+  /** Runs when the player really quits, before navigating away (clears a saved session). */
+  onLeave?: () => void;
+  /** Runs when the dialog opens: pause the game, so nothing is lost while the player decides. */
+  onAsk?: () => void;
 }
 
 const LeaveContext = createContext<(() => void) | null>(null);
@@ -25,8 +29,9 @@ export interface GameConfirmDialogProps {
 }
 
 /**
- * A game's confirmation dialog (quit, restart, …): dark glass panel, fades and rises in. The safe
- * choice (Cancel) has focus; Escape or the backdrop cancels. Clicks never reach the game behind it.
+ * A game's confirmation dialog (quit, restart, …): a light panel that fades and rises in over a
+ * lightly dimmed page. The safe choice (Cancel) has focus; Escape or the backdrop cancels. Clicks
+ * never reach the game behind it. Rendered into <body>, so no transformed ancestor can trap it.
  */
 export function GameConfirmDialog({ icon: Icon, title, message, confirmLabel, cancelLabel = 'Cancel', onCancel, onConfirm }: GameConfirmDialogProps) {
   const titleId = useId();
@@ -49,23 +54,23 @@ export function GameConfirmDialog({ icon: Icon, title, message, confirmLabel, ca
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onKeyDown={onKeyDown} onClick={(e) => e.stopPropagation()}>
-      <div aria-hidden className="quit-overlay absolute inset-0 bg-black/65" onClick={onCancel} />
+      <div aria-hidden className="quit-overlay absolute inset-0 bg-black/40 backdrop-blur-[3px]" onClick={onCancel} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="quit-panel relative w-full max-w-sm rounded-3xl border border-border-strong bg-surface-elevated/95 p-6 text-center shadow-pop"
+        className="quit-panel relative w-full max-w-sm rounded-3xl border border-border bg-surface-elevated p-6 text-center shadow-pop"
       >
-        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-300">
-          <Icon className="h-5 w-5" />
+        <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-500">
+          <Icon className="h-6 w-6" strokeWidth={1.9} />
         </span>
-        <h2 id={titleId} className="text-balance text-xl font-semibold tracking-tight text-foreground">
+        <h2 id={titleId} className="text-balance text-lg font-semibold tracking-tight text-foreground">
           {title}
         </h2>
-        <p id={descId} className="mt-2 text-sm text-muted">
+        <p id={descId} className="mt-1.5 text-sm text-muted">
           {message}
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3">
@@ -73,21 +78,22 @@ export function GameConfirmDialog({ icon: Icon, title, message, confirmLabel, ca
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="min-h-12 rounded-xl border border-border-strong bg-white/[0.04] text-sm font-semibold tracking-wider text-foreground transition duration-200 hover:bg-white/[0.08] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-h-11 rounded-full border border-border-strong bg-surface text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-surface-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            {cancelLabel.toUpperCase()}
+            {cancelLabel}
           </button>
           <button
             ref={quitRef}
             type="button"
             onClick={onConfirm}
-            className="min-h-12 rounded-xl border border-rose-400/40 bg-rose-500/90 text-sm font-semibold tracking-wider text-white transition duration-200 hover:bg-rose-500 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300"
+            className="min-h-11 rounded-full bg-rose-500 text-sm font-semibold text-white transition-colors duration-150 hover:bg-rose-600 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400"
           >
-            {confirmLabel.toUpperCase()}
+            {confirmLabel}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -105,82 +111,44 @@ function QuitDialog({ onCancel, onQuit }: { onCancel: () => void; onQuit: () => 
 }
 
 /**
- * Every way out of a game (Back buttons, the header's EXIT) goes through one request function, so a
- * game in progress is never abandoned by accident and its saved session is cleared only when the
- * player confirms. Page refreshes, tab closes and route remounts never pass through here, which is
- * why they keep the session.
+ * Every way out of a running game — its own Back / EXIT buttons, the sidebar and any other in-app
+ * link, the account menu, the browser's Back button — asks first (see useLeaveGuard), so a game in
+ * progress is never abandoned by accident. Its saved session is cleared only when the player
+ * confirms; reloads and tab closes get the browser's own prompt and keep the session.
  */
 export function GameLeaveProvider({ leave, children }: { leave?: GameLeaveConfig; children: ReactNode }) {
   const router = useNavigationRouter();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement | null>(null);
-  /** Where QUIT GAME goes: /games for EXIT and Back, or the link the player was heading to. */
+  /** Where QUIT GAME goes: /games for EXIT and Back, or the place the player was heading to. */
   const destination = useRef<string | null>(null);
   const active = !!leave?.confirm;
+  const onAsk = leave?.onAsk;
+
+  const ask = useCallback(
+    (href: string | null) => {
+      trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      destination.current = href;
+      onAsk?.();
+      setOpen(true);
+    },
+    [onAsk],
+  );
+
+  const release = useLeaveGuard(active, ask);
 
   const quit = useCallback(() => {
-    leave?.onLeave();
+    leave?.onLeave?.();
     const href = destination.current ?? '/games';
     destination.current = null;
+    release(); // let this one navigation through
     router.push(href); // client-side navigation: no browser reload
-  }, [leave, router]);
-
-  const ask = useCallback((from: HTMLElement | null, href: string | null) => {
-    trigger.current = from;
-    destination.current = href;
-    setOpen(true);
-  }, []);
+  }, [leave, release, router]);
 
   const request = useCallback(() => {
-    if (leave?.confirm) ask(document.activeElement instanceof HTMLElement ? document.activeElement : null, null);
+    if (active) ask(null);
     else quit();
-  }, [leave?.confirm, ask, quit]);
-
-  // While a game is running, the browser's own reload / close confirmation is switched on. Browsers
-  // show a fixed native message here (custom text is not allowed). It is registered only while the
-  // game is active and removed the moment it is not (setup, winner, quit).
-  useEffect(() => {
-    if (!active) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [active]);
-
-  // Internal navigation (sidebar, other games, any in-app link) asks first. Capture phase, so it runs
-  // before Next's own link handling; links that stay on this page, open elsewhere, or use modifier
-  // keys are left alone.
-  useEffect(() => {
-    if (!active) return;
-    const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
-      const url = new URL(anchor.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      event.preventDefault();
-      event.stopPropagation();
-      ask(anchor, url.pathname + url.search + url.hash);
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [active, ask]);
-
-  // The browser's Back button: a duplicate history entry absorbs the first press and opens the dialog,
-  // so Back cannot silently walk away from a running game.
-  useEffect(() => {
-    if (!active) return;
-    window.history.pushState(window.history.state, '', window.location.href);
-    const onPop = () => {
-      window.history.pushState(window.history.state, '', window.location.href);
-      ask(document.activeElement instanceof HTMLElement ? document.activeElement : null, null);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [active, ask]);
+  }, [active, ask, quit]);
 
   const cancel = useCallback(() => {
     setOpen(false);
@@ -220,7 +188,7 @@ export function GameExitButton({ className }: { className?: string }) {
       onClick={leave}
       aria-label="Exit game"
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/[0.07] px-3.5 text-xs font-semibold tracking-[0.14em] text-rose-200 transition duration-200 hover:border-rose-400/50 hover:bg-rose-500/[0.14] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300',
+        'inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold tracking-[0.14em] text-rose-600 transition-colors duration-200 hover:border-rose-300 hover:bg-rose-100 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400',
         className,
       )}
     >

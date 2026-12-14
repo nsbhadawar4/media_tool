@@ -231,6 +231,10 @@ export default function WaterRace() {
 
   const { a, b } = snap;
   const isRunning = phase === 'running';
+  // The quit dialog pauses the race, so the clock doesn't run out while the player decides.
+  const pauseForDialog = () => {
+    if (phaseRef.current === 'running') setPhase('paused');
+  };
   const winner = phase === 'over' ? winnerOf(a, b) : null;
   const leader = Math.round(a.water) === Math.round(b.water) ? '—' : a.water > b.water ? 'Team A' : 'Team B';
   const winnerTeam = winner === 'b' ? b : a;
@@ -238,6 +242,7 @@ export default function WaterRace() {
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: phase === 'countdown' || phase === 'running' || phase === 'paused', onAsk: pauseForDialog }}
       stats={[
         { label: 'Time', value: formatClock(snap.secondsLeft), tone: snap.secondsLeft <= 10 && phase !== 'setup' ? 'danger' : 'default' },
         { label: 'Team A', value: `${Math.round(a.water)}%`, tone: 'accent' },

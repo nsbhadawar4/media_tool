@@ -24,6 +24,7 @@ import { ENCOURAGE, ENCOURAGE_HI, pick, PRAISE, PRAISE_HI } from '../theme';
 import { GameIntro, GameResults, QUIZ_LIVES, ROUND_ENGINES, type SaveState } from './GameScreens';
 import { KidGameFrame } from './KidGameFrame';
 import { KidLeaveDialog } from './KidLeaveDialog';
+import { useLeaveGuard } from '@/components/games/useLeaveGuard';
 
 /** How long a fully-right answer stays on screen before the next question comes in on its own. */
 const AUTO_NEXT_MS = 1400;
@@ -154,6 +155,13 @@ function Player({ game }: { game: LearningGame }) {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [save, setSave] = useState<SaveState>({ status: 'saving' });
   const [leaving, setLeaving] = useState(false);
+  /** Where EXIT GAME goes: the subject page, or the place the player was heading to. */
+  const leaveTo = useRef<string | null>(null);
+  // While a round is being played, the sidebar, menus, links and Back all ask first.
+  const releaseLeave = useLeaveGuard(phase === 'play', (href) => {
+    leaveTo.current = href;
+    setLeaving(true);
+  });
   const [clock, setClock] = useState(0);
 
   // Mirrors of state that timers read, so a delayed "next" never acts on stale values.
@@ -320,7 +328,10 @@ function Player({ game }: { game: LearningGame }) {
         {phase === 'play' ? (
           <button
             type="button"
-            onClick={() => setLeaving(true)}
+            onClick={() => {
+              leaveTo.current = null;
+              setLeaving(true);
+            }}
             aria-label="Exit game"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated/80 px-3 text-sm font-semibold text-foreground transition active:scale-95"
           >
@@ -550,7 +561,8 @@ function Player({ game }: { game: LearningGame }) {
           onContinue={() => setLeaving(false)}
           onExit={() => {
             setLeaving(false);
-            router.push(subjectHref);
+            releaseLeave(); // let this one navigation through
+            router.push(leaveTo.current ?? subjectHref);
           }}
         />
       )}

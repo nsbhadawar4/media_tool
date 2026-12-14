@@ -53,9 +53,9 @@ export function MediaFilters({
     <div className="contents">
       <SearchInput value={search} onChange={onSearchChange} placeholder="Search files…" className="w-full sm:w-60 sm:max-w-60 sm:flex-none" />
 
-      <div className="flex min-w-0 max-w-full items-center gap-2">
+      <div className="flex w-full min-w-0 max-w-full items-center gap-2 sm:w-auto">
         {showTypeFilter && onFileTypeChange && (
-          <div className="app-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">
+          <div className="app-no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl sm:flex-none border border-border bg-surface p-1">
             {TYPE_FILTERS.filter(
             (filter) =>
               filter.value === undefined ||
@@ -68,7 +68,7 @@ export function MediaFilters({
                 onClick={() => onFileTypeChange(filter.value)}
                 aria-pressed={fileType === filter.value}
                 className={cn(
-                  'inline-flex h-[30px] shrink-0 items-center rounded-lg px-3 text-[13px] font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+                  'inline-flex h-[30px] shrink-0 items-center rounded-lg px-2.5 text-[13px] sm:px-3 font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                   fileType === filter.value
                     ? 'bg-surface-hover text-foreground shadow-card'
                     : 'text-muted hover:text-foreground',
@@ -80,13 +80,16 @@ export function MediaFilters({
           </div>
         )}
 
-        <Select
-          aria-label="Sort files"
-          value={sort}
-          onChange={(event) => onSortChange(event.target.value as SortOption)}
-          options={SORT_OPTIONS}
-          className="h-10"
-        />
+        {/* Never squeezed: the sort label stays whole; on a narrow phone the type tabs scroll instead. */}
+        <div className="shrink-0">
+          <Select
+            aria-label="Sort files"
+            value={sort}
+            onChange={(event) => onSortChange(event.target.value as SortOption)}
+            options={SORT_OPTIONS}
+            className="h-10"
+          />
+        </div>
       </div>
     </div>
   );

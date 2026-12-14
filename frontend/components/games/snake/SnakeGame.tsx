@@ -326,10 +326,15 @@ export default function SnakeGame() {
   };
 
   const speed = (150 / tickInterval(ui.level)).toFixed(1);
+  // The quit dialog pauses the snake, so it can't crash while the player decides.
+  const pauseForDialog = () => {
+    if (stateRef.current?.status === 'playing') togglePause();
+  };
 
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: ui.status === 'playing' || ui.status === 'paused', onAsk: pauseForDialog }}
       stats={[
         { label: 'Score', value: ui.score, tone: 'accent' },
         { label: 'Best', value: Math.max(best, ui.score) },

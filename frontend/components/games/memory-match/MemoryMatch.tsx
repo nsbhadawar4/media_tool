@@ -127,6 +127,7 @@ export default function MemoryMatch() {
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: hasStarted && !isWon }}
       stats={[
         { label: 'Moves', value: moves },
         { label: 'Pairs found', value: `${pairsFound} / ${FACES.length}`, tone: 'accent' },

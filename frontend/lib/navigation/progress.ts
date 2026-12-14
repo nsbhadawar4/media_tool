@@ -35,8 +35,24 @@ export function startNavigationProgress(href?: string): void {
 }
 
 /**
+ * Returns true to stop a `push` to `href` (it then handles the attempt itself, e.g. by asking
+ * "quit the game?"). Only one guard at a time: the page being played.
+ */
+export type NavigationGuard = (href: string) => boolean;
+let guard: NavigationGuard | null = null;
+
+/** Installs `next` as the push guard; the returned function removes it again. */
+export function setNavigationGuard(next: NavigationGuard): () => void {
+  guard = next;
+  return () => {
+    if (guard === next) guard = null;
+  };
+}
+
+/**
  * `useRouter()` whose push / replace also start the progress bar. Everything else (back,
  * refresh, prefetch, forward) is the router's own — back and forward are caught as popstate.
+ * `push` honours the navigation guard; `replace` (redirects, sign-out) never waits on it.
  */
 export function useNavigationRouter(): ReturnType<typeof useRouter> {
   const router = useRouter();
@@ -44,6 +60,7 @@ export function useNavigationRouter(): ReturnType<typeof useRouter> {
     () => ({
       ...router,
       push: (href, options) => {
+        if (guard && isNewDestination(href) && guard(href)) return;
         startNavigationProgress(href);
         router.push(href, options);
       },

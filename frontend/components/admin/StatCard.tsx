@@ -49,11 +49,12 @@ export function StatCard({ icon: Icon, label, value, hint, accent = 'accent', co
         </div>
       </div>
       <div className="mt-5 min-w-0">
-        <p className="truncate text-[28px] font-semibold leading-none tabular-nums tracking-tight text-foreground">
+        <p className="truncate text-[23px] font-semibold leading-none tabular-nums tracking-tight text-foreground sm:text-[28px]">
           {value}
         </p>
         <p className="mt-2 truncate text-[13px] font-medium text-foreground-soft">{label}</p>
-        {hint && <p className={cn('truncate text-xs text-subtle')}>{hint}</p>}
+        {/* Hints may take two lines on a phone rather than be cut off mid-word. */}
+        {hint && <p className={cn('line-clamp-2 text-xs text-subtle sm:line-clamp-1')}>{hint}</p>}
       </div>
     </div>
   );

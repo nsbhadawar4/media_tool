@@ -134,6 +134,7 @@ export default function NumberPuzzle() {
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: hasStarted && !won }}
       stats={[
         { label: 'Moves', value: moves },
         { label: 'Time', value: formatClock(seconds) },

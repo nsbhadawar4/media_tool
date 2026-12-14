@@ -306,6 +306,10 @@ export default function TargetClick() {
 
   const seconds = MODE_CONFIG[mode].seconds;
   const active = phase === 'running' || phase === 'paused';
+  // The quit dialog pauses the round, so the clock doesn't run out while the player decides.
+  const pauseForDialog = () => {
+    if (phaseRef.current === 'running') setPhase('paused');
+  };
   const accuracy = accuracyOf(snap.hits, snap.misses);
   const multiplier = comboMultiplier(snap.combo);
   const timeFrac = Math.min(1, snap.secondsLeft / seconds);
@@ -313,6 +317,7 @@ export default function TargetClick() {
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: phase === 'countdown' || active, onAsk: pauseForDialog }}
       stats={[
         { label: 'Time', value: formatClock(snap.secondsLeft), tone: snap.secondsLeft <= 5 && active ? 'danger' : 'default' },
         { label: 'Score', value: snap.score, tone: 'accent' },

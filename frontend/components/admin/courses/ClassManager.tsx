@@ -521,7 +521,7 @@ function TitleCell({ cls }: { cls: AdminClass }) {
       </p>
       {subtitle && <p className="truncate text-xs font-medium text-[color-mix(in_srgb,var(--kg)_68%,var(--foreground))]">{subtitle}</p>}
       {cls.subjects.length > 0 ? (
-        <ul className="mt-1.5 flex flex-nowrap gap-1 overflow-hidden" aria-label="Subjects">
+        <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Subjects">
           {cls.subjects.map((s) => (
             <li
               key={s.key}

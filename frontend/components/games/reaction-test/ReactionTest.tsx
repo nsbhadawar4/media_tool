@@ -206,6 +206,7 @@ export default function ReactionTest() {
   return (
     <GameLayout
       game={game}
+      leave={{ confirm: playing }}
       stats={
         run.mode === 'speed' && playing
           ? [

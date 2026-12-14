@@ -70,7 +70,7 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
         <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[11px] text-accent-foreground">1</span>
         Step 1 · Choose your class
       </p>
-      <div role="radiogroup" aria-label="Choose your class" className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3', landing ? 'lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]' : 'lg:grid-cols-4 xl:grid-cols-5')}>
+      <div role="radiogroup" aria-label="Choose your class" className={cn('grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3', landing ? 'lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]' : 'lg:grid-cols-4 xl:grid-cols-5')}>
         {classes.map((c, i) => {
           const on = c.key === selected?.key;
           const picture = classPicture(c.level, c.thumbnailUrl, c.title, c.isCode);
