@@ -30,7 +30,7 @@ export function MobileDrawer({ isOpen, onClose, variant = 'user' }: MobileDrawer
     <div className="fixed inset-0 z-60 lg:hidden">
       <div
         data-state={state}
-        className="pres-backdrop absolute inset-0 bg-black/65 backdrop-blur-sm"
+        className="pres-backdrop absolute inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={onClose}
         aria-hidden
       />

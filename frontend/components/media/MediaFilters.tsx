@@ -48,12 +48,14 @@ export function MediaFilters({
   showTypeFilter = true,
 }: MediaFiltersProps) {
   return (
-    <div className="flex flex-1 flex-col gap-3 lg:flex-row lg:items-center">
-      <SearchInput value={search} onChange={onSearchChange} placeholder="Search files…" className="lg:max-w-xs" />
+    // `contents`: the search and the filter group sit straight in the toolbar's own wrapping row
+    // (MediaLibraryView), so they share one line when there is room and wrap cleanly when not.
+    <div className="contents">
+      <SearchInput value={search} onChange={onSearchChange} placeholder="Search files…" className="w-full sm:w-60 sm:max-w-60 sm:flex-none" />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 max-w-full items-center gap-2">
         {showTypeFilter && onFileTypeChange && (
-          <div className="app-no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">
+          <div className="app-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">
             {TYPE_FILTERS.filter(
             (filter) =>
               filter.value === undefined ||
@@ -66,7 +68,7 @@ export function MediaFilters({
                 onClick={() => onFileTypeChange(filter.value)}
                 aria-pressed={fileType === filter.value}
                 className={cn(
-                  'inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-1.5 text-[13px] font-medium transition duration-150 lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+                  'inline-flex h-[30px] shrink-0 items-center rounded-lg px-3 text-[13px] font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                   fileType === filter.value
                     ? 'bg-surface-hover text-foreground shadow-card'
                     : 'text-muted hover:text-foreground',
@@ -83,6 +85,7 @@ export function MediaFilters({
           value={sort}
           onChange={(event) => onSortChange(event.target.value as SortOption)}
           options={SORT_OPTIONS}
+          className="h-10"
         />
       </div>
     </div>

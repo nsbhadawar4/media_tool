@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { CheckCheck, Download, FolderInput, Loader2, Trash2, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { formatBytes } from '@/utils/format';
@@ -22,12 +23,12 @@ interface BulkActionBarProps {
 export function BulkActionBar({ selection, onDownload, onMove, onDelete, busyLabel }: BulkActionBarProps) {
   const { selectedCount, selectedItems, allSelected, selectAll, clear } = selection;
 
-  if (selectedCount === 0) return null;
+  if (selectedCount === 0 || typeof document === 'undefined') return null;
 
   const totalBytes = selectedItems.reduce((sum, item) => sum + item.size, 0);
   const isBusy = Boolean(busyLabel);
 
-  return (
+  return createPortal(
     <div className="app-dock animate-slide-up pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4">
       <div className="pointer-events-auto flex w-full max-w-2xl flex-wrap items-center gap-x-3 gap-y-2 surface-glass rounded-2xl border border-border-strong px-4 py-3 shadow-pop">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -75,7 +76,11 @@ export function BulkActionBar({ selection, onDownload, onMove, onDelete, busyLab
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    // Into <body>, not in place: the page wrapper's enter animation leaves a transform on it, and a
+    // transformed ancestor turns `fixed` into "fixed to that box" — the bar then scrolled away with
+    // the gallery instead of staying docked at the bottom of the screen.
+    document.body,
   );
 }
 

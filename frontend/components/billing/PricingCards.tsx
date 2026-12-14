@@ -19,11 +19,14 @@ export function PricingCards({
   selected = null,
   onSelect,
   disabled = false,
+  account = null,
 }: {
   mode: 'select' | 'marketing';
   selected?: PlanId | null;
   onSelect?: (plan: PlanId) => void;
   disabled?: boolean;
+  /** Marketing mode, signed in: each card's button leads to the viewer's own area, not sign-up. */
+  account?: { href: string; label: string } | null;
 }) {
   const refs = useRef<Array<HTMLDivElement | null>>([]);
   const selectable = mode === 'select';
@@ -106,13 +109,13 @@ export function PricingCards({
 
             {mode === 'marketing' && (
               <Link
-                href="/signup"
+                href={account?.href ?? '/signup'}
                 className={cn(
                   'mt-6 inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                   plan.recommended ? 'btn-primary text-accent-foreground' : 'border border-border bg-surface-elevated text-foreground hover:border-border-strong hover:bg-surface-hover',
                 )}
               >
-                {plan.price > 0 ? `Get ${plan.name}` : 'Start free'}
+                {account ? account.label : plan.price > 0 ? `Get ${plan.name}` : 'Start free'}
               </Link>
             )}
           </div>

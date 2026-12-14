@@ -40,7 +40,19 @@ import {
 import type { GameMeta } from "@/components/games/games";
 import type { ClassView } from "@/lib/content/catalog";
 import { builtInSubtitle, classPicture, classVars } from "@/components/kid-games/cards/ClassCourseCard";
-import { LOGIN_PATH } from "@/lib/auth/routes";
+import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH } from "@/lib/auth/routes";
+import type { Viewer } from "./nav";
+
+/**
+ * Where a signed-in viewer's buttons lead instead of sign-up or sign-in: their own area. A user
+ * goes to their dashboard, an administrator to the admin panel. (From the session cookie, like
+ * the header: a display choice only — every page behind these links checks the session itself.)
+ */
+function accountLink(viewer: Viewer): { href: string; label: string } | null {
+  if (viewer === "admin") return { href: ADMIN_HOME_PATH, label: "Open Admin panel" };
+  if (viewer === "user") return { href: USER_HOME_PATH, label: "Go to Dashboard" };
+  return null;
+}
 import { PricingCards } from "@/components/billing/PricingCards";
 import { cn } from "@/utils/cn";
 import { HeroSlider, type HeroSlide } from "./HeroSlider";
@@ -271,15 +283,26 @@ export function Hero({
   kidGames = false,
   security = false,
   classes = [],
+  viewer = "visitor",
 }: {
   featuresLink?: boolean;
   kidGames?: boolean;
   security?: boolean;
   classes?: readonly ClassView[];
+  /** Who is looking: signed in, sign-up buttons lead to their own area instead. */
+  viewer?: Viewer;
 }) {
   const hasClasses = classes.length > 0;
-  const signup = { href: "/signup", label: "Get Started free" };
+  const account = accountLink(viewer);
+  const signup = account ?? { href: "/signup", label: "Get Started free" };
+  const createAccount = account ?? { href: "/signup", label: "Create a free account" };
   const features = featuresLink ? { href: "/#features", label: "Explore Features" } : null;
+  // Kid Games is a page of the user app: a user goes straight in, a visitor signs in first, an
+  // administrator (whose area it isn't) goes to the admin panel.
+  const kidGamesStart =
+    viewer === "user"
+      ? { href: "/kid-games", label: "Start learning" }
+      : account ?? { href: `${LOGIN_PATH}?from=/kid-games`, label: "Sign in to start learning" };
   const slides: HeroSlide[] = [
     {
       image: "/images/hero/classroom.jpg",
@@ -291,7 +314,7 @@ export function Hero({
       description:
         "Fun, engaging and structured learning for every young learner — with your photos, videos and documents kept safe in the same private place.",
       primary: hasClasses ? { href: "/#kid-games", label: "Explore Classes" } : signup,
-      secondary: hasClasses ? { href: "/signup", label: "Create a free account" } : features,
+      secondary: hasClasses ? createAccount : features,
       info: { label: "Classes 1–5", points: ["Interactive Learning", "Games & Activities", "Progress Tracking"] },
     },
     ...(kidGames
@@ -304,8 +327,9 @@ export function Hero({
             title: "Learning that feels",
             highlight: "like play",
             description: "Matching, sorting, memory and number games for each class — with stars, streaks and saved progress.",
-            primary: { href: `${LOGIN_PATH}?from=/kid-games`, label: "Sign in to start learning" },
-            secondary: { href: "/signup", label: "Create a free account" },
+            primary: kidGamesStart,
+            // Signed in, the second button is their own area (unless the first already is).
+            secondary: viewer === "user" ? createAccount : viewer === "admin" ? features : createAccount,
             info: { label: "Play & learn", points: ["XP and stars", "Daily streaks", "High scores"] },
           },
         ]
@@ -737,8 +761,13 @@ function GameArt({ game, large = false }: { game: GameMeta; large?: boolean }) {
   );
 }
 
-export function GamesSection({ games }: { games: readonly GameMeta[] }) {
+export function GamesSection({ games, viewer = "visitor" }: { games: readonly GameMeta[]; viewer?: Viewer }) {
   if (games.length === 0) return null;
+  // A user plays straight away; a visitor signs in first; an administrator goes to the admin panel.
+  const playCta =
+    viewer === "user"
+      ? { href: "/games", label: "Play now" }
+      : accountLink(viewer) ?? { href: `${LOGIN_PATH}?from=/games`, label: "Sign in to play" };
   const [lead, ...rest] = games;
   const tiles = rest.slice(0, 4);
   const more = rest.slice(4);
@@ -787,9 +816,7 @@ export function GamesSection({ games }: { games: readonly GameMeta[] }) {
             ))}
           </ul>
           <div className="mk-reveal mt-9">
-            <PrimaryCta href={`${LOGIN_PATH}?from=/games`}>
-              Sign in to play
-            </PrimaryCta>
+            <PrimaryCta href={playCta.href}>{playCta.label}</PrimaryCta>
           </div>
         </div>
 
@@ -883,12 +910,22 @@ export interface KidClassSummary extends ClassView {
 export function KidGamesSection({
   classes,
   totalGames,
+  viewer = "visitor",
 }: {
   classes: readonly KidClassSummary[];
   totalGames: number;
+  viewer?: Viewer;
 }) {
   if (classes.length === 0) return null;
   const range = classRange(classes);
+  // A user goes straight to Kid Games (or a class's games); a visitor signs in first and lands
+  // there; an administrator, whose area it isn't, goes to the admin panel or the public class page.
+  const startCta =
+    viewer === "user"
+      ? { href: "/kid-games", label: "Start learning" }
+      : accountLink(viewer) ?? { href: `${LOGIN_PATH}?from=/kid-games`, label: "Sign in to start learning" };
+  const classHref = (key: string) =>
+    viewer === "user" ? `/kid-games/${key}` : viewer === "admin" ? `/classes/${key}` : `${LOGIN_PATH}?from=/kid-games/${key}`;
   return (
     <Section id="kid-games-intro" className="px-3 sm:px-6 lg:px-8">
       <div className="mk-kid-panel relative overflow-hidden rounded-[2rem] px-5 py-14 sm:rounded-[2.5rem] sm:px-10 sm:py-16 lg:px-14 lg:py-20">
@@ -929,9 +966,7 @@ export function KidGamesSection({
               ))}
             </div>
             <div className="mk-reveal mt-9">
-              <PrimaryCta href={`${LOGIN_PATH}?from=/kid-games`}>
-                Sign in to start learning
-              </PrimaryCta>
+              <PrimaryCta href={startCta.href}>{startCta.label}</PrimaryCta>
             </div>
           </div>
 
@@ -941,7 +976,7 @@ export function KidGamesSection({
               {classes.map((c, i) => (
                 <li key={c.key} style={{ ...classVars(c.level), "--i": i } as CSSProperties} className="anim-rise">
                   <Link
-                    href={`${LOGIN_PATH}?from=/kid-games/${c.key}`}
+                    href={classHref(c.key)}
                     className="card-lift group flex h-full flex-col gap-3 rounded-3xl border border-(--kg)/35 p-4 transition hover:border-(--kg)"
                     style={{ backgroundImage: "linear-gradient(160deg, color-mix(in srgb, var(--kg) 20%, var(--mk-panel)), var(--mk-panel) 75%)" }}
                   >
@@ -1196,7 +1231,7 @@ export function SecuritySection() {
  * Pricing (shown only if an administrator switches the section on; off by default)
  * ---------------------------------------------------------------------------------------- */
 
-export function Pricing() {
+export function Pricing({ viewer = "visitor" }: { viewer?: Viewer }) {
   return (
     <Section id="pricing" className="mk-band">
       <SectionHeading
@@ -1205,7 +1240,7 @@ export function Pricing() {
         description="Start free — no card needed. Pro and Premium can be reserved now; online payments open soon, and nothing is charged until then."
       />
       <div className="mk-reveal mt-14">
-        <PricingCards mode="marketing" />
+        <PricingCards mode="marketing" account={accountLink(viewer)} />
       </div>
     </Section>
   );
@@ -1393,7 +1428,8 @@ export function Faq({ contactLink = true }: { contactLink?: boolean }) {
  * Final call to action
  * ---------------------------------------------------------------------------------------- */
 
-export function FinalCta() {
+export function FinalCta({ viewer = "visitor" }: { viewer?: Viewer }) {
+  const account = accountLink(viewer);
   return (
     <Section>
       <div className="mk-reveal mk-cta relative overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:rounded-[2.5rem] sm:px-12 sm:py-24">
@@ -1411,20 +1447,27 @@ export function FinalCta() {
             Bring your digital world <Highlight>together today</Highlight>
           </h2>
           <p className="mx-auto mt-5 max-w-lg text-[15px] leading-relaxed text-foreground-soft sm:text-[17px]">
-            Create a free account and keep your photos, videos, documents and
-            games in one private place.
+            {account
+              ? "Your photos, videos, documents and games are waiting — pick up where you left off."
+              : "Create a free account and keep your photos, videos, documents and games in one private place."}
           </p>
           <div className="mt-10 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <PrimaryCta className="sm:min-w-48">Get Started free</PrimaryCta>
-            <Link
-              href={LOGIN_PATH}
-              className={cn(
-                "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-foreground-soft transition hover:text-foreground",
-                focusRing,
-              )}
-            >
-              I already have an account <MoveRight className="h-4 w-4" />
-            </Link>
+            {account ? (
+              <PrimaryCta href={account.href} className="sm:min-w-48">{account.label}</PrimaryCta>
+            ) : (
+              <>
+                <PrimaryCta className="sm:min-w-48">Get Started free</PrimaryCta>
+                <Link
+                  href={LOGIN_PATH}
+                  className={cn(
+                    "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-foreground-soft transition hover:text-foreground",
+                    focusRing,
+                  )}
+                >
+                  I already have an account <MoveRight className="h-4 w-4" />
+                </Link>
+              </>
+            )}
           </div>
           <p className="mt-8 flex items-center justify-center gap-1.5 text-xs text-subtle">
             <Lock className="h-3.5 w-3.5" /> Private by default · No card

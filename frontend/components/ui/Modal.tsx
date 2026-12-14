@@ -44,7 +44,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', hideClose
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 lg:items-center lg:p-4">
-      <div data-state={state} className="pres-backdrop absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
+      <div data-state={state} className="pres-backdrop absolute inset-0 bg-black/40 backdrop-blur-[3px]" onClick={onClose} />
       <div
         ref={dialogRef}
         data-state={state}

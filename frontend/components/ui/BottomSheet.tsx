@@ -64,7 +64,7 @@ export function BottomSheet({ isOpen, onClose, title, children, className }: Bot
     <div className="fixed inset-0 z-80 flex items-end justify-center">
       <div
         data-state={state}
-        className="pres-backdrop absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="pres-backdrop absolute inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={onClose}
         aria-hidden
       />

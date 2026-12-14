@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, Home, LayoutDashboard, LogOut, Settings, User } from 'lucide-react';
+import { ChevronDown, Globe, LayoutDashboard, LogOut, Settings, User } from 'lucide-react';
 import { accountLabel } from '@/lib/auth/account';
 import { ADMIN_HOME_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -14,7 +14,7 @@ import { Avatar } from '@/components/ui/Avatar';
  * where the account can go and Sign out. One menu for the app's top bar and the public site's
  * header, so it reads the same everywhere a signed-in person sees it.
  *
- *  - `app`: inside the user app or the admin panel — Profile, Settings, Home page.
+ *  - `app`: inside the user app or the admin panel — Profile, Settings, Visit website.
  *  - `site`: on the public website — the viewer's own area (Dashboard or Admin panel), Profile, Settings.
  *
  * Must sit inside a LogoutPromptProvider: Sign out asks before it signs anyone out.
@@ -44,7 +44,7 @@ export function AccountMenu({ place, isAdminArea = false }: { place: 'app' | 'si
   );
   if (place === 'app') {
     // The public website, open to signed-in users and administrators alike (proxy.ts).
-    items.push({ label: 'Home page', icon: <Home className="h-4 w-4" />, onClick: () => router.push('/') });
+    items.push({ label: 'Visit website', icon: <Globe className="h-4 w-4" />, onClick: () => router.push('/') });
   }
   items.push({ label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onClick: requestLogout, danger: true, divider: true });
 

@@ -348,7 +348,9 @@ export function MediaLibraryView({
       }}
       className="relative"
     >
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* One wrapping row: search, type and sort, then the count, layout and Upload pushed right.
+          Every control is 40px tall, so a wrapped line still lines up. */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <MediaFilters
           search={searchInput}
           onSearchChange={handleSearchChange}
@@ -359,7 +361,7 @@ export function MediaLibraryView({
           showTypeFilter={!fixedFileType}
           availableFileTypes={allowedFileTypes}
         />
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           {!isLoading && (
             <p className="hidden text-xs text-muted sm:block">
               {total} file{total === 1 ? '' : 's'}
@@ -379,7 +381,7 @@ export function MediaLibraryView({
                 aria-pressed={view === value}
                 aria-label={label}
                 data-tooltip={label}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition duration-150 ${
+                className={`flex h-[30px] w-[30px] items-center justify-center rounded-lg transition duration-150 ${
                   view === value ? 'bg-surface-hover text-foreground shadow-card' : 'text-muted hover:text-foreground'
                 }`}
               >
@@ -387,7 +389,7 @@ export function MediaLibraryView({
               </button>
             ))}
           </div>
-          <UploadButton onFilesSelected={handleFilesSelected} uploadCategory={activeUploadCategory} />
+          <UploadButton onFilesSelected={handleFilesSelected} uploadCategory={activeUploadCategory} className="h-10" />
         </div>
       </div>
 

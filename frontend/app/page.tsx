@@ -1,7 +1,8 @@
 import { Fragment } from 'react';
 import type { Metadata } from 'next';
 import { siteMetadataBase } from '@/lib/site';
-import { MarketingShell } from '@/components/marketing/MarketingShell';
+import { MarketingShell, currentViewer } from '@/components/marketing/MarketingShell';
+import type { Viewer } from '@/components/marketing/nav';
 import {
   DocumentsSection,
   Faq,
@@ -82,6 +83,8 @@ interface Ctx {
   /** A feature (Games, Kid Games) is switched on — its master switch, not its home page block. */
   featureOn: (key: string) => boolean;
   catalog: ResolvedCatalog;
+  /** Who is looking (session cookie): signed in, the sign-up and sign-in buttons lead to their own area. */
+  viewer: Viewer;
 }
 
 /**
@@ -109,7 +112,7 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
   // The classes come straight after the headline (while Kid Games, where they live, is on).
   // Classes come only from the managed catalog (none from code when it can't be read), and what
   // shows is decided in Manage Courses — visible classes — not by the Kid Games feature switch.
-  hero: ({ on, catalog, featureOn }) => <Hero featuresLink={on('features')} kidGames={featureOn('kid-games')} security={on('security')} classes={catalog.fromServer ? catalog.classViews : []} />,
+  hero: ({ on, catalog, featureOn, viewer }) => <Hero featuresLink={on('features')} kidGames={featureOn('kid-games')} security={on('security')} classes={catalog.fromServer ? catalog.classViews : []} viewer={viewer} />,
   highlights: () => <Highlights />,
   features: () => <Features />,
   documents: () => <DocumentsSection />,
@@ -120,10 +123,10 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
   classes: ({ catalog, featureOn }) => <LearnByClassSection status={catalog.fromServer ? 'ready' : 'error'} classes={classCards(catalog, featureOn('kid-games'))} kidGamesOn={featureOn('kid-games')} />,
   // Games and Kid Games: only while the feature is on AND opted in to the home page (homeBlocks);
   // each lists only the games switched on for the landing page. Empty, the block isn't rendered.
-  games: ({ catalog }) => <GamesSection games={catalog.landingArcadeGames} />,
-  'kid-games': ({ catalog }) => {
+  games: ({ catalog, viewer }) => <GamesSection games={catalog.landingArcadeGames} viewer={viewer} />,
+  'kid-games': ({ catalog, viewer }) => {
     const props = kidGamesProps(catalog);
-    return props.totalGames > 0 ? <KidGamesSection {...props} /> : null;
+    return props.totalGames > 0 ? <KidGamesSection {...props} viewer={viewer} /> : null;
   },
   'how-it-works': () => <HowItWorks />,
   security: () => <SecuritySection />,
@@ -133,9 +136,9 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
       <PublicReviews className="mx-auto max-w-7xl" />
     </section>
   ),
-  pricing: () => <Pricing />,
+  pricing: ({ viewer }) => <Pricing viewer={viewer} />,
   faq: ({ on }) => <Faq contactLink={on('contact')} />,
-  cta: () => <FinalCta />,
+  cta: ({ viewer }) => <FinalCta viewer={viewer} />,
 };
 
 /** A section an administrator added: its title and text, as a simple band (plain text only). */
@@ -154,7 +157,8 @@ export default async function HomePage() {
   const raw = await getServerCatalog();
   const blocks = homeBlocks(raw);
   const shown = new Set(blocks.map((b) => b.key));
-  const ctx: Ctx = { catalog: resolveCatalog(raw), featureOn: (key) => isSectionOn(raw, key), on: (key) => shown.has(key) || (key === 'contact' && isSectionOn(raw, key)) };
+  const viewer = await currentViewer();
+  const ctx: Ctx = { viewer, catalog: resolveCatalog(raw), featureOn: (key) => isSectionOn(raw, key), on: (key) => shown.has(key) || (key === 'contact' && isSectionOn(raw, key)) };
   return (
     <MarketingShell variant="home">
       {/* Only while the FAQ itself is shown. */}

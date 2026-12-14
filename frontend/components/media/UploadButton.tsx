@@ -15,6 +15,8 @@ interface UploadButtonProps {
    * the caller checks the selection anyway, and the server checks the bytes.
    */
   uploadCategory?: UploadCategory;
+  /** Extra classes for the button, e.g. a toolbar's fixed height. */
+  className?: string;
 }
 
 export function UploadButton({
@@ -22,12 +24,13 @@ export function UploadButton({
   variant = 'primary',
   label = 'Upload',
   uploadCategory,
+  className,
 }: UploadButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
-      <Button variant={variant} onClick={() => inputRef.current?.click()}>
+      <Button variant={variant} onClick={() => inputRef.current?.click()} className={className}>
         <Upload className="h-4 w-4" />
         {label}
       </Button>

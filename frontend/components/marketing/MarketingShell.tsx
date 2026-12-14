@@ -77,7 +77,7 @@ function HomeFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]; leg
   return (
     <footer className="mk-hf relative overflow-hidden">
       <div aria-hidden className="mk-hf-rule h-1 w-full" />
-      <div className="relative mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
+      <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 sm:pb-16 sm:pt-16 lg:px-8">
         <div className="grid gap-12 md:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)] md:gap-10">
           <div>
             <Link href="/" className="flex w-fit items-center gap-3" aria-label="media_tool home">
@@ -102,11 +102,6 @@ function HomeFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]; leg
             <HomeFooterColumn title="Company" label="Footer: legal" links={legal} />
           </div>
         </div>
-
-        {/* The name, large and faint, as the footer's backdrop. */}
-        <p aria-hidden className="mk-hf-mark pointer-events-none mt-12 select-none text-center font-extrabold leading-[0.8] tracking-[-0.04em]">
-          media_tool
-        </p>
       </div>
 
       <div className="mk-hf-bar relative">

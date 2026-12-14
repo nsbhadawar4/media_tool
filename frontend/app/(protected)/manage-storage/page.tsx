@@ -380,19 +380,18 @@ function FilesPanel() {
               <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
                 <MediaThumbnail media={m} />
               </div>
+              {/* Fixed columns, so every row lines up: name and date | share of the largest | size | actions. */}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground" title={m.originalName}>{m.originalName}</p>
-                <div className="mt-1 flex items-center gap-2">
-                  <div className="h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-                    <div
-                      className={cn('h-full rounded-full', KINDS.find((k) => k.key === m.fileType)?.bar ?? 'bg-accent')}
-                      style={{ width: `${Math.max(3, pct(m.size, largest))}%` }}
-                    />
-                  </div>
-                  <span className="shrink-0 text-[11px] text-subtle">{formatDateShort(m.createdAt)}</span>
-                </div>
+                <p className="mt-0.5 text-xs text-subtle">{formatDateShort(m.createdAt)}</p>
               </div>
-              <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-foreground">{formatBytes(m.size)}</span>
+              <div className="hidden h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-surface-hover md:block" aria-hidden>
+                <div
+                  className={cn('h-full rounded-full', KINDS.find((k) => k.key === m.fileType)?.bar ?? 'bg-accent')}
+                  style={{ width: `${Math.max(3, pct(m.size, largest))}%` }}
+                />
+              </div>
+              <span className="w-16 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground sm:w-20">{formatBytes(m.size)}</span>
               <div className="flex shrink-0 items-center gap-0.5">
                 <a
                   href={m.viewUrl}

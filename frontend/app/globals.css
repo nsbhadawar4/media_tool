@@ -769,8 +769,12 @@ a,
     transform: translateY(0);
   }
 }
+/* `backwards`, not `both`: once the page has arrived it must carry no transform at all. A
+   lingering one (even translateY(0)) makes the wrapper the box that every `position: fixed`
+   inside the page is fixed to: the bulk-selection bar, the drop overlay and game pop-ups then
+   scroll away with the content instead of staying on screen. */
 .app-page-enter {
-  animation: page-enter 0.42s var(--ease-out) both;
+  animation: page-enter 0.42s var(--ease-out) backwards;
 }
 
 /* Presence animations: [data-state] is set by usePresence so exits run before unmount. */
@@ -3252,4 +3256,18 @@ html:has(.mk-root) {
   :root[data-sidebar='collapsed'] .app-rail:not([data-hydrated]) > * {
     opacity: 0;
   }
+}
+
+/* Sidebar words (labels, group names, the brand, the account): they fade as the rail closes —
+   quickly, so they are gone before the narrowing clips them — and come back a beat after it starts
+   to open, once there is room. Icons never fade or move. */
+.rail-fade {
+  transition: opacity 0.2s ease-out 0.12s;
+}
+.rail-fade.rail-faded {
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-fade, .rail-fade.rail-faded { transition: none; }
 }
