@@ -155,7 +155,7 @@ function Breakdown({ summary, className }: { summary: StorageSummary | undefined
           <HardDrive className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">What&apos;s using your space</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">What&apos;s using your space</h2>
           <p className="text-xs text-muted">Share of your {formatBytes(used)} by kind of file</p>
         </div>
       </CardHeader>
@@ -239,7 +239,7 @@ function QuickActions({ summary, className }: { summary: StorageSummary | undefi
           <Files className="h-4 w-4" />
         </span>
         <div>
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Your library</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Your library</h2>
           <p className="text-xs text-muted">
             {summary ? `${plural(summary.totalFiles, 'file', 'files')} · ${plural(summary.totalFolders, 'folder', 'folders')} · ${formatBytes(summary.libraryBytes)}` : 'Loading…'}
           </p>
@@ -324,7 +324,7 @@ function FilesPanel() {
             <Files className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-foreground">Your files</h2>
+            <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Your files</h2>
             <p className="text-xs text-muted">{sort === 'size_desc' ? 'Largest first — the quickest way to free up space' : 'Sorted your way'}</p>
           </div>
         </div>

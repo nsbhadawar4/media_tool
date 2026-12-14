@@ -51,11 +51,11 @@ const TYPE_OPTIONS: Array<{ label: string; value: LifecycleKind | 'all' }> = [
 /** A subtle tint per kind, so a mixed list reads at a glance. */
 const KIND_TINT: Record<LifecycleKind, string> = {
   class: 'border-[#266569]/30 bg-[#266569]/10 text-[#266569] dark:text-[#5fb3b8]',
-  subject: 'border-violet-400/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  course: 'border-sky-400/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  subject: 'border-[#266569]/30 bg-[#266569]/10 text-[#266569] dark:text-[#5fb3b8]',
+  course: 'border-[#6BB3E2]/40 bg-[#6BB3E2]/15 text-[#266569] dark:text-[#8CC6EC]',
   chapter: 'border-amber-400/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  kid_game: 'border-pink-400/30 bg-pink-500/10 text-pink-700 dark:text-pink-300',
-  game: 'border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
+  kid_game: 'border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#b45309] dark:text-[#fbbf24]',
+  game: 'border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#b45309] dark:text-[#fbbf24]',
   section: 'border-border bg-surface-hover text-foreground-soft',
 };
 
@@ -246,12 +246,12 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
           Array.from({ length: 6 }, (_, i) => <StatCardSkeleton key={i} />)
         ) : (
           <>
-            <StatCard index={0} icon={copy.icon} label={copy.total} value={String(counts.all)} hint="Restorable" color="#64748b" />
+            <StatCard index={0} icon={copy.icon} label={copy.total} value={String(counts.all)} hint="Restorable" color="#A8B1B8" />
             <StatCard index={1} icon={GraduationCap} label="Classes" value={String(counts.class)} hint="Manage Courses" />
-            <StatCard index={2} icon={Library} label="Subjects" value={String(counts.subject)} hint="Content → Subjects" color="#7c3aed" />
-            <StatCard index={3} icon={Layers} label="Courses" value={String(counts.course)} hint="A subject in a class" color="#0284c7" />
+            <StatCard index={2} icon={Library} label="Subjects" value={String(counts.subject)} hint="Content → Subjects" color="#266569" />
+            <StatCard index={3} icon={Layers} label="Courses" value={String(counts.course)} hint="A subject in a class" color="#6BB3E2" />
             <StatCard index={4} icon={BookOpen} label="Chapters" value={String(counts.chapter)} hint="With their lessons" accent="warning" />
-            <StatCard index={5} icon={Puzzle} label="Games & sections" value={String(counts.kid_game + counts.game + counts.section)} hint="Kid Games, games, sections" color="#db2777" />
+            <StatCard index={5} icon={Puzzle} label="Games & sections" value={String(counts.kid_game + counts.game + counts.section)} hint="Kid Games, games, sections" color="#F59E0B" />
           </>
         )}
       </div>

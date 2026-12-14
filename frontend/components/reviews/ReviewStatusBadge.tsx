@@ -12,8 +12,8 @@ export function visibilityOf(status: ReviewStatus, isPublic: boolean): Visibilit
 const STYLES: Record<Visibility, { label: string; icon: typeof Clock3; className: string }> = {
   pending: { label: 'Pending Review', icon: Clock3, className: 'border-amber-400/30 bg-amber-400/10 text-amber-500' },
   published: { label: 'Published', icon: CheckCircle2, className: 'border-[#266569]/30 bg-[#266569]/10 text-[#266569]' },
-  unpublished: { label: 'Approved but unpublished', icon: EyeOff, className: 'border-sky-400/30 bg-sky-500/10 text-sky-400' },
-  rejected: { label: 'Not Published', icon: XCircle, className: 'border-rose-400/30 bg-rose-500/10 text-rose-400' },
+  unpublished: { label: 'Approved but unpublished', icon: EyeOff, className: 'border-[#6BB3E2]/40 bg-[#6BB3E2]/15 text-[#266569]' },
+  rejected: { label: 'Not Published', icon: XCircle, className: 'border-danger/30 bg-danger/10 text-danger' },
 };
 
 /** Status with an icon and words, never colour alone. */
@@ -40,7 +40,7 @@ export const OWN_STATUS_MESSAGE: Record<Visibility, string> = {
 const MODERATION: Record<ReviewStatus, { label: string; icon: typeof Clock3; className: string }> = {
   pending: { label: 'Pending', icon: Clock3, className: 'border-amber-400/30 bg-amber-400/10 text-amber-500' },
   approved: { label: 'Approved', icon: CheckCircle2, className: 'border-[#266569]/30 bg-[#266569]/10 text-[#266569]' },
-  rejected: { label: 'Rejected', icon: XCircle, className: 'border-rose-400/30 bg-rose-500/10 text-rose-400' },
+  rejected: { label: 'Rejected', icon: XCircle, className: 'border-danger/30 bg-danger/10 text-danger' },
 };
 
 /** Admin view: the moderation decision on its own (visibility is a separate badge). */
@@ -64,7 +64,7 @@ export function VisibilityBadge({ status, isPublic, className }: { status: Revie
       key={String(visible)}
       className={cn(
         'rv-badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold',
-        visible ? 'border-sky-400/30 bg-sky-500/10 text-sky-400' : 'border-border-strong bg-surface-hover text-muted',
+        visible ? 'border-[#6BB3E2]/40 bg-[#6BB3E2]/15 text-[#266569]' : 'border-border-strong bg-surface-hover text-muted',
         className,
       )}
     >

@@ -180,7 +180,7 @@ export function ManualCourseList({ mode }: { mode: 'list' | 'trash' }) {
               <StatCard index={0} icon={NotebookPen} label="Manual courses" value={String(s.total)} hint="Not in Trash" />
               <StatCard index={1} icon={Send} label="Published" value={String(s.published)} hint="Learners can open them" accent="success" />
               <StatCard index={2} icon={FileClock} label="Drafts" value={String(s.drafts)} hint="Not shown to learners" accent="warning" />
-              <StatCard index={3} icon={EyeOff} label="Hidden" value={String(s.hidden)} hint="Visibility off" color="#64748b" />
+              <StatCard index={3} icon={EyeOff} label="Hidden" value={String(s.hidden)} hint="Visibility off" color="#A8B1B8" />
             </>
           )}
         </div>

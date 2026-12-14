@@ -35,7 +35,7 @@ export function ManualCourseView({ course }: { course: ManualCourseViewData }) {
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent">
           {course.classTitle} · {course.subjectTitle}
         </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{course.title || 'Untitled course'}</h1>
+        <h1 className="brand-title mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{course.title || 'Untitled course'}</h1>
         {course.description && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-foreground-soft sm:text-base">{course.description}</p>}
         <p className="mt-4 text-xs text-muted">
           {course.chapters.length} {course.chapters.length === 1 ? 'chapter' : 'chapters'} · {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
@@ -88,7 +88,7 @@ export function ManualCourseView({ course }: { course: ManualCourseViewData }) {
               <p className="text-xs font-semibold text-muted">
                 Chapter {current.ci + 1}: {current.chapter.title} · Lesson {current.li + 1}
               </p>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{current.lesson.title}</h2>
+              <h2 className="brand-title mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{current.lesson.title}</h2>
               {current.lesson.description && <p className="mt-2 text-sm text-foreground-soft">{current.lesson.description}</p>}
               {current.lesson.content ? (
                 <div className="mt-5 whitespace-pre-line text-[15px] leading-7 text-foreground">{current.lesson.content}</div>

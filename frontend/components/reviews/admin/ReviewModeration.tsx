@@ -146,7 +146,7 @@ function RejectDialog({ onClose, onConfirm, isLoading }: { onClose: () => void; 
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-danger/10 text-danger">
           <XCircle aria-hidden className="h-6 w-6" />
         </span>
-        <h2 className="mt-4 text-base font-semibold text-foreground">Reject this review?</h2>
+        <h2 className="brand-title mt-4 text-base font-semibold text-foreground">Reject this review?</h2>
         <p className="mt-1.5 text-sm text-muted">It will not be shown publicly. The reviewer only sees that it was not published.</p>
       </div>
       <label htmlFor={id} className="mt-5 block text-sm font-medium text-foreground">

@@ -66,7 +66,7 @@ const STATUS_BADGE = {
   },
   draft: {
     label: 'Draft',
-    className: 'border-sky-400/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
+    className: 'border-[#6BB3E2]/40 bg-[#6BB3E2]/15 text-[#266569] dark:text-[#8CC6EC]',
   },
   archived: {
     label: 'Archived',
@@ -234,8 +234,8 @@ export function ClassManager() {
             <StatCard index={0} icon={GraduationCap} label="Total classes" value={String(counts.total)} hint="Including archived" />
             <StatCard index={1} icon={Send} label="Published" value={String(counts.published)} hint="Not drafts or archived" accent="success" />
             <StatCard index={2} icon={EyeOff} label="Hidden" value={String(counts.hidden)} hint="Only you can see these" accent="warning" />
-            <StatCard index={3} icon={FileClock} label="Draft" value={String(counts.draft)} hint="Not published yet" color="#0284c7" />
-            <StatCard index={4} icon={Archive} label="Archived" value={String(counts.archived)} hint="Restorable" color="#64748b" />
+            <StatCard index={3} icon={FileClock} label="Draft" value={String(counts.draft)} hint="Not published yet" color="#6BB3E2" />
+            <StatCard index={4} icon={Archive} label="Archived" value={String(counts.archived)} hint="Restorable" color="#A8B1B8" />
           </>
         )}
       </div>
@@ -328,7 +328,7 @@ export function ClassManager() {
                     </td>
                     <td className="px-2 py-3 text-center">
                       <Count n={cls.counts.chapters} />
-                      {cls.counts.draftChapters > 0 && <span className="block text-[10px] font-medium text-sky-600 dark:text-sky-300">+{cls.counts.draftChapters} draft</span>}
+                      {cls.counts.draftChapters > 0 && <span className="block text-[10px] font-medium text-[#266569] dark:text-[#8CC6EC]">+{cls.counts.draftChapters} draft</span>}
                     </td>
                     <td className="px-2 py-3 text-center">
                       <Count n={cls.counts.lessons} />
@@ -391,7 +391,7 @@ export function ClassManager() {
                 </dl>
                 <p className="text-[11px] text-subtle">
                   Updated {formatRelativeTime(cls.updatedAt)} · Created {shortDate(cls.createdAt)}
-                  {cls.counts.draftChapters > 0 && <span className="text-sky-600 dark:text-sky-300"> · {cls.counts.draftChapters} draft chapters</span>}
+                  {cls.counts.draftChapters > 0 && <span className="text-[#266569] dark:text-[#8CC6EC]"> · {cls.counts.draftChapters} draft chapters</span>}
                 </p>
               </li>
             ))}

@@ -42,7 +42,7 @@ export function EventIcon({ entry, size = 'md' }: { entry: AdminActivityEntry; s
   const color = TONE_COLOR[entry.status === 'failure' ? 'danger' : tone];
   return (
     <span
-      className={cn('relative flex shrink-0 items-center justify-center rounded-lg border', size === 'sm' ? 'h-7 w-7' : 'h-8 w-8')}
+      className={cn('relative flex shrink-0 items-center justify-center rounded-lg border', entry.status !== 'failure' && 'icon-tile', size === 'sm' ? 'h-7 w-7' : 'h-8 w-8')}
       style={{ color, backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`, borderColor: `color-mix(in srgb, ${color} 26%, transparent)` }}
     >
       <Icon className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} strokeWidth={1.9} />

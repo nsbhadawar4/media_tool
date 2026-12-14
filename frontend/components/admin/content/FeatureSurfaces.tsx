@@ -97,7 +97,7 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
         item={section}
         busy={save.isPending}
         onChange={(on) => save.mutate({ item: section, patch: { showOnLanding: on } })}
-        accent="#22d3ee"
+        accent="#6BB3E2"
       />
       {widget && (
         <SurfaceCard
@@ -173,7 +173,7 @@ function SurfaceCard({
       />
       <div className="relative flex items-start justify-between gap-3">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+          className="icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
           style={{ color: accent, backgroundColor: `color-mix(in srgb, ${accent} 12%, transparent)`, borderColor: `color-mix(in srgb, ${accent} 26%, transparent)` }}
         >
           <Icon className="h-4 w-4" />

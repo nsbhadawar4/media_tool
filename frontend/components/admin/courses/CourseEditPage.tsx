@@ -173,7 +173,7 @@ export function CourseEditPage({ level, subject }: { level: number; subject: str
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent">
             {d.class.title} · {d.subject.title}
           </p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{draft.title || d.subject.title}</h1>
+          <h1 className="brand-title truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{draft.title || d.subject.title}</h1>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             <span>{d.isVisible ? 'Shown in the class' : 'Hidden in the class'}</span>
             <span>

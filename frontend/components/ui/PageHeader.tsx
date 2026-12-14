@@ -16,13 +16,16 @@ export function PageHeader({ title, description, actions, eyebrow, icon: Icon }:
     <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 items-center gap-4">
         {Icon && (
-          <span className="gradient-border hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-accent/25 to-accent/5 text-accent-2 shadow-card sm:flex">
+          <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#8CC6EC] to-[#6BB3E2] text-white sm:flex">
             <Icon className="h-6 w-6" strokeWidth={1.75} />
           </span>
         )}
         <div className="min-w-0">
           {eyebrow && (
-            <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-2">{eyebrow}</div>
+            <div className="mb-1 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2">
+              <span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />
+              {eyebrow}
+            </div>
           )}
           <h1 className="brand-title text-[28px] leading-tight text-foreground sm:text-[34px]">
             {title}

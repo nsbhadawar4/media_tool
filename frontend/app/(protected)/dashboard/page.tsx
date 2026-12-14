@@ -88,13 +88,13 @@ export default function DashboardPage() {
   const showGames = catalog.arcadeGames.length > 0;
 
   const quickActions: QuickAction[] = [
-    { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#38bdf8', href: '/media' },
+    { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#6BB3E2', href: '/media' },
     { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', onClick: () => requestUpload(null) },
     { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', onClick: () => crud.setIsCreateOpen(true) },
     { label: 'Browse documents', hint: 'PDF, Word, Excel', icon: FileText, color: '#266569', href: '/documents' },
-    { label: 'Courses', hint: 'Classes, subjects & chapters', icon: BookOpenCheck, color: '#a78bfa', href: '/courses' },
-    ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#f472b6', href: '/games' }] : []),
-    ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#fbbf24', href: '/kid-games' }] : []),
+    { label: 'Courses', hint: 'Classes, subjects & chapters', icon: BookOpenCheck, color: '#266569', href: '/courses' },
+    ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#F59E0B', href: '/games' }] : []),
+    ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#F59E0B', href: '/kid-games' }] : []),
   ];
 
   /**
@@ -112,8 +112,8 @@ export default function DashboardPage() {
         />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent-2">My library</p>
-            <h1 className="bg-linear-to-b from-foreground to-foreground/85 bg-clip-text text-3xl font-semibold leading-tight tracking-tight text-transparent sm:text-[40px]">
+            <p className="mb-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />My library</p>
+            <h1 className="brand-title text-3xl leading-tight text-foreground sm:text-[40px]">
               {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-muted sm:text-[15px]">
@@ -155,8 +155,8 @@ export default function DashboardPage() {
                   value={(stats.data.totalImages + stats.data.totalVideos + stats.data.totalDocuments).toLocaleString()}
                   hint="Across your library"
                 />
-                <StatCard index={1} icon={ImageIcon} label="Images" value={stats.data.totalImages.toLocaleString()} hint="Photos & graphics" color="#38bdf8" />
-                <StatCard index={2} icon={Video} label="Videos" value={stats.data.totalVideos.toLocaleString()} hint="Clips & recordings" color="#fbbf24" />
+                <StatCard index={1} icon={ImageIcon} label="Images" value={stats.data.totalImages.toLocaleString()} hint="Photos & graphics" color="#6BB3E2" />
+                <StatCard index={2} icon={Video} label="Videos" value={stats.data.totalVideos.toLocaleString()} hint="Clips & recordings" color="#F59E0B" />
                 <StatCard index={3} icon={FileText} label="Documents" value={stats.data.totalDocuments.toLocaleString()} hint="PDF, Word, Excel, text" color="#266569" />
                 <StatCard index={4} icon={FolderClosed} label="Folders" value={stats.data.totalFolders.toLocaleString()} hint="Top-level & nested" color="var(--accent-2)" />
                 <StatCard
@@ -175,7 +175,7 @@ export default function DashboardPage() {
     ),
     'quick-actions': (
       <section aria-labelledby="quick-actions-title">
-        <h2 id="quick-actions-title" className="mb-3 text-base font-semibold tracking-tight text-foreground">
+        <h2 id="quick-actions-title" className="brand-title mb-3 text-base font-semibold tracking-tight text-foreground">
           Quick actions
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
@@ -188,7 +188,7 @@ export default function DashboardPage() {
     'recent-files': (
       <Card className="min-w-0 xl:col-span-2">
         <CardHeader className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Recent files</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent files</h2>
           <Link href="/media" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
           </Link>
@@ -264,7 +264,7 @@ export default function DashboardPage() {
     'recent-activity': (
       <Card className="flex min-w-0 flex-col">
         <CardHeader className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Recent activity</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent activity</h2>
           <Link href="/activity" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
           </Link>
@@ -323,7 +323,7 @@ export default function DashboardPage() {
     classes: (
       <section aria-labelledby="learn-by-class-title">
         <div className="mb-3">
-          <h2 id="learn-by-class-title" className="text-base font-semibold tracking-tight text-foreground">My Learning</h2>
+          <h2 id="learn-by-class-title" className="brand-title text-base font-semibold tracking-tight text-foreground">My Learning</h2>
           <p className="text-xs text-muted">Choose your class, then a subject to continue.</p>
         </div>
         <LearnClassPicker idPrefix="dashboard" />
@@ -332,7 +332,7 @@ export default function DashboardPage() {
     'recent-folders': (
       <section aria-label="Recent folders">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Recent folders</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent folders</h2>
           <Link href="/folders" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
           </Link>
@@ -427,7 +427,7 @@ function QuickActionTile({ action }: { action: QuickAction }) {
         style={{ backgroundColor: `color-mix(in srgb, ${action.color} 35%, transparent)` }}
       />
       <span
-        className="flex h-10 w-10 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105"
+        className="icon-tile flex h-10 w-10 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105"
         style={{
           color: action.color,
           backgroundColor: `color-mix(in srgb, ${action.color} 14%, transparent)`,
@@ -488,7 +488,7 @@ function StorageOverview({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <HardDrive className="h-4 w-4" />
           </span>
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Storage overview</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Storage overview</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* Trash's way in now that it has left the sidebar. */}

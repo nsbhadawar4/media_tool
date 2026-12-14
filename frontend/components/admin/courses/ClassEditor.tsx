@@ -206,7 +206,7 @@ export function ClassEditor({
           <ArrowLeft aria-hidden className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
           Manage Courses
         </button>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{editing ? `Edit ${cls!.title}` : 'Add Class'}</h1>
+        <h1 className="brand-title text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{editing ? `Edit ${cls!.title}` : 'Add Class'}</h1>
         <p className="mt-1 text-sm text-muted">{editing ? 'Update the class and its subjects, then generate a course.' : 'Name the class, pick its subjects, then generate a course.'}</p>
       </div>
 

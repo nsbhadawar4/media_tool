@@ -71,7 +71,7 @@ export default function OnboardingPage() {
           {pendingPlan ? null : (
             <>
               <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-accent-2">Welcome, {firstName}</p>
-              <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Choose your plan</h1>
+              <h1 className="brand-title mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Choose your plan</h1>
               <p className="mt-2 max-w-2xl text-pretty text-sm text-muted sm:text-[15px]">
                 Pick the plan that suits you. Free is ready straight away, and you can upgrade any time.
               </p>
@@ -114,7 +114,7 @@ function PaymentRequired({ plan, busy, onContinue, onChooseFree }: { plan: PlanI
         <CreditCard className="h-6 w-6" />
       </span>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-warning">Payment required</p>
-      <h1 id="payment-required-title" className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+      <h1 id="payment-required-title" className="brand-title mt-2 text-2xl font-semibold tracking-tight text-foreground">
         {info.name} is reserved for you
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">

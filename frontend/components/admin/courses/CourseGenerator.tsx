@@ -51,7 +51,7 @@ const slugify = (s: string) =>
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="anim-rise surface-card rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
-      <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
+      <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">{title}</h2>
       {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
       <div className="mt-5 space-y-4">{children}</div>
     </section>
@@ -331,7 +331,7 @@ export function CourseGenerator() {
           <ArrowLeft aria-hidden className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
           Manage Courses
         </Link>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="brand-title flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           <Sparkles aria-hidden className="h-6 w-6 text-accent" />
           AI Course Generator
         </h1>
@@ -649,7 +649,7 @@ export function CourseGenerator() {
       {step === 4 && saved && (
         <div className="surface-card mx-auto max-w-xl rounded-3xl border border-border bg-surface p-8 text-center shadow-card">
           <CheckCircle2 aria-hidden className="mx-auto h-12 w-12 text-success" />
-          <h2 className="mt-3 text-xl font-semibold text-foreground">{saved.published ? 'Course published' : 'Saved as a draft'}</h2>
+          <h2 className="brand-title mt-3 text-xl font-semibold text-foreground">{saved.published ? 'Course published' : 'Saved as a draft'}</h2>
           <p className="mt-1 text-sm text-muted">
             {saved.published
               ? cls?.status === 'draft'

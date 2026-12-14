@@ -110,7 +110,7 @@ export function ClassPreview({ level }: { level: number }) {
           </div>
           <div className="p-5 sm:p-7">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted">{subtitle || `Class ${cls.classLevel}`}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="brand-title mt-1 text-3xl font-bold tracking-tight text-foreground">
               {cls.title}
               {cls.subtitle && <span className="text-muted"> — {cls.subtitle}</span>}
             </h1>

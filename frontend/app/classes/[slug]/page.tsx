@@ -122,7 +122,7 @@ export default async function PublicClassPage({ params, searchParams }: Params) 
 
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color-mix(in_srgb,var(--kg)_70%,var(--foreground))]">{subtitle ?? `Class ${view.level}`}</p>
-              <h1 className="mt-2 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">{view.title}</h1>
+              <h1 className="brand-title mt-2 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">{view.title}</h1>
               {view.description && <p className="mt-4 text-lg leading-relaxed text-foreground-soft">{view.description}</p>}
               {view.details && <p className="mt-3 whitespace-pre-line text-base leading-relaxed text-muted">{view.details}</p>}
               <ul className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="About this class">

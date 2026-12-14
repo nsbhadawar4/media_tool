@@ -82,7 +82,7 @@ export default function AdminContentPage() {
                     {card.total ?? <span className="inline-block h-8 w-10 animate-pulse rounded bg-surface-hover align-middle" />}
                   </span>
                 </div>
-                <h2 className="mt-4 flex items-center gap-1.5 text-base font-semibold text-foreground group-hover:text-accent">
+                <h2 className="brand-title mt-4 flex items-center gap-1.5 text-base font-semibold text-foreground group-hover:text-accent">
                   {card.label}
                   <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden />
                 </h2>

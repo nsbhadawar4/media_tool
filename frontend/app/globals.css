@@ -912,11 +912,24 @@ a,
   pointer-events: none;
 }
 
-/* Stat tile: faint tinted corner that brightens on hover. */
+/* Stat tile: a plain card, as on the home page (no tinted corner). */
 .stat-tile {
-  background-image:
-    radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--tile, var(--accent)) 14%, transparent), transparent 60%),
-    linear-gradient(180deg, color-mix(in srgb, var(--tile, var(--accent)) 4%, var(--surface)), var(--surface));
+  background-image: none;
+}
+/* Icon tiles in the app and admin: the home page's feature icon — amber on a warm cream tile.
+   !important: the tiles set their own colours inline (per-figure colours from before). */
+.icon-tile {
+  color: #f59e0b !important;
+  background-color: #fbf6f3 !important;
+  border-color: transparent !important;
+}
+[data-theme='dark'] .icon-tile { background-color: rgba(245, 158, 11, 0.12) !important; }
+/* The same for the app's and admin's own tinted tiles (bg-accent/10–20 holding an icon), outside
+   the home page; buttons that only tint on hover are left alone. */
+:is(span, div):is([class*=' bg-accent/1'], [class*=' bg-accent/2'], [class^='bg-accent/1'], [class^='bg-accent/2'])[class*='justify-center']:has(> svg.lucide):not([class*='hover:bg-accent'], .mk-home *) {
+  color: #f59e0b;
+  background-color: #fbf6f3;
+  border-color: transparent;
 }
 
 /* ---- Emerald Mint surfaces ----
@@ -1494,22 +1507,23 @@ a,
    transform + opacity only, and reduced motion gets the end state.
 =========================================================================== */
 :root {
-  --kid-hindi: #f97316;
-  --kid-hindi-2: #ef4444;
-  --kid-english: #3b82f6;
-  --kid-english-2: #06b6d4;
-  --kid-math: #10b981;
-  --kid-math-2: #0d9488;
-  --kid-class-1: #10b981;
-  --kid-class-1-2: #34d399;
-  --kid-class-2: #0ea5e9;
-  --kid-class-2-2: #22d3ee;
-  --kid-class-3: #0d9488;
-  --kid-class-3-2: #2dd4bf;
-  --kid-class-4: #f59e0b;
-  --kid-class-4-2: #f97316;
-  --kid-class-5: #e11d48;
-  --kid-class-5-2: #f472b6;
+  /* Subject and class colours, in the home page's palette: blue #6BB3E2, teal #266569, amber #F59E0B. */
+  --kid-hindi: #f59e0b;
+  --kid-hindi-2: #d97706;
+  --kid-english: #6bb3e2;
+  --kid-english-2: #4a9fd6;
+  --kid-math: #266569;
+  --kid-math-2: #3a8a8f;
+  --kid-class-1: #266569;
+  --kid-class-1-2: #3a8a8f;
+  --kid-class-2: #6bb3e2;
+  --kid-class-2-2: #8cc6ec;
+  --kid-class-3: #f59e0b;
+  --kid-class-3-2: #fbbf24;
+  --kid-class-4: #4a9fd6;
+  --kid-class-4-2: #6bb3e2;
+  --kid-class-5: #3a8a8f;
+  --kid-class-5-2: #5fb3b8;
   --kid-correct: #16a34a;
   --kid-retry: #d97706;
   --kg: var(--accent);

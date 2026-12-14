@@ -32,7 +32,7 @@ export function DashboardPanel({ title, description, icon: Icon, link, badge, cl
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="truncate text-[15px] font-semibold tracking-tight text-foreground">{title}</h2>
+              <h2 className="brand-title truncate text-[15px] font-semibold tracking-tight text-foreground">{title}</h2>
               {badge}
             </div>
             {description && <p className="truncate text-xs text-muted">{description}</p>}

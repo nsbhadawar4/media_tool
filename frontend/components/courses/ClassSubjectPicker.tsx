@@ -66,7 +66,7 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
   const panelId = `${idPrefix}-subjects`;
   return (
     <div className="space-y-6">
-      <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent">
+      <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent-2">
         <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[11px] text-accent-foreground">1</span>
         Step 1 · Choose your class
       </p>

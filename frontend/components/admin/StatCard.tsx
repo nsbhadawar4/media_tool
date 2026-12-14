@@ -38,7 +38,7 @@ export function StatCard({ icon: Icon, label, value, hint, accent = 'accent', co
     >
       <div className="flex items-start justify-between gap-2">
         <div
-          className="stat-icon flex h-9 w-9 items-center justify-center rounded-xl border"
+          className="stat-icon icon-tile flex h-9 w-9 items-center justify-center rounded-xl border"
           style={{
             color,
             backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,

@@ -62,7 +62,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
           <div className="mb-6">
             <CourseBreadcrumb items={[{ label: 'Courses', href: '/classes' }, { label: there.class.title, href: classPath(there.class.slug, when) }, { label: there.subject.title }]} />
           </div>
-          <h1 className="mb-6 text-4xl font-extrabold tracking-normal text-foreground">{there.subject.title}</h1>
+          <h1 className="brand-title mb-6 text-4xl font-extrabold tracking-normal text-foreground">{there.subject.title}</h1>
           <ScheduleEmptyState
             place={scheduleLabel(when)}
             what={`${there.subject.title} courses`}
@@ -104,7 +104,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[color-mix(in_srgb,var(--kg)_70%,var(--foreground))]">
               {cls.title} · Subject{when ? ` · ${scheduleLabel(when)}` : ''}
             </p>
-            <h1 className="mt-1 text-4xl font-extrabold tracking-normal text-foreground sm:text-5xl">{subject.title}</h1>
+            <h1 className="brand-title mt-1 text-4xl font-extrabold tracking-normal text-foreground sm:text-5xl">{subject.title}</h1>
             {subject.description && <p className="mt-2 text-base leading-relaxed text-foreground-soft">{subject.description}</p>}
           </div>
         </header>

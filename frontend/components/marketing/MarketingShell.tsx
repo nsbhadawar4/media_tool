@@ -8,7 +8,7 @@ import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH, roleHintFromToken } from '
 import { MarketingHeader } from './MarketingHeader';
 import { getServerCatalog } from '@/lib/server/contentCatalog';
 import { getServerAppearance } from '@/lib/server/appearance';
-import { policyBootScript } from '@/lib/theme/policy';
+import { effectivePolicy, policyBootScript } from '@/lib/theme/policy';
 import { LEGAL_LINKS, linksFor, navForViewer, navItemsFor, withLandingSections, type MarketingLink, type Viewer } from './nav';
 import { homeBlocks, isOnLanding, isSectionOn } from '@/lib/content/sections';
 import { resolveCatalog } from '@/lib/content/catalog';
@@ -197,7 +197,7 @@ export async function MarketingShell({
       {/* As markup inside a hidden element, not a React <script>: the browser runs it while parsing
           the server's HTML (before this content paints), and React never re-creates a script on the
           client — which it would warn about, since such a script would not run there. */}
-      {appearance && <div hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<script>${policyBootScript(appearance)}</script>` }} />}
+      {appearance && <div hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<script>${policyBootScript(effectivePolicy(appearance)!)}</script>` }} />}
       <MarketingHeader nav={nav} buttons={buttons} />
       <main id="main-content">{children}</main>
       {/* The Footer section switch (/admin/content/sections) drops the link columns only:

@@ -91,8 +91,8 @@ export default function AdminDashboardPage() {
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent-2">Admin overview</p>
-            <h1 className="bg-linear-to-b from-foreground to-foreground/85 bg-clip-text text-[26px] font-semibold leading-tight tracking-tight text-transparent sm:text-[34px]">
+            <p className="mb-1.5 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />Admin overview</p>
+            <h1 className="brand-title text-[26px] leading-tight text-foreground sm:text-[34px]">
               {firstName ? `Welcome back, ${firstName}` : 'Dashboard'}
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-muted sm:text-[15px]">
@@ -120,7 +120,7 @@ export default function AdminDashboardPage() {
             href={href}
             className="card-interactive group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-accent">
+            <span className="icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
               <Icon className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -181,7 +181,7 @@ export default function AdminDashboardPage() {
                   hint="Photos, videos and documents"
                 />
                 <StatCard index={4} icon={FileText} color="#f59e0b" label="Total documents" value={stats.totalDocuments.toLocaleString()} hint="PDF, Word, Excel, text" />
-                <StatCard index={5} icon={FolderClosed} color="#22d3ee" label="Total folders" value={stats.totalFolders.toLocaleString()} hint="Across all accounts" />
+                <StatCard index={5} icon={FolderClosed} color="#6BB3E2" label="Total folders" value={stats.totalFolders.toLocaleString()} hint="Across all accounts" />
                 <StatCard
                   index={6}
                   icon={MessageSquareMore}
@@ -201,7 +201,7 @@ export default function AdminDashboardPage() {
       <section aria-labelledby="learn-by-class-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="learn-by-class-heading" className="text-base font-semibold tracking-tight text-foreground">Learn by Class</h2>
+            <h2 id="learn-by-class-heading" className="brand-title text-base font-semibold tracking-tight text-foreground">Learn by Class</h2>
             <p className="text-xs text-muted">The class cards visitors and users see, as they are now</p>
           </div>
           <Link href="/admin/courses" className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
@@ -215,7 +215,7 @@ export default function AdminDashboardPage() {
       {/* User activity — every figure is counted in the database; "today" is the admin's own day. */}
       <section aria-labelledby="user-activity-heading" className="flex flex-col gap-3">
         <div>
-          <h2 id="user-activity-heading" className="text-base font-semibold tracking-tight text-foreground">User activity</h2>
+          <h2 id="user-activity-heading" className="brand-title text-base font-semibold tracking-tight text-foreground">User activity</h2>
           <p className="text-xs text-muted">Registrations, sign-ins, sign-in methods and plans</p>
         </div>
         {statsQuery.isError ? null : !stats ? (
@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
               description="Normal accounts by plan (Pro and Premium: active or pending)"
               icon={Crown}
               segments={[
-                { label: 'Free', value: stats.users.byPlan.free, color: '#a1a1aa', icon: Users, detail: 'Includes not yet chosen' },
+                { label: 'Free', value: stats.users.byPlan.free, color: '#A8B1B8', icon: Users, detail: 'Includes not yet chosen' },
                 { label: 'Pro', value: stats.users.byPlan.pro, color: '#266569', icon: Zap },
                 { label: 'Premium', value: stats.users.byPlan.premium, color: '#f59e0b', icon: Crown },
               ]}
@@ -264,9 +264,9 @@ export default function AdminDashboardPage() {
               description="Every account by how it signs in"
               icon={LogIn}
               segments={[
-                { label: 'Email', value: stats.users.byProvider.email, color: '#60a5fa', icon: Mail, detail: `+${stats.users.newThisWeekByProvider.email} this week` },
+                { label: 'Email', value: stats.users.byProvider.email, color: '#6BB3E2', icon: Mail, detail: `+${stats.users.newThisWeekByProvider.email} this week` },
                 { label: 'Mobile', value: stats.users.byProvider.mobile, color: '#266569', icon: Smartphone, detail: `+${stats.users.newThisWeekByProvider.mobile} this week` },
-                { label: 'Google', value: stats.users.byProvider.google, color: '#fbbf24', icon: Sparkles, detail: `+${stats.users.newThisWeekByProvider.google} this week` },
+                { label: 'Google', value: stats.users.byProvider.google, color: '#F59E0B', icon: Sparkles, detail: `+${stats.users.newThisWeekByProvider.google} this week` },
               ]}
             />
           </div>

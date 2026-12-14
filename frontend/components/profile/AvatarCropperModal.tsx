@@ -202,7 +202,7 @@ export function AvatarCropperModal({
               value={zoom}
               onChange={(e) => changeZoom(Number(e.target.value))}
               aria-label="Zoom"
-              className="h-1 w-full cursor-pointer accent-[var(--color-accent,#7c6cff)]"
+              className="h-1 w-full cursor-pointer accent-[var(--color-accent,#6bb3e2)]"
             />
             <ZoomIn className="h-4 w-4 shrink-0" />
           </div>

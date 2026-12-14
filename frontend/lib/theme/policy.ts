@@ -20,6 +20,18 @@ export interface ThemePolicy {
   defaultTheme: Theme;
 }
 
+/**
+ * The theme every page wears: the home page's light theme, on the public site, the app, the admin
+ * area and the sign-in pages alike, whatever the stored Appearance setting says. Set it to null to
+ * hand the choice back to that setting (and to visitors, when both themes are allowed).
+ */
+export const SITE_THEME: Theme | null = 'light';
+
+/** The policy in force: the stored one, unless SITE_THEME overrides it. */
+export function effectivePolicy(policy: ThemePolicy | null): ThemePolicy | null {
+  return SITE_THEME ? { themeMode: SITE_THEME, defaultTheme: SITE_THEME } : policy;
+}
+
 /** The server's own default, until the setting has been read. */
 export const DEFAULT_POLICY: ThemePolicy = { themeMode: 'both', defaultTheme: 'light' };
 
@@ -86,6 +98,13 @@ d.setAttribute("data-theme",t==="light"?"light":"dark");
 if(p&&p.themeMode!=="both")d.setAttribute("data-theme-lock",p.themeMode);
 if(localStorage.getItem("media_tool_reduce_motion")==="1")d.setAttribute("data-motion","reduce");
 }catch(e){}})()`;
+
+/** The <head> script to use: SITE_THEME, applied and locked before first paint, or the full rule. */
+export const HEAD_THEME_SCRIPT = SITE_THEME
+  ? `(function(){try{var d=document.documentElement;d.setAttribute("data-theme","${SITE_THEME}");d.setAttribute("data-theme-lock","${SITE_THEME}");
+if(localStorage.getItem("media_tool_reduce_motion")==="1")d.setAttribute("data-motion","reduce");
+}catch(e){}})()`
+  : THEME_INIT_SCRIPT;
 
 /**
  * For a server-rendered page that already knows the setting (the public site): records it and

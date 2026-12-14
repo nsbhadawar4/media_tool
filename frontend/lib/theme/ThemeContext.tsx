@@ -7,6 +7,8 @@ import {
   THEME_STORAGE_KEY,
   applyToDocument,
   canSwitchTheme,
+  SITE_THEME,
+  effectivePolicy,
   parsePolicy,
   parsePreference,
   resolveTheme,
@@ -54,14 +56,16 @@ const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').match
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>('system');
-  const [resolvedTheme, setResolvedTheme] = useState<Theme>('dark');
+  const [resolvedTheme, setResolvedTheme] = useState<Theme>(SITE_THEME ?? 'dark');
   const [policy, setPolicy] = useState<ThemePolicy | null>(null);
   const policyRef = useRef<ThemePolicy | null>(null);
 
   const apply = useCallback((nextPolicy: ThemePolicy | null) => {
     const preference = parsePreference(read(THEME_STORAGE_KEY));
-    const resolved = resolveTheme(nextPolicy, preference, systemDark());
-    applyToDocument(resolved, nextPolicy);
+    // SITE_THEME, when set, outranks the stored setting (lib/theme/policy.ts).
+    const inForce = effectivePolicy(nextPolicy);
+    const resolved = resolveTheme(inForce, preference, systemDark());
+    applyToDocument(resolved, inForce);
     setResolvedTheme(resolved);
     return resolved;
   }, []);
@@ -112,7 +116,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = useCallback(
     (next: ThemePreference) => {
-      if (!canSwitchTheme(policyRef.current)) return;
+      if (!canSwitchTheme(effectivePolicy(policyRef.current))) return;
       setThemeState(next);
       write(THEME_STORAGE_KEY, next);
       apply(policyRef.current);
@@ -121,7 +125,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ theme, resolvedTheme, policy, canSwitch: canSwitchTheme(policy), setTheme, refreshPolicy: loadPolicy }),
+    () => ({ theme, resolvedTheme, policy, canSwitch: canSwitchTheme(effectivePolicy(policy)), setTheme, refreshPolicy: loadPolicy }),
     [theme, resolvedTheme, policy, setTheme, loadPolicy],
   );
 

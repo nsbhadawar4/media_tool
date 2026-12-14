@@ -6,7 +6,7 @@ import { Check, Moon, Palette, Sun, SunMoon } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useTheme } from '@/lib/theme/ThemeContext';
 import { useToast } from '@/lib/toast/ToastContext';
-import type { Theme, ThemeMode } from '@/lib/theme/policy';
+import { SITE_THEME, type Theme, type ThemeMode } from '@/lib/theme/policy';
 import { FormCard } from '@/components/profile/AccountForms';
 import { Button } from '@/components/ui/Button';
 import { InlineErrorState } from '@/components/ui/ErrorState';
@@ -97,6 +97,12 @@ export function AppearanceSettings() {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
+          {SITE_THEME && (
+            <p role="note" className="rounded-xl border border-[#6BB3E2]/40 bg-[#6BB3E2]/10 px-4 py-3 text-sm text-foreground-soft">
+              Every page currently uses the home page&apos;s {SITE_THEME} theme, so the choices below are saved but not applied.
+              They take effect again once <code className="font-mono text-xs">SITE_THEME</code> in lib/theme/policy.ts is set to null.
+            </p>
+          )}
           <fieldset>
             <legend className="mb-2 text-[13px] font-semibold text-foreground">Theme availability</legend>
             <div role="radiogroup" aria-label="Theme availability" className="grid gap-2 sm:grid-cols-3">

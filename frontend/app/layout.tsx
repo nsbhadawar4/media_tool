@@ -4,7 +4,7 @@ import './globals.css';
 import { ThemeProvider } from '@/lib/theme/ThemeContext';
 // Runs before first paint: the administrator's allowed themes, then the visitor's own choice,
 // then the default — so no page flashes the wrong theme (lib/theme/policy.ts).
-import { THEME_INIT_SCRIPT } from '@/lib/theme/policy';
+import { HEAD_THEME_SCRIPT } from '@/lib/theme/policy';
 import { ToastProvider } from '@/lib/toast/ToastContext';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { QueryProvider } from '@/lib/QueryProvider';
@@ -70,7 +70,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${sora.variable} ${geistMono.variable} h-full`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HEAD_THEME_SCRIPT }} />
       </head>
       {/*
         suppressHydrationWarning, for the same reason <html> carries it: browser

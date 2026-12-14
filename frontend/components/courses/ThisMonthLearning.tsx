@@ -33,7 +33,7 @@ export function ThisMonthLearning() {
             <CalendarDays aria-hidden className="h-3.5 w-3.5 text-accent" />
             {data.academicYear}
           </p>
-          <h2 id="this-month-title" className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 id="this-month-title" className="brand-title text-xl font-semibold tracking-tight text-foreground">
             {month ? monthName(data.month) : 'Your learning'}
           </h2>
         </div>

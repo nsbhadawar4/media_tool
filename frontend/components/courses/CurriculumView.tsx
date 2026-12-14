@@ -100,7 +100,7 @@ function ChapterCard({ chapter: c, index, showAnswers }: { chapter: CurriculumCh
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate font-semibold text-foreground">{c.title}</span>
               {c.draft ? (
-                <span className="shrink-0 rounded bg-sky-500/15 px-1.5 text-[10px] font-semibold uppercase text-sky-600 dark:text-sky-300">Draft</span>
+                <span className="shrink-0 rounded bg-[#6BB3E2]/15 px-1.5 text-[10px] font-semibold uppercase text-[#266569] dark:text-[#8CC6EC]">Draft</span>
               ) : (
                 c.isVisible === false && <span className="shrink-0 rounded bg-surface-hover px-1.5 text-[10px] font-semibold uppercase text-muted">Hidden</span>
               )}

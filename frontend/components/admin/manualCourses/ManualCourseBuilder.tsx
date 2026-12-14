@@ -323,7 +323,7 @@ function BuilderForm({ initial }: { initial: ManualCourse | null }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
           <section id="course-info" aria-labelledby="course-info-title" className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-6">
-            <h2 id="course-info-title" className="text-base font-semibold text-foreground">
+            <h2 id="course-info-title" className="brand-title text-base font-semibold text-foreground">
               Course info
             </h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -425,7 +425,7 @@ function BuilderForm({ initial }: { initial: ManualCourse | null }) {
           <section id="course-content" aria-labelledby="course-content-title" className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 id="course-content-title" className="text-base font-semibold text-foreground">
+                <h2 id="course-content-title" className="brand-title text-base font-semibold text-foreground">
                   Chapters, lessons & questions
                 </h2>
                 <p className="text-xs text-muted">

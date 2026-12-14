@@ -77,7 +77,7 @@ export default async function ClassChapterPage({ params }: Params) {
               <p className="kl-text text-xs font-extrabold uppercase tracking-[0.16em]">
                 <span aria-hidden>⭐ </span>Chapter {index + 1} of {chapters.length} · {subject.title}
               </p>
-              <h1 className="mt-1 text-balance text-3xl font-extrabold leading-tight tracking-normal text-foreground sm:text-4xl">{chapter.title}</h1>
+              <h1 className="brand-title mt-1 text-balance text-3xl font-extrabold leading-tight tracking-normal text-foreground sm:text-4xl">{chapter.title}</h1>
               {chapter.description && <p className="mt-2 text-lg leading-relaxed text-foreground-soft">{chapter.description}</p>}
             </div>
           </div>

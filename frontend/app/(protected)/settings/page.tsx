@@ -124,7 +124,7 @@ function PreferencesPanel() {
   return (
     <Card>
       <CardHeader>
-        <h2 className="text-base font-semibold tracking-tight text-foreground">Preferences</h2>
+        <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Preferences</h2>
         <p className="mt-0.5 text-xs text-muted">Saved in this browser only.</p>
       </CardHeader>
       <CardBody padded={false}>
@@ -170,7 +170,7 @@ export default function SettingsPage() {
         {section === 'account' && (
           <Card>
             <CardHeader>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">Account</h2>
+              <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Account</h2>
             </CardHeader>
             <CardBody padded={false}>
               <div className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-5">
@@ -205,7 +205,7 @@ export default function SettingsPage() {
         {section === 'appearance' && (
           <Card>
             <CardHeader>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">Appearance</h2>
+              <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Appearance</h2>
               <p className="mt-0.5 text-xs text-muted">Stored in this browser only; it does not follow your account.</p>
             </CardHeader>
             <CardBody>
@@ -250,7 +250,7 @@ export default function SettingsPage() {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                 <HardDrive className="h-4 w-4" />
               </span>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">Storage</h2>
+              <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Storage</h2>
             </CardHeader>
             <CardBody padded={false}>
               <SettingRow title="Space used" description="Total size of every file in your library, trash included.">
@@ -289,7 +289,7 @@ export default function SettingsPage() {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                 <ShieldCheck className="h-4 w-4" />
               </span>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">Security</h2>
+              <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Security</h2>
             </CardHeader>
             <CardBody padded={false}>
               <SettingRow
