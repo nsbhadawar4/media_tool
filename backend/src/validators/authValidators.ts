@@ -15,11 +15,8 @@ export type LoginInput = z.infer<typeof loginSchema>;
  */
 export const strongPassword = z
   .string()
-  .min(8, 'Password must be at least 8 characters')
-  .max(200, 'Password is too long')
-  .regex(/[a-z]/, 'Password must include a lowercase letter')
-  .regex(/[A-Z]/, 'Password must include an uppercase letter')
-  .regex(/\d/, 'Password must include a number');
+  .min(3, 'Password must be at least 3 characters')
+  .max(200, 'Password is too long');
 
 const nameField = z.string().trim().min(1, 'Name is required').max(120, 'Name is too long');
 
@@ -124,7 +121,7 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Your current password is required'),
-    newPassword: z.string().min(8, 'Password must be at least 8 characters').max(200),
+    newPassword: strongPassword,
     confirmPassword: z.string().min(1, 'Please confirm your new password'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
@@ -170,7 +167,7 @@ export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 export const resetPasswordSchema = z
   .object({
     resetToken: z.string().trim().min(1, 'This reset session is invalid or has expired'),
-    newPassword: z.string().min(8, 'Password must be at least 8 characters').max(200),
+    newPassword: strongPassword,
     confirmPassword: z.string().min(1, 'Please confirm your new password'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {

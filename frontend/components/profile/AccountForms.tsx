@@ -132,7 +132,7 @@ export function PasswordForm({ toast }: { toast: Toast }) {
           required
         />
 
-        <p className="text-xs text-muted">At least 8 characters. You stay signed in here; your other devices are signed out.</p>
+        <p className="text-xs text-muted">At least 3 characters. You stay signed in here; your other devices are signed out.</p>
 
         {error && <FormError message={error} />}
 

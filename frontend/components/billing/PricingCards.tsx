@@ -79,7 +79,7 @@ export function PricingCards({
             )}
           >
             {plan.recommended && (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-linear-to-r from-accent to-accent-2 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-foreground shadow-card">
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-linear-to-r from-accent to-accent-2 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-foreground">
                 Most popular
               </span>
             )}
@@ -130,7 +130,7 @@ function PlanHeader({ plan, featured }: { plan: PlanInfo; featured: boolean }) {
         <span
           className={cn(
             'flex h-11 w-11 items-center justify-center rounded-2xl transition-colors duration-300',
-            featured ? 'bg-linear-to-br from-accent-2 to-accent text-accent-foreground shadow-[0_8px_24px_-8px_var(--accent)]' : 'bg-accent/12 text-accent',
+            featured ? 'bg-linear-to-br from-accent-2 to-accent text-accent-foreground' : 'bg-accent/12 text-accent',
           )}
         >
           <Icon className="h-5 w-5" aria-hidden />

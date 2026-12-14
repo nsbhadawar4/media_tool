@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { ClassSubjectPicker } from "@/components/courses/ClassSubjectPicker";
+import { DocsLaptop } from "@/components/marketing/DocsLaptop";
 import {
   ArrowRight,
   BookOpen,
@@ -11,10 +12,7 @@ import {
   CirclePlay,
   Crown,
   Image as ImageIcon,
-  FileSpreadsheet,
-  File as FileIcon,
   FileText,
-  Files,
   Flame,
   FolderClosed,
   FolderSearch,
@@ -28,7 +26,6 @@ import {
   MoveRight,
   Play,
   RotateCcw,
-  Search,
   ShieldCheck,
   Star,
   Timer,
@@ -662,82 +659,6 @@ export function Features() {
 
 /** What documents get, in the words of the checklist — every one true of the app. */
 const DOC_POINTS = ["Preview in place", "Filed with everything else", "Find it fast", "Undo mistakes"] as const;
-
-/** The mock library's sidebar: the file-type filters, All Files selected. */
-const DOC_FILTERS: readonly { icon: LucideIcon; label: string }[] = [
-  { icon: Files, label: "All Files" },
-  { icon: FileText, label: "PDFs" },
-  { icon: FileText, label: "Word" },
-  { icon: FileSpreadsheet, label: "Excel" },
-  { icon: FileIcon, label: "Text" },
-  { icon: Trash2, label: "Trash" },
-];
-
-const DOC_ROWS = [
-  { icon: FileText, color: "#dc2626", name: "Rental agreement.pdf", kind: "PDF", meta: "2.1 MB" },
-  { icon: FileText, color: "#2563eb", name: "Cover letter.docx", kind: "DOCX", meta: "48 KB" },
-  { icon: FileSpreadsheet, color: "#16a34a", name: "Monthly budget.xlsx", kind: "XLSX", meta: "96 KB" },
-  { icon: FileIcon, color: "#6b7280", name: "Packing list.txt", kind: "TXT", meta: "2 KB" },
-] as const;
-
-/** A laptop showing the Documents library (decorative: names and sizes are examples). */
-function DocsLaptop() {
-  return (
-    <div aria-hidden className="relative mx-auto w-full max-w-[600px] lg:[transform:perspective(1800px)_rotateY(-10deg)]">
-      {/* Lid: aluminium edge, white bezel, the screen in the light theme. */}
-      <div className="rounded-t-[1.4rem] bg-gradient-to-b from-[#e5e7eb] to-[#b8bec6] p-[3px]">
-        <div className="rounded-t-[1.25rem] bg-white p-2.5 sm:p-3.5">
-          <div className="aspect-[16/10] overflow-hidden rounded-lg bg-[#FBF6F3] text-[#111417]">
-            {/* Top bar */}
-            <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
-              <span className="flex items-center gap-2 text-sm font-bold sm:text-base">
-                <FolderClosed className="h-4 w-4 text-[#F59E0B] sm:h-5 sm:w-5" /> Documents
-              </span>
-              <span className="flex w-2/5 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[9px] text-[#555b60] sm:text-[11px]">
-                <Search className="h-3 w-3" /> Search files...
-              </span>
-            </div>
-            <div className="grid h-[calc(100%-3.25rem)] grid-cols-[30%_1fr] gap-2 px-2 pb-2 sm:gap-3 sm:px-3 sm:pb-3">
-              {/* Sidebar */}
-              <ul className="space-y-0.5 rounded-lg bg-white p-1.5 sm:space-y-1 sm:p-2">
-                {DOC_FILTERS.map(({ icon: Icon, label }, i) => (
-                  <li
-                    key={label}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-medium sm:gap-2 sm:py-1.5 sm:text-[11px]",
-                      i === 0 ? "bg-linear-to-r from-[#6BB3E2] to-[#8CC6EC] text-white" : "text-[#3b4146]",
-                    )}
-                  >
-                    <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {label}
-                  </li>
-                ))}
-              </ul>
-              {/* Files */}
-              <ul className="space-y-1.5 sm:space-y-2">
-                {DOC_ROWS.map(({ icon: Icon, color, name, kind, meta }) => (
-                  <li key={name} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white sm:h-8 sm:w-8" style={{ backgroundColor: color }}>
-                      <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[9px] font-semibold sm:text-xs">{name}</span>
-                      <span className="block text-[8px] text-[#555b60] sm:text-[10px]">{meta}</span>
-                    </span>
-                    <span className="rounded-md bg-[#FBF6F3] px-1.5 py-0.5 text-[8px] font-bold text-[#266569] sm:text-[10px]">{kind}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* Base: the hinge, the deck and its thumb notch. */}
-      <div className="relative -mx-[7%] h-3 rounded-b-[1.2rem] bg-gradient-to-b from-[#f3f4f6] via-[#dfe3e8] to-[#aab1ba] sm:h-4">
-        <span className="absolute left-1/2 top-0 h-1.5 w-1/5 -translate-x-1/2 rounded-b-lg bg-[#9ca3af]" />
-      </div>
-    </div>
-  );
-}
 
 /**
  * Documents: the copy and a checklist on the left, the Documents library on a laptop (in the light

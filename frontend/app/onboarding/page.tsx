@@ -64,7 +64,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="app-viewport-min-h auth-backdrop bg-background px-4 py-10 sm:px-6 sm:py-14">
+    <main className="mk-root mk-home app-viewport-min-h auth-backdrop bg-background px-4 py-5 sm:px-6 sm:py-6">
       <div className="mx-auto w-full max-w-5xl">
         <div className="flex flex-col items-center text-center">
           <Logo className="anim-logo logo-glow h-12 w-12" />
@@ -72,7 +72,7 @@ export default function OnboardingPage() {
             <>
               <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-accent-2">Welcome, {firstName}</p>
               <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Choose your plan</h1>
-              <p className="mt-2 max-w-xl text-sm text-muted sm:text-[15px]">
+              <p className="mt-2 max-w-2xl text-pretty text-sm text-muted sm:text-[15px]">
                 Pick the plan that suits you. Free is ready straight away, and you can upgrade any time.
               </p>
             </>
@@ -88,7 +88,7 @@ export default function OnboardingPage() {
           />
         ) : (
           <>
-            <div className="anim-rise mt-12">
+            <div className="anim-rise mt-8">
               <PricingCards mode="select" selected={choice} onSelect={setChoice} disabled={busyPlan !== null} />
             </div>
             <ConfirmBar choice={choice} busy={busyPlan !== null} onConfirm={() => void choose(choice)} />
@@ -172,14 +172,14 @@ function ConfirmBar({ choice, busy, onConfirm }: { choice: PlanId; busy: boolean
 /** Placeholder while the session loads: the page's own shape, so nothing jumps when it arrives. */
 function OnboardingSkeleton() {
   return (
-    <main className="app-viewport-min-h auth-backdrop bg-background px-4 py-10 sm:px-6 sm:py-14" aria-busy="true">
+    <main className="mk-root mk-home app-viewport-min-h auth-backdrop bg-background px-4 py-5 sm:px-6 sm:py-6" aria-busy="true">
       <span className="sr-only" role="status">Loading…</span>
       <div className="mx-auto flex w-full max-w-5xl flex-col items-center" aria-hidden>
         <Logo className="h-12 w-12 opacity-80" />
         <div className="mt-6 h-3 w-28 rounded-full bg-surface-hover animate-pulse" />
         <div className="mt-3 h-8 w-64 max-w-full rounded-lg bg-surface-hover animate-pulse" />
         <div className="mt-3 h-3.5 w-80 max-w-full rounded-full bg-surface-hover animate-pulse" />
-        <div className="mt-12 grid w-full gap-5 md:grid-cols-3">
+        <div className="mt-8 grid w-full gap-5 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-[420px] rounded-3xl border border-border bg-surface p-7">
               <div className="flex items-center gap-3">

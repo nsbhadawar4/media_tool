@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { LoginForm } from '@/components/auth/LoginForm';
-import { AuthHomeLink } from '@/components/auth/AuthHomeLink';
+import { AuthShell } from '@/components/auth/AuthShell';
 import { SignupSuccessNotice } from '@/components/auth/SignupSuccessNotice';
 import { PasswordResetSuccessNotice } from '@/components/auth/PasswordResetSuccessNotice';
 import { SessionExpiredNotice } from '@/components/auth/SessionExpiredNotice';
@@ -19,8 +19,14 @@ export const metadata: Metadata = {
  */
 export default function LoginPage() {
   return (
-    <main className="app-viewport-min-h auth-backdrop relative flex flex-col items-center justify-center bg-background px-4 py-20 sm:px-6 sm:py-16">
-      <AuthHomeLink />
+    <AuthShell
+      eyebrow="Welcome back"
+      title="Pick up where"
+      highlight="you left off"
+      description="Sign in to your private library of photos, videos and documents, and keep learning class by class."
+      image="/images/hero/library.jpg"
+      points={['Photos, videos and documents in one place', 'Classes and kid games that remember progress', 'Private by default, yours alone']}
+    >
       <div className="w-full max-w-sm">
         <Suspense fallback={null}>
           <SignupSuccessNotice />
@@ -35,6 +41,6 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       </div>
-    </main>
+    </AuthShell>
   );
 }

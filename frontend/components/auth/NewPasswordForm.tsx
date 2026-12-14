@@ -9,7 +9,6 @@ import type { UserProfile } from '@/types/api';
 import { AuthField } from './AuthField';
 import { AuthCard } from './AuthCard';
 import { FormAlert, SubmitButton } from './FormFeedback';
-import { PasswordChecklist } from './PasswordChecklist';
 
 /**
  * Step 3 of ForgotPasswordFlow, reachable only after VerifyOtpForm hands back a
@@ -70,10 +69,9 @@ export function NewPasswordForm({ resetToken, onSuccess }: { resetToken: string;
               setPasswordError(undefined);
             }}
             error={passwordError}
-            placeholder="Create a strong password"
+            placeholder="Create a password"
             disabled={done}
           />
-          <PasswordChecklist password={newPassword} />
         </div>
 
         <AuthField

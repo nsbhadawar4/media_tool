@@ -81,9 +81,9 @@ test('invalid numbers, weak passwords and mismatches are refused with clear mess
   assert.equal(badNumber.status, 400);
   assert.match(JSON.stringify(badNumber.body), /valid mobile number/i);
 
-  const weak = await start('9876500001', { password: 'password', confirmPassword: 'password' });
+  const weak = await start('9876500001', { password: 'ab', confirmPassword: 'ab' });
   assert.equal(weak.status, 400);
-  assert.match(JSON.stringify(weak.body), /uppercase letter|number/);
+  assert.match(JSON.stringify(weak.body), /at least 3 characters/);
 
   assert.equal(await PendingPhoneSignup.countDocuments({}), 0, 'nothing is stored for an invalid request');
   assert.equal(texts.length, 0);

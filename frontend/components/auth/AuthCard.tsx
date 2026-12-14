@@ -28,7 +28,7 @@ export function AuthCard({
   return (
     <Card
       className={cn(
-        'gradient-border surface-glass anim-rise-scale w-full !bg-surface-elevated/70 p-5 shadow-pop sm:p-8',
+        'auth-card gradient-border surface-glass anim-rise-scale w-full !bg-surface-elevated/70 p-5 shadow-pop sm:p-8',
         width === 'md' ? 'max-w-md' : 'max-w-sm',
       )}
     >

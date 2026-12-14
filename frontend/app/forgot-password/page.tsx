@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ForgotPasswordFlow } from '@/components/auth/ForgotPasswordFlow';
-import { AuthHomeLink } from '@/components/auth/AuthHomeLink';
+import { AuthShell } from '@/components/auth/AuthShell';
 
 export const metadata: Metadata = {
   title: 'Forgot password — media_tool',
@@ -8,9 +8,15 @@ export const metadata: Metadata = {
 
 export default function ForgotPasswordPage() {
   return (
-    <main className="app-viewport-min-h auth-backdrop relative flex items-center justify-center bg-background px-4 py-20 sm:px-6 sm:py-16">
-      <AuthHomeLink />
+    <AuthShell
+      eyebrow="Account recovery"
+      title="Back in"
+      highlight="a few steps"
+      description="We'll send a code to confirm it's you, then you can choose a new password and carry on."
+      image="/images/hero/reading.jpg"
+      points={['A one-time code to your email or mobile', 'A fresh, strong password of your choice', 'Your files stay exactly where they were']}
+    >
       <ForgotPasswordFlow />
-    </main>
+    </AuthShell>
   );
 }

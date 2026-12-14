@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { SignupForm } from '@/components/auth/SignupForm';
-import { AuthHomeLink } from '@/components/auth/AuthHomeLink';
+import { AuthShell } from '@/components/auth/AuthShell';
 
 export const metadata: Metadata = {
   title: 'Create account — media_tool',
@@ -8,9 +8,15 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <main className="app-viewport-min-h auth-backdrop relative flex items-center justify-center bg-background px-4 py-20 sm:px-6 sm:py-16">
-      <AuthHomeLink />
+    <AuthShell
+      eyebrow="Create your account"
+      title="Your own private"
+      highlight="media space"
+      description="One account for your photos, videos and documents, plus classes and games that make learning feel like play."
+      image="/images/hero/classroom.jpg"
+      points={['Free to start, upgrade any time', 'Upload, organise and find files fast', 'Learn by class, from Class 1 to 5']}
+    >
       <SignupForm />
-    </main>
+    </AuthShell>
   );
 }

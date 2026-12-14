@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { cn } from '@/utils/cn';
 
 /**
@@ -13,6 +14,9 @@ import { cn } from '@/utils/cn';
  * (scripts/generate-brand-assets.mjs).
  */
 export function Logo({ className }: { className?: string }) {
+  // Unique per instance: with a shared id, a logo inside a hidden (display: none) panel would own
+  // the gradient and every other logo on the page would lose its tile.
+  const tileId = `logo-tile-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg
       viewBox="0 0 64 64"
@@ -27,14 +31,14 @@ export function Logo({ className }: { className?: string }) {
           top bar's overlap during a viewport change — and a shared gradient id would have
           whichever mounted last silently claim the other's fill.
         */}
-        <linearGradient id="logo-tile" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={tileId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#8CC6EC" />
           <stop offset="0.55" stopColor="#6BB3E2" />
           <stop offset="1" stopColor="#266569" />
         </linearGradient>
       </defs>
 
-      <rect width="64" height="64" rx="15" fill="url(#logo-tile)" />
+      <rect width="64" height="64" rx="15" fill={`url(#${tileId})`} />
       <rect x="21" y="12.5" width="22" height="4" rx="2" fill="#FFFFFF" opacity="0.4" />
       <rect x="16" y="18" width="32" height="4" rx="2" fill="#FFFFFF" opacity="0.65" />
       <rect x="11" y="24" width="42" height="27" rx="6" fill="#FFFFFF" />

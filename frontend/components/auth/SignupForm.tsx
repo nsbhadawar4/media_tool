@@ -14,7 +14,6 @@ import type { MobileSignupStarted, UserProfile } from '@/types/api';
 import { AuthField } from './AuthField';
 import { AuthTabs } from './AuthTabs';
 import { PhoneField } from './PhoneField';
-import { PasswordChecklist } from './PasswordChecklist';
 import { MobileOtpStep } from './MobileOtpStep';
 import { AuthDivider, GoogleSignInButton } from './GoogleSignInButton';
 import { AuthCard, authLinkClass } from './AuthCard';
@@ -96,8 +95,7 @@ function EmailSignupPanel({ onSignedUp }: { onSignedUp: (user: UserProfile) => v
       <AuthField id="email-name" label="Full name" icon={<UserRound className="h-4 w-4" />} autoComplete="name" value={v.name} onChange={set('name')} error={errors.name} placeholder="Your name" />
       <AuthField id="email-email" label="Email" icon={<Mail className="h-4 w-4" />} type="email" autoComplete="email" value={v.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
       <div className="flex flex-col gap-2.5 pb-1">
-        <AuthField id="email-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={set('password')} error={errors.password} placeholder="Create a strong password" />
-        <PasswordChecklist password={v.password} />
+        <AuthField id="email-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={set('password')} error={errors.password} placeholder="Create a password" />
       </div>
       <AuthField id="email-confirm" label="Confirm password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.confirmPassword} onChange={set('confirmPassword')} error={errors.confirmPassword} placeholder="Repeat your password" />
       <FormAlert>{formError}</FormAlert>
@@ -150,7 +148,7 @@ function MobileSignupPanel({
     const e: Errors = {};
     if (!v.name.trim()) e.name = 'Please enter your name';
     if (!v.mobile.trim()) e.mobile = 'Please enter your mobile number';
-    else if (!looksLikeNationalNumber(v.mobile)) e.mobile = 'Enter a valid mobile number';
+    else if (!looksLikeNationalNumber(v.mobile, v.country)) e.mobile = 'Enter a valid mobile number';
     const pw = passwordProblem(v.password);
     if (pw) e.password = pw;
     if (!v.confirmPassword) e.confirmPassword = 'Please confirm your password';
@@ -217,8 +215,7 @@ function MobileSignupPanel({
       <AuthField id="mobile-name" label="Full name" icon={<UserRound className="h-4 w-4" />} autoComplete="name" value={v.name} onChange={(e) => update('name', e.target.value)} error={errors.name} placeholder="Your name" />
       <PhoneField id="mobile-number" country={v.country} onCountryChange={(c) => update('country', c)} number={v.mobile} onNumberChange={(n) => update('mobile', n)} error={errors.mobile ?? errors.country} />
       <div className="flex flex-col gap-2.5 pb-1">
-        <AuthField id="mobile-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={(e) => update('password', e.target.value)} error={errors.password} placeholder="Create a strong password" />
-        <PasswordChecklist password={v.password} />
+        <AuthField id="mobile-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={(e) => update('password', e.target.value)} error={errors.password} placeholder="Create a password" />
       </div>
       <AuthField id="mobile-confirm" label="Confirm password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} error={errors.confirmPassword} placeholder="Repeat your password" />
       <FormAlert>{formError}</FormAlert>
