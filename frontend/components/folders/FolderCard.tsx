@@ -48,7 +48,7 @@ export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index
         className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />
 
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-linear-to-br from-surface-hover to-surface">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FBF6F3]">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -67,16 +67,19 @@ export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index
             */}
             <FolderIcon
               hasContents={folder.itemCount > 0}
-              className="h-auto w-[52%] drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110"
+              className="h-auto w-[52%] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110"
             />
           </div>
         )}
 
-        {/* Bottom scrim: keeps the badge legible on any photo, and deepens on hover. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/60 via-black/5 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100"
-        />
+        {/* Bottom scrim: keeps the badge legible on a cover photo, and deepens on hover. Not on a
+            plain folder, where it only drew a grey shadow over the cream tile. */}
+        {cover && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/60 via-black/5 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100"
+          />
+        )}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-accent/0 transition-colors duration-300 group-hover:bg-accent/8"
@@ -95,10 +98,12 @@ export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index
           className={cn(
             'absolute right-2.5 top-2.5 z-20 transition-all duration-200',
             'opacity-100 lg:translate-y-1 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:focus-within:translate-y-0 lg:focus-within:opacity-100',
+            // Stays while its menu is open: the pointer leaves the card for the menu, and the button must not vanish under it.
+            'lg:has-[[aria-expanded=true]]:translate-y-0 lg:has-[[aria-expanded=true]]:opacity-100',
           )}
         >
           <DropdownMenu
-            triggerClassName="border border-white/10 bg-black/45 text-white backdrop-blur-md hover:bg-black/70 hover:text-white"
+            triggerClassName="border border-border bg-white/95 text-foreground-soft hover:border-border-strong hover:bg-white! hover:text-foreground!"
             triggerLabel={`Actions for folder ${folder.name}`}
             items={[
               { label: 'Open', icon: <FolderOpen className="h-4 w-4" />, onClick: () => router.push(href) },

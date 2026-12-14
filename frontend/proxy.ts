@@ -29,16 +29,14 @@ const PROTECTED_PREFIXES = [
 /**
  * Reached only while signed out; a live session is sent on to its own area instead.
  *
- * `/` is the public website, and is here so that someone already signed in — opening the
- * bare domain, a bookmark, or the "media_tool home" link — lands in their app rather than on
- * the marketing page. A cookie the backend no longer accepts does not trap them: the app's
- * auth gate turns the 401 into /login?session=expired, which clears it (below), after which
- * `/` shows the public site as normal.
+ * The home page (`/`) is deliberately not here: it is the public website and opens for everyone,
+ * visitors, signed-in users and administrators alike. For a signed-in viewer its header swaps
+ * Login and Get Started for a Dashboard / Admin panel button (components/marketing/nav.ts).
  *
  * `/admin/login` is a legacy address that forwards to /login, listed so a signed-in visitor
  * skips that hop.
  */
-const AUTH_PAGES = ['/', LOGIN_PATH, '/signup', '/admin/login'];
+const AUTH_PAGES = [LOGIN_PATH, '/signup', '/admin/login'];
 
 /**
  * Fast, optimistic redirect based on cookie *presence* — it never verifies the JWT signature
@@ -107,7 +105,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/',
     '/login',
     '/signup',
     '/dashboard/:path*',

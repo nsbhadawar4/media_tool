@@ -124,11 +124,7 @@ export default function AdminUserDetailPage() {
       {backLink}
 
       {/* Identity and the one action this page exists for */}
-      <section className="gradient-border relative overflow-hidden rounded-3xl border border-border bg-surface p-5 shadow-card sm:p-7">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_120%_at_100%_0%,color-mix(in_srgb,var(--accent)_18%,transparent),transparent_60%)]"
-        />
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-5 sm:p-7">
         {!user ? (
           <div className="relative flex items-center gap-4" role="status" aria-label="Loading">
             <div className="h-14 w-14 animate-pulse rounded-full bg-surface-hover" />

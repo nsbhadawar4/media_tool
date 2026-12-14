@@ -304,7 +304,7 @@ function UnsupportedPreview({ media }: { media: Media }) {
       </div>
       <a
         href={media.downloadUrl}
-        className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:bg-accent-hover"
+        className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
       >
         <Download className="h-4 w-4" />
         Download

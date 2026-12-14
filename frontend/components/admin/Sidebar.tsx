@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { accountLabel } from '@/lib/auth/account';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, ChevronsLeft, FolderClosed, HardDrive, LogOut, Users } from 'lucide-react';
@@ -346,14 +346,85 @@ type SidebarProps = Omit<SidebarContentProps, 'onNavigate'>;
  * opened as a drawer from the header's menu button (see MobileDrawer).
  */
 export function Sidebar(props: SidebarProps) {
+  const collapsed = Boolean(props.collapsed);
+  /**
+   * Opening and closing, without the flash. The rail's width animates at once, but its content
+   * switches layout (labels, storage card, account row) only while it is faded out: it fades for
+   * a moment, swaps to the new layout mid-way, then fades back in on the settled width. Swapping
+   * straight away squeezed the wide layout into the narrow rail (or the reverse) for the length of
+   * the animation, which is what read as a blink.
+   */
+  /** The layout the content is drawn in; it trails `collapsed` by the fade-out. */
+  const [shown, setShown] = useState(collapsed);
+  /** idle: at rest · out: fading the old layout away · in: the new layout fading in. */
+  const [phase, setPhase] = useState<'idle' | 'out' | 'in'>('idle');
+  /**
+   * The width animates only once the page has settled: the saved choice is restored just after
+   * mount (AdminShell), and that must simply be the starting state, not a slide on every load.
+   */
+  const [isReady, setIsReady] = useState(false);
+  const isReadyRef = useRef(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      isReadyRef.current = true;
+      setIsReady(true);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // React has taken over from the server HTML: the <head> mark's stand-in styling can stand down.
+  const [isHydrated, setIsHydrated] = useState(false);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsHydrated(true);
+  }, []);
+
+  // Driven by `collapsed` alone. Every run ends at `idle` with `shown === collapsed`, even when the
+  // button is pressed again mid-way (the cleanup cancels the old timers, the new run finishes).
+  // A layout effect, so the restored choice is drawn before the first paint.
+  useLayoutEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!isReadyRef.current || reduceMotion) {
+      setShown(collapsed);
+      setPhase('idle');
+      return;
+    }
+    setPhase('out');
+    const swap = window.setTimeout(() => {
+      setShown(collapsed);
+      setPhase('in');
+    }, 120);
+    const settle = window.setTimeout(() => setPhase('idle'), 320);
+    return () => {
+      window.clearTimeout(swap);
+      window.clearTimeout(settle);
+    };
+  }, [collapsed]);
+
+  const isMoving = phase !== 'idle';
+
   return (
     <aside
+      data-hydrated={isHydrated || undefined}
       className={cn(
-        'sidebar-width hidden shrink-0 overflow-visible border-r border-border lg:block',
-        props.collapsed ? 'w-[76px]' : 'w-60 xl:w-64',
+        'app-rail hidden shrink-0 border-r border-border lg:block',
+        isReady && 'sidebar-width',
+        // Clipped while it changes (nothing spills over the page); visible at rest, for the rail's tooltips.
+        isMoving ? 'overflow-hidden' : 'overflow-visible',
+        collapsed ? 'w-[76px]' : 'w-60 xl:w-64',
       )}
     >
-      <SidebarContent {...props} />
+      <div
+        className={cn(
+          'h-full transition-opacity duration-150 ease-out motion-reduce:transition-none',
+          phase === 'out' ? 'opacity-0' : 'opacity-100',
+          // The new layout is drawn at its final width from the first frame, so nothing reflows
+          // while the rail is still sliding: full width when opening, the rail's when closing.
+          isMoving && (shown ? 'w-[76px]' : 'w-60 xl:w-64'),
+        )}
+      >
+        <SidebarContent {...props} collapsed={shown} />
+      </div>
     </aside>
   );
 }

@@ -40,7 +40,7 @@ export default function ProfilePage() {
   if (!user) return null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="w-full">
       <IdentityHeader user={user} onChanged={refresh} toast={toast} />
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -120,15 +120,11 @@ function IdentityHeader({
 
   return (
     <>
-      <section className="gradient-border overflow-hidden rounded-3xl border border-border bg-surface shadow-card">
-        <div className="h-24 [background-image:radial-gradient(60%_140%_at_0%_0%,color-mix(in_srgb,var(--accent-2)_30%,transparent),transparent_70%),linear-gradient(to_right,color-mix(in_srgb,var(--accent)_22%,transparent),transparent)] [mask-image:linear-gradient(to_bottom,#000_35%,transparent)] sm:h-28" />
-
-        <div className="px-5 pb-5 sm:px-7 sm:pb-6">
-          {/* Pulled up over the band so the avatar straddles it, which is what makes the
-            header read as one object rather than a stripe with a card under it. */}
-          <div className="-mt-11 flex flex-wrap items-end gap-4 sm:-mt-12">
+      <section className="overflow-hidden rounded-3xl border border-border bg-surface">
+        <div className="p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="group/avatar relative shrink-0">
-              <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-surface bg-accent text-xl font-semibold text-accent-foreground shadow-pop ring-1 ring-accent/40 transition-transform duration-300 ease-out group-hover/avatar:scale-105 sm:h-24 sm:w-24 sm:text-2xl">
+              <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-accent text-xl font-semibold text-accent-foreground transition-transform duration-300 ease-out group-hover/avatar:scale-105 sm:h-24 sm:w-24 sm:text-2xl">
                 {user.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a small data URL, nothing to optimise
                   <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
@@ -220,9 +216,10 @@ function IdentityHeader({
 }
 
 const FACT_TONES = {
-  default: 'text-muted',
-  success: 'text-success',
-  warning: 'text-warning',
+  // Homepage palette: every info icon is amber, as on the landing page's feature tiles.
+  default: 'text-[#F59E0B]',
+  success: 'text-[#F59E0B]',
+  warning: 'text-[#F59E0B]',
 } as const;
 
 function Fact({

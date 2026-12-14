@@ -84,11 +84,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
       {/* Header */}
-      <section className="gradient-border relative overflow-hidden rounded-3xl border border-border bg-surface p-5 shadow-card sm:p-7">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_120%_at_100%_0%,color-mix(in_srgb,var(--accent)_22%,transparent),transparent_60%)]"
-        />
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-5 sm:p-7">
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="mb-1.5 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />Admin overview</p>

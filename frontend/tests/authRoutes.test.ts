@@ -98,6 +98,25 @@ test('Manage Storage: signed out goes to sign-in and comes back; signed in passe
   assert.equal(isPublicPath('/manage-storage'), false, 'never treated as public');
 });
 
+test('the home page opens for everyone: visitors, signed-in users and administrators', async () => {
+  const { NextRequest } = await import('next/server');
+  const { proxy } = await import('../proxy');
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const token = (role: string) => `${b64({ alg: 'none' })}.${b64({ sub: '1', role })}.sig`;
+  for (const cookie of [undefined, `mt_session=${token('user')}`, `mt_session=${token('admin')}`]) {
+    const res = proxy(new NextRequest('https://app.example.com/', cookie ? { headers: { cookie } } : undefined));
+    assert.equal(res.headers.get('location'), null, cookie ?? 'signed out');
+  }
+});
+
+test('signed in, the home page header drops Login and Get Started (the account menu takes their place)', async () => {
+  const { navItemsFor, navForViewer } = await import('../components/marketing/nav');
+  const buttons = (v: 'visitor' | 'user' | 'admin') => navForViewer(navItemsFor(null), v).filter((l) => l.button).map((l) => l.href);
+  assert.deepEqual(buttons('user'), []);
+  assert.deepEqual(buttons('admin'), []);
+  assert.ok(buttons('visitor').includes('/signup'), 'visitors still see Get Started');
+});
+
 test('signed in with a normal account, the admin sign-in form is reachable (to switch accounts)', () => {
   // The bug: a normal session bounced /login straight back to /dashboard, so the admin account
   // could never be signed in to without finding "sign out" first.

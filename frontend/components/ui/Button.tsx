@@ -27,6 +27,8 @@ const SIZE_CLASSES: Record<Size, string> = {
   icon: 'h-9 w-9 shrink-0',
 };
 
+const PRIMARY_SIZE = 'px-6 py-3 text-[15px] gap-2';
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', isLoading, className, disabled, children, ...props }, ref) => {
     return (
@@ -36,7 +38,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(
           'inline-flex items-center justify-center whitespace-nowrap rounded-xl font-medium transition duration-150 ease-out disabled:pointer-events-none disabled:opacity-50',
           VARIANT_CLASSES[variant],
-          SIZE_CLASSES[size],
+          // The primary button is the home page's: 15px words, 12px × 24px padding (globals.css).
+          variant === 'primary' && (size === 'md' || size === 'lg') ? PRIMARY_SIZE : SIZE_CLASSES[size],
           className,
         )}
         {...props}

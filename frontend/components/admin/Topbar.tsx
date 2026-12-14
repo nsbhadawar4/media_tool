@@ -1,15 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { accountLabel } from '@/lib/auth/account';
-import { useNavigationRouter } from '@/lib/navigation/progress';
-import { ChevronDown, LogOut, Menu, Search, Settings, User } from 'lucide-react';
+import { Menu, Search } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { useAuth } from '@/lib/auth/AuthContext';
-import { useLogoutPrompt } from '@/components/auth/LogoutPrompt';
-import { DropdownMenu } from '@/components/ui/DropdownMenu';
-import { Avatar } from '@/components/ui/Avatar';
+import { AccountMenu } from '@/components/auth/AccountMenu';
 import { cn } from '@/utils/cn';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { AdminBreadcrumbs } from './AdminBreadcrumbs';
@@ -22,8 +17,6 @@ export function Topbar({
   /** Opens the mobile navigation drawer; the button only shows below `lg`. */
   onOpenNav?: () => void;
 }) {
-  const { user } = useAuth();
-  const router = useNavigationRouter();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
 
@@ -43,8 +36,6 @@ export function Topbar({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
-
-  const { requestLogout } = useLogoutPrompt();
 
   return (
     <>
@@ -129,41 +120,7 @@ export function Topbar({
               one: it is the target people already aim at, and a lone caret beside it would be
               a second, smaller thing to hit for the same result.
             */}
-            <DropdownMenu
-              triggerSize="auto"
-              triggerLabel="Account menu"
-              sheetTitle="Account"
-              triggerClassName="gap-2 rounded-full border border-border bg-background/60 p-1 hover:border-border-strong hover:bg-surface-hover sm:pr-3"
-              width={224}
-              trigger={
-                <>
-                  <Avatar name={user?.name ?? user?.email ?? 'Account'} src={user?.avatarUrl} size="sm" />
-                  <span className="hidden max-w-36 truncate text-xs font-medium text-foreground sm:inline">{user?.name ?? user?.email ?? 'Account'}</span>
-                  <ChevronDown className="hidden h-3.5 w-3.5 shrink-0 text-muted sm:inline" aria-hidden />
-                </>
-              }
-              header={
-                <div className="border-b border-border px-3 py-2.5">
-                  <p className="truncate text-sm font-medium text-foreground">{user?.name ?? 'Account'}</p>
-                  {/* The signed-in address only — never a role, an id, or anything else about the account. */}
-                  <p className="truncate text-xs text-muted">{user ? accountLabel(user) : null}</p>
-                </div>
-              }
-              items={[
-                {
-                  label: 'Profile',
-                  icon: <User className="h-4 w-4" />,
-                  onClick: () => router.push('/profile'),
-                },
-                {
-                  label: 'Settings',
-                  icon: <Settings className="h-4 w-4" />,
-                  // Each area's own settings: the admin panel keeps the administrator inside it.
-                  onClick: () => router.push(isAdminArea ? '/admin/settings' : '/settings'),
-                },
-                { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onClick: requestLogout, danger: true },
-              ]}
-            />
+            <AccountMenu place="app" isAdminArea={isAdminArea} />
           </div>
         </div>
       </header>

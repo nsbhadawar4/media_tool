@@ -109,7 +109,7 @@ export function DocumentCard({
             'absolute right-2 top-2 z-20 transition-opacity duration-150',
             isSelectionActive
               ? 'pointer-events-none opacity-0'
-              : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100',
+              : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 lg:has-[[aria-expanded=true]]:opacity-100',
           )}
         >
           <DropdownMenu

@@ -99,7 +99,9 @@ export function withLandingSections(links: readonly MarketingLink[], present: Re
  * Only a display choice: proxy.ts and the backend still check every request.
  */
 export function navForViewer(links: readonly MarketingLink[], viewer: Viewer): MarketingLink[] {
-  if (viewer === 'admin') return links.filter((link) => !link.app);
-  if (viewer === 'user') return [...links];
+  // Someone signed in has no use for Login or Get Started: the header shows their account menu
+  // instead (components/auth/AccountMenu), which leads to their Dashboard or Admin panel.
+  if (viewer === 'admin') return links.filter((link) => !link.app && !link.button);
+  if (viewer === 'user') return links.filter((link) => !link.button);
   return links.map((link) => (link.app ? { ...link, href: `${LOGIN_PATH}?from=${link.href}`, signIn: true } : link));
 }

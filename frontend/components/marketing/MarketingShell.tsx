@@ -198,7 +198,7 @@ export async function MarketingShell({
           the server's HTML (before this content paints), and React never re-creates a script on the
           client — which it would warn about, since such a script would not run there. */}
       {appearance && <div hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<script>${policyBootScript(effectivePolicy(appearance)!)}</script>` }} />}
-      <MarketingHeader nav={nav} buttons={buttons} />
+      <MarketingHeader nav={nav} buttons={buttons} signedIn={viewer !== 'visitor'} />
       <main id="main-content">{children}</main>
       {/* The Footer section switch (/admin/content/sections) drops the link columns only:
           Privacy and Terms must stay reachable from every public page. */}

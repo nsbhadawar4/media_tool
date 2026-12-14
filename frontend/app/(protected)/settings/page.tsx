@@ -156,7 +156,7 @@ export default function SettingsPage() {
   const { requestLogout } = useLogoutPrompt();
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="w-full">
       <PageHeader
         icon={SlidersHorizontal}
         eyebrow="Preferences"
@@ -300,7 +300,7 @@ export default function SettingsPage() {
                   href="/profile"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3.5 text-[13px] font-medium text-foreground transition hover:border-border-strong hover:bg-surface-hover"
                 >
-                  <KeyRound className="h-3.5 w-3.5 text-muted" />
+                  <KeyRound className="h-3.5 w-3.5 text-[#F59E0B]" />
                   Change password
                 </Link>
               </SettingRow>

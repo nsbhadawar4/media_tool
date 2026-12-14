@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { SIDEBAR_COLLAPSED_KEY, markSidebarCollapsed } from '@/lib/navigation/sidebarState';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -9,8 +10,6 @@ import { MobileDrawer } from './MobileDrawer';
 import { AppFooter } from './AppFooter';
 import { LogoutPromptProvider } from '@/components/auth/LogoutPrompt';
 import { isKidGameRoute } from '@/lib/kid-games/routes';
-
-const COLLAPSED_KEY = 'media_tool_sidebar_collapsed';
 
 export function AdminShell({
   children,
@@ -27,27 +26,28 @@ export function AdminShell({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  // Restored after mount: localStorage does not exist on the server, so reading it during
-  // render would make the first client paint differ from the server HTML.
-  useEffect(() => {
+  // Restored after mount (localStorage does not exist on the server, so reading it during render
+  // would make the first client paint differ from the server HTML) — but in a layout effect, so
+  // before the browser paints: a closed sidebar never shows open first. Until then the <head>
+  // script's mark keeps it drawn closed (SIDEBAR_BOOT_SCRIPT).
+  useLayoutEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCollapsed(localStorage.getItem(COLLAPSED_KEY) === '1');
+      setCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
     } catch {
       // Storage can be blocked; an expanded sidebar is the right default anyway.
     }
   }, []);
 
   const toggleCollapsed = () => {
-    setCollapsed((current) => {
-      const next = !current;
-      try {
-        localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
-      } catch {
-        // Not remembering the choice is harmless.
-      }
-      return next;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    markSidebarCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // Not remembering the choice is harmless.
+    }
   };
 
   return (

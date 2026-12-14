@@ -8,13 +8,55 @@ import { Logo } from '@/components/brand/Logo';
 import { cn } from '@/utils/cn';
 import type { MarketingLink } from './nav';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { AccountMenu } from '@/components/auth/AccountMenu';
+import { LogoutPromptProvider } from '@/components/auth/LogoutPrompt';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { LOGIN_PATH } from '@/lib/auth/routes';
+
+/**
+ * The account menu on the public site. The auth context skips its session check on public pages,
+ * so this asks once itself. A cookie the server no longer accepts (or a sign-out from this very
+ * menu) leaves no account to show: Login takes its place, as for any visitor.
+ */
+function SiteAccount() {
+  const { user, refresh } = useAuth();
+  const [hasAnswer, setHasAnswer] = useState(Boolean(user));
+
+  useEffect(() => {
+    if (user) return;
+    let live = true;
+    void refresh().finally(() => live && setHasAnswer(true));
+    return () => {
+      live = false;
+    };
+    // Once, on arrival: a sign-out later must not set off another check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (user) return <AccountMenu place="site" />;
+  if (!hasAnswer) return <span aria-hidden className="h-10 w-10 animate-pulse rounded-full bg-surface-hover sm:w-36" />;
+  return (
+    <Link href={LOGIN_PATH} className="btn-primary inline-flex items-center whitespace-nowrap rounded-xl px-4 py-2 text-[13px] font-semibold text-accent-foreground">
+      Login
+    </Link>
+  );
+}
 
 /**
  * The public site's header: sticky, solid once the page has scrolled, with a full-screen
  * menu below `lg`. `nav` holds only the sections that are switched on, with Games and Kid Games
  * pointing where this viewer can go (MarketingShell, navForViewer).
  */
-export function MarketingHeader({ nav, buttons }: { nav: readonly MarketingLink[]; buttons: readonly MarketingLink[] }) {
+export function MarketingHeader({
+  nav,
+  buttons,
+  signedIn = false,
+}: {
+  nav: readonly MarketingLink[];
+  buttons: readonly MarketingLink[];
+  /** A session cookie is present (MarketingShell): the account menu replaces Login and Get Started. */
+  signedIn?: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -174,6 +216,12 @@ export function MarketingHeader({ nav, buttons }: { nav: readonly MarketingLink[
         <div className="flex shrink-0 items-center gap-2">
           {/* Light / dark — hidden when the administrator allows one theme only. */}
           <ThemeToggle className="h-10 w-10" />
+          {/* Signed in (user or administrator): the same account menu as the app's top bar. */}
+          {signedIn && (
+            <LogoutPromptProvider>
+              <SiteAccount />
+            </LogoutPromptProvider>
+          )}
           {/* Login and Get Started, as administrators switched, ordered and labelled them. */}
           {buttons.map((item) => (
             <Link

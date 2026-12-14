@@ -133,11 +133,11 @@ export function MediaCard({
             // Hidden mid-selection: per-item actions do not apply when acting on a group.
             isSelectionActive
               ? 'pointer-events-none opacity-0'
-              : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100',
+              : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 lg:has-[[aria-expanded=true]]:opacity-100',
           )}
         >
           <DropdownMenu
-            triggerClassName="bg-black/45 text-white backdrop-blur-sm hover:bg-black/70 hover:text-white"
+            triggerClassName="bg-black/45 text-white! backdrop-blur-sm hover:bg-black/70! hover:text-white!"
             items={[
               { label: 'Preview', icon: <Eye className="h-4 w-4" />, onClick: () => onPreview(media) },
               {

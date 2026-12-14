@@ -104,12 +104,7 @@ export default function DashboardPage() {
    */
   const blocks: Record<string, ReactNode> = {
     welcome: (
-      <section className="gradient-border relative overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
-        {/* Aurora wash: two soft accent blobs, static, clipped to the card. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--accent)_26%,transparent),transparent_60%),radial-gradient(40%_90%_at_0%_100%,color-mix(in_srgb,var(--accent-2)_12%,transparent),transparent_70%)]"
-        />
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-8">
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="mb-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />My library</p>
