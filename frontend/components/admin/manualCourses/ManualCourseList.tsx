@@ -186,9 +186,9 @@ export function ManualCourseList({ mode }: { mode: 'list' | 'trash' }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 shadow-card sm:p-4 lg:flex-row lg:items-center">
-        <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search manual courses by title" className="lg:max-w-sm lg:flex-1" />
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ml-auto">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 shadow-card sm:p-4 xl:flex-row xl:items-center">
+        <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search manual courses by title" className="xl:max-w-sm xl:flex-1" />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:ml-auto">
           <Select
             aria-label="Class"
             value={classLevel}

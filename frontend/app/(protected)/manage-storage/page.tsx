@@ -106,7 +106,7 @@ export default function ManageStoragePage() {
 function Overview({ summary }: { summary: StorageSummary | undefined }) {
   if (!summary) {
     return (
-      <section aria-label="Storage overview" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <section aria-label="Storage overview" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)}
       </section>
     );
@@ -115,7 +115,7 @@ function Overview({ summary }: { summary: StorageSummary | undefined }) {
   const available = limited ? Math.max(0, summary.limitBytes! - summary.usedBytes) : null;
   return (
     <section aria-label="Storage overview" className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard index={0} icon={HardDrive} label="Used storage" value={formatBytes(summary.usedBytes)} hint={summary.trash.bytes ? `${formatBytes(summary.trash.bytes)} of it in Trash` : 'Library only — Trash is empty'} />
         <StatCard
           index={1}

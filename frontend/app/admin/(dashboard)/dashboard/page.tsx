@@ -109,7 +109,7 @@ export default function AdminDashboardPage() {
       </section>
 
       {/* Quick links */}
-      <nav aria-label="Manage" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <nav aria-label="Manage" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {QUICK_LINKS.map(({ href, label, hint, icon: Icon }) => (
           <Link
             key={href}

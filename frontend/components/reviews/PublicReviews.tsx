@@ -31,7 +31,7 @@ export function PublicReviews({ hideWhenEmpty = false, className }: { hideWhenEm
     return (
       <PublicShell className={className}>
         <div className="flex flex-col items-center rounded-3xl border border-dashed border-border-strong bg-surface/50 px-6 py-12 text-center">
-          <MessageSquareQuote aria-hidden className="mb-3 h-8 w-8 text-accent" />
+          <MessageSquareQuote aria-hidden className="mb-3 h-8 w-8 text-[#F59E0B]" />
           <p className="font-semibold text-foreground">No published reviews yet.</p>
           <p className="mt-1 text-sm text-muted">Be the first to share your experience.</p>
         </div>
@@ -185,7 +185,7 @@ export function ReviewCard({ review }: { review: PublicReview }) {
     <article className="rv-card anim-rise-scale flex h-full flex-col gap-4 rounded-3xl border border-border-strong bg-surface-elevated/80 p-5 shadow-card">
       <div className="flex items-center justify-between">
         <StarDisplay value={review.rating} />
-        <Quote aria-hidden className="h-6 w-6 text-accent/40" />
+        <Quote aria-hidden className="h-6 w-6 text-[#F59E0B]" />
       </div>
       <p className="line-clamp-6 flex-1 whitespace-pre-line wrap-break-word text-[15px] leading-relaxed text-foreground-soft">“{review.reviewText}”</p>
       <div className="flex items-end justify-between gap-3 border-t border-border pt-3">
