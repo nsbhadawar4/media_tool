@@ -221,14 +221,17 @@ export async function verifyPasswordResetOtp(
   return { ok: true, resetToken };
 }
 
+/** `onlyUserId`: the signed-in account, when there is one; a token for any other account is refused. */
 export async function resetPassword(
   resetToken: string,
   newPassword: string,
+  onlyUserId?: string,
 ): Promise<IUser | null> {
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
   return User.findOneAndUpdate(
     {
+      ...(onlyUserId ? { _id: onlyUserId } : {}),
       passwordResetAuthTokenHash: sha256Hex(resetToken),
       passwordResetAuthExpiresAt: { $gt: new Date() },
     },

@@ -342,6 +342,28 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
   sendSuccess(res, { changed: true }, 200, undefined, 'Password changed');
 });
 
+const OTHER_ACCOUNT_RESET = 'You can only reset the password of the account you are signed in to. To reset another account, sign out first.';
+
+/**
+ * Someone signed in may only reset their own account: finishing a reset replaces this browser's
+ * session, so resetting another address would move them into that account. Signed out, any address
+ * may be tried, and its owner gets the code. The answer depends only on the caller's own email, so it says
+ * nothing about whether the other address has an account.
+ */
+async function assertOwnReset(req: Request, email: string): Promise<void> {
+  // req.user.email is the phone number for a mobile-only account, which never equals an email.
+  if (!req.user || req.user.email.toLowerCase() === email) return;
+  await logActivity(req, {
+    action: 'password_reset_requested',
+    targetType: 'auth',
+    message: `${req.user.email} tried to reset the password of another address, ${email}`,
+    status: 'failure',
+    subjectIdentifier: email,
+    metadata: { outcome: 'other_account' },
+  });
+  throw new AppError(OTHER_ACCOUNT_RESET, 403, undefined, 'RESET_OTHER_ACCOUNT');
+}
+
 /**
  * Starts a password reset by emailing a 4-digit code. Also doubles as "resend": the frontend
  * calls this same endpoint again, and requestPasswordReset applies its own cooldown.
@@ -352,6 +374,7 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
  */
 export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
   const { email } = req.body as ForgotPasswordInput;
+  await assertOwnReset(req, email);
 
   const result = await requestPasswordReset(email);
 
@@ -377,6 +400,7 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response) =
  */
 export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
   const { email, otp } = req.body as VerifyOtpInput;
+  await assertOwnReset(req, email);
 
   const result = await verifyPasswordResetOtp(email, otp);
   await logActivity(req, {
@@ -398,7 +422,7 @@ export const verifyOtp = asyncHandler(async (req: Request, res: Response) => {
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
   const { resetToken, newPassword } = req.body as ResetPasswordInput;
 
-  const user = await applyPasswordReset(resetToken, newPassword);
+  const user = await applyPasswordReset(resetToken, newPassword, req.user?.id);
   if (!user) {
     throw AppError.badRequest('This reset session is invalid or has expired. Please start again.');
   }

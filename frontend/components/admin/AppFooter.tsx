@@ -13,7 +13,7 @@ const LINKS = [
 
 export function AppFooter() {
   return (
-    <footer className="mt-12 flex flex-col gap-3 border-t border-border pb-2 pt-5 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
+    <footer className="mt-3 flex flex-col gap-1 border-t border-border pt-2 lg:-mb-4 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
       <p>© {new Date().getFullYear()} media_tool</p>
       <nav aria-label="Account">
         <ul className="flex flex-wrap items-center gap-x-1 gap-y-1">

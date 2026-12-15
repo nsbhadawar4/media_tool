@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import { isPublicPath } from './routes';
@@ -45,7 +46,23 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const queryClient = useQueryClient();
+  const [user, storeUser] = useState<UserProfile | null>(null);
+  const lastUserId = useRef<string | null>(null);
+  /**
+   * Cached answers (folders, media, dashboard, progress) belong to whoever was signed in when they
+   * were fetched: a different account starts with none of them. Sign-out empties the cache too.
+   */
+  const setUser = useCallback(
+    (next: UserProfile | null) => {
+      if (next) {
+        if (lastUserId.current && lastUserId.current !== next.id) queryClient.clear();
+        lastUserId.current = next.id;
+      }
+      storeUser(next);
+    },
+    [queryClient],
+  );
   const [isFetching, setIsFetching] = useState(false);
   /** Whether the server has been asked about this session yet (or sign-in has answered it). */
   const [hasChecked, setHasChecked] = useState(false);
@@ -75,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsFetching(false);
     }
-  }, []);
+  }, [setUser]);
 
   useEffect(() => {
     // Syncing with the server's session state when a signed-in page is first shown — there's
@@ -99,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Returned as well as stored: callers redirect by role, and reading it back from
     // state in the same tick would still see the old value.
     return data;
-  }, []);
+  }, [setUser]);
 
   /** The backend signs the new account in (session cookie) as part of signup. */
   const signup = useCallback(async (input: SignupInput) => {
@@ -108,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasChecked(true);
     setSessionError(null);
     return data;
-  }, []);
+  }, [setUser]);
 
   const verifyMobileSignup = useCallback(async (input: MobileSignupVerifyInput) => {
     const { data } = await authApi.verifyMobileSignup(input);
@@ -116,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasChecked(true);
     setSessionError(null);
     return data;
-  }, []);
+  }, [setUser]);
 
   const loginWithMobile = useCallback(async (input: MobileLoginInput) => {
     const { data } = await authApi.loginWithMobile(input);
@@ -124,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasChecked(true);
     setSessionError(null);
     return data;
-  }, []);
+  }, [setUser]);
 
   const loginWithGoogle = useCallback(async (credential: string) => {
     const { data } = await authApi.googleSignIn(credential);
@@ -132,13 +149,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasChecked(true);
     setSessionError(null);
     return data;
-  }, []);
+  }, [setUser]);
 
   const completeOnboarding = useCallback(async (plan: 'free' | 'pro' | 'premium') => {
     const { data } = await authApi.completeOnboarding(plan);
     setUser(data);
     return data;
-  }, []);
+  }, [setUser]);
 
   const resetPassword = useCallback(async (input: ResetPasswordInput) => {
     const { data } = await authApi.resetPassword(input);
@@ -146,18 +163,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasChecked(true);
     setSessionError(null);
     return data;
-  }, []);
+  }, [setUser]);
 
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } finally {
       setUser(null);
+      queryClient.clear();
       // A deliberate sign-out is not a failed session check: the gate should redirect
       // quietly, not report that anything went wrong.
       setSessionError(null);
     }
-  }, []);
+  }, [setUser, queryClient]);
 
   const value = useMemo(
     () => ({

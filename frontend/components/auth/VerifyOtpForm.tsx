@@ -23,10 +23,13 @@ const deadlinesFromNow = () => ({ expiresAt: Date.now() + CODE_TTL_SECONDS * 100
  */
 export function VerifyOtpForm({
   email,
+  canChangeEmail = true,
   onVerified,
   onChangeEmail,
 }: {
   email: string;
+  /** False while signed in: the code can only be for that account. */
+  canChangeEmail?: boolean;
   onVerified: (resetToken: string) => void;
   onChangeEmail: () => void;
 }) {
@@ -137,7 +140,7 @@ export function VerifyOtpForm({
             className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted transition hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            Change email
+            {canChangeEmail ? 'Change email' : 'Back'}
           </button>
           <ResendButton secondsLeft={resendIn} total={RESEND_COOLDOWN_SECONDS} busy={isResending} disabled={verified} onResend={() => void handleResend()} />
         </div>

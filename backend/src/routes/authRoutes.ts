@@ -20,7 +20,7 @@ import {
   googleSignIn,
   completeOnboarding,
 } from '../controllers/authController';
-import { requireAuth } from '../middleware/auth';
+import { identifyUser, requireAuth } from '../middleware/auth';
 import { uploadAvatarImage } from '../middleware/upload';
 import {
   loginRateLimiter,
@@ -82,12 +82,15 @@ router.post(
   // Also used for "Resend OTP" — the frontend just calls this endpoint again.
   forgotPasswordRateLimiter,
   validate({ body: forgotPasswordSchema }),
+  // Signed in, these three only work for that account — see assertOwnReset in the controller.
+  identifyUser,
   forgotPassword,
 );
 router.post(
   '/verify-otp',
   verifyOtpRateLimiter,
   validate({ body: verifyOtpSchema }),
+  identifyUser,
   verifyOtp,
 );
 router.post(
@@ -95,6 +98,7 @@ router.post(
   // Rate limited like signing in: both take a password and both can be guessed at.
   loginRateLimiter,
   validate({ body: resetPasswordSchema }),
+  identifyUser,
   resetPassword,
 );
 

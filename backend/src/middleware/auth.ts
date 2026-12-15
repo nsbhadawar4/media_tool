@@ -42,7 +42,7 @@ async function touchLastActive(userId: Types.ObjectId, lastActiveAt: Date | null
   }
 }
 
-export const requireAuth = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+async function authenticate(req: Request, res: Response): Promise<void> {
   const token = req.cookies?.[env.COOKIE_NAME];
   if (!token) {
     throw AppError.unauthorized('You must be logged in');
@@ -96,6 +96,26 @@ export const requireAuth = asyncHandler(async (req: Request, res: Response, next
     // Read from the database, not the token, so a role change takes effect immediately.
     role: user.role,
   };
+}
+
+export const requireAuth = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+  await authenticate(req, res);
+  next();
+});
+
+/**
+ * For public endpoints that must know who is signed in when someone is (password reset). Sets
+ * req.user for a live session; no session, or one that is over, simply counts as signed out.
+ * Anything else (the database being down) still fails the request rather than passing as signed out.
+ */
+export const identifyUser = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+  if (req.cookies?.[env.COOKIE_NAME]) {
+    try {
+      await authenticate(req, res);
+    } catch (err) {
+      if (!(err instanceof AppError && err.statusCode === 401)) throw err;
+    }
+  }
   next();
 });
 

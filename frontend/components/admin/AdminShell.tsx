@@ -23,6 +23,8 @@ export function AdminShell({
   const pathname = usePathname();
   // A single game (not a hub): on phones it takes over the whole screen.
   const isImmersiveGame = /^\/games\/[^/]+\/?$/.test(pathname) || isKidGameRoute(pathname);
+  // The user application only; administrators keep their own navigation. Not under a game, which has the screen to itself.
+  const hasFooter = variant === 'user' && !isImmersiveGame;
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -79,16 +81,15 @@ export function AdminShell({
             // app-main-pad leaves room for the tab bar below `lg` and reproduces the previous
             // safe-area-only padding from `lg` up; app-scroll stops a flick past the end of a
             // gallery from dragging the whole page.
-            className="app-main-pad app-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-6 outline-none sm:px-6 lg:px-8 lg:pt-8 max-md:data-[immersive=true]:p-0"
+            className={`app-main-pad app-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-6 outline-none sm:px-6 lg:px-8 lg:pt-8 max-md:data-[immersive=true]:p-0 ${hasFooter ? 'flex flex-col' : ''}`}
           >
             <div
               key={pathname}
-              className={`app-page-enter mx-auto w-full max-w-[1400px] ${isImmersiveGame ? 'app-immersive-route' : ''}`}
+              className={`app-page-enter mx-auto w-full max-w-[1400px] ${isImmersiveGame ? 'app-immersive-route' : ''} ${hasFooter ? 'flex shrink-0 grow flex-col' : ''}`}
             >
-              {children}
-              {/* The user application only; administrators keep their own navigation. Not under a
-                  game, which has the screen to itself. */}
-              {variant === 'user' && !isImmersiveGame && <AppFooter />}
+              {/* On a short page the content takes the spare height, which keeps the footer at the bottom. */}
+              {hasFooter ? <div className="w-full shrink-0 grow">{children}</div> : children}
+              {hasFooter && <AppFooter />}
             </div>
           </main>
         </div>

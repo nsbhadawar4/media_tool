@@ -415,6 +415,52 @@ test('completing a reset signs out sessions issued before it', async () => {
   assert.equal(login.status, 200);
 });
 
+/* -------------------------------------------------------------------------- */
+/* Signed in: only your own account                                            */
+/* -------------------------------------------------------------------------- */
+
+const cookieFor = (user: Awaited<ReturnType<typeof createUser>>, tokenVersion = 0) =>
+  `${env.COOKIE_NAME}=${signSessionToken({ sub: user._id.toString(), role: user.role, email: user.email, name: user.name, tokenVersion })}`;
+
+test('signed in, no step of a reset works for another account', async () => {
+  const me = await createUser({ email: 'me@example.com' });
+  const other = await createUser({ email: 'other@example.com' });
+  const cookie = cookieFor(me);
+
+  const asked = await callApi('POST', '/api/auth/forgot-password', { email: other.email }, cookie);
+  assert.equal(asked.status, 403);
+  assert.equal(asked.payload.error?.code, 'RESET_OTHER_ACCOUNT');
+  assert.equal((await User.findById(other._id).select('+passwordResetOtpHash'))!.passwordResetOtpHash, null, 'no code is issued');
+
+  const unknown = await callApi('POST', '/api/auth/forgot-password', { email: 'nobody@example.com' }, cookie);
+  assert.deepEqual([unknown.status, unknown.payload.error?.message], [403, asked.payload.error?.message], 'an unknown address answers the same');
+
+  await issueOtp(other._id.toString(), '4242');
+  assert.equal((await callApi('POST', '/api/auth/verify-otp', { email: other.email, otp: '4242' }, cookie)).status, 403);
+
+  // A token obtained while signed out is no use inside someone else's session either.
+  const { payload } = await verify(other.email!, '4242');
+  const body = { resetToken: payload.data!.resetToken, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD };
+  assert.equal((await callApi('POST', '/api/auth/reset-password', body, cookie)).status, 400);
+  assert.equal((await callApi('POST', '/api/auth/login', { email: other.email, password: ORIGINAL_PASSWORD })).status, 200, 'the password is unchanged');
+});
+
+test('signed in, your own account can be reset from start to finish', async () => {
+  const me = await createUser({ email: 'me@example.com' });
+  const cookie = cookieFor(me);
+  assert.equal((await callApi('POST', '/api/auth/forgot-password', { email: 'Me@Example.com' }, cookie)).status, 200);
+  await issueOtp(me._id.toString(), '4242');
+  const { payload } = await callApi<{ resetToken: string }>('POST', '/api/auth/verify-otp', { email: me.email, otp: '4242' }, cookie);
+  const body = { resetToken: payload.data!.resetToken, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD };
+  assert.equal((await callApi('POST', '/api/auth/reset-password', body, cookie)).status, 200);
+});
+
+test('a session that is over counts as signed out', async () => {
+  const me = await createUser({ email: 'me@example.com' });
+  const other = await createUser({ email: 'other@example.com' });
+  assert.equal((await callApi('POST', '/api/auth/forgot-password', { email: other.email }, cookieFor(me, 99))).status, 200);
+});
+
 /** Like callApi, but also returns the Set-Cookie header. */
 async function rawPost(routePath: string, body: unknown) {
   const response = await fetch(`${baseUrl}${routePath}`, {
