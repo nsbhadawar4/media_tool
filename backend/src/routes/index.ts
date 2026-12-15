@@ -13,6 +13,7 @@ import reviewRoutes from './reviewRoutes';
 import contentRoutes from './contentRoutes';
 import progressRoutes from './progressRoutes';
 import settingsRoutes from './settingsRoutes';
+import enquiryRoutes from './enquiryRoutes';
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use('/reviews', reviewRoutes);
 router.use('/content', contentRoutes);
 router.use('/progress', progressRoutes);
 router.use('/settings', settingsRoutes);
+router.use('/enquiries', enquiryRoutes);
 
 export default router;

@@ -16,6 +16,7 @@ export class ResendEmailProvider implements EmailProvider {
     const { error } = await this.client.emails.send({
       from: this.from,
       to: message.to,
+      replyTo: message.replyTo,
       subject: message.subject,
       html: message.html,
       text: message.text,

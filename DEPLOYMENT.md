@@ -336,6 +336,7 @@ rather than silently never sending:
 | --- | --- |
 | `RESEND_API_KEY` | From [resend.com/api-keys](https://resend.com/api-keys) |
 | `EMAIL_FROM` | The "From" address/header, e.g. `media_tool <no-reply@yourdomain.com>` — must be on a domain verified in Resend |
+| `SUPPORT_EMAIL` | Optional. Inbox that receives the Contact page's enquiries; defaults to the `EMAIL_FROM` address, so set it if that is a no-reply mailbox |
 
 That's it — Resend is an HTTP API, so there's no SMTP setup, no port, no separate
 credentials to manage.

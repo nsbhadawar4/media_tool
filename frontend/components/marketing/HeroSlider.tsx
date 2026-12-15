@@ -21,8 +21,8 @@ export interface HeroSlide {
   description: string;
   primary: { href: string; label: string };
   secondary?: { href: string; label: string } | null;
-  /** The white box in the bottom right: a label and up to three points. */
-  info: { label: string; points: readonly string[] };
+  /** The white box in the bottom right: a label and up to three points. Left out, there is no box. */
+  info?: { label: string; points: readonly string[] };
 }
 
 const INTERVAL_MS = 6500;
@@ -49,7 +49,7 @@ function subscribeReducedMotion(onChange: () => void): () => void {
 }
 
 /**
- * The home page's first screen: full-width photos that cross-fade on their own, each with its own
+ * A page's first screen (Home, Contact): full-width photos that cross-fade on their own, each with its own
  * headline, text and buttons. It stops while hovered or focused, while the tab is hidden, when the
  * user pauses it, and never moves by itself for anyone who asks for reduced motion.
  */
@@ -119,6 +119,8 @@ export function HeroSlider({ slides }: { slides: readonly HeroSlide[] }) {
               aria-hidden={!active}
               inert={!active}
               data-active={active ? 'true' : 'false'}
+              // Which way it waits off screen, for a page whose slides move sideways (contact.css).
+              data-side={i < index ? 'before' : 'after'}
               className="mk-hs-slide relative h-full [grid-area:1/1]"
             >
               <div aria-hidden className="mk-hs-media absolute inset-0 overflow-hidden">
@@ -170,17 +172,19 @@ export function HeroSlider({ slides }: { slides: readonly HeroSlide[] }) {
               </div>
 
               {/* The angled white box in the corner, like a caption for the photo. */}
-              <div className="mk-hs-info mk-hs-in absolute bottom-0 right-0 hidden md:block" style={{ '--d': 2 } as CSSProperties}>
-                <p className="mk-hs-info-label text-xs font-bold uppercase tracking-[0.2em]">{slide.info.label}</p>
-                <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] font-semibold">
-                  {slide.info.points.map((point, p) => (
-                    <li key={point} className="flex items-center gap-3">
-                      {p > 0 && <span aria-hidden className="mk-hs-sep h-4 w-px" />}
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {slide.info && (
+                <div className="mk-hs-info mk-hs-in absolute bottom-0 right-0 hidden md:block" style={{ '--d': 2 } as CSSProperties}>
+                  <p className="mk-hs-info-label text-xs font-bold uppercase tracking-[0.2em]">{slide.info.label}</p>
+                  <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] font-semibold">
+                    {slide.info.points.map((point, p) => (
+                      <li key={point} className="flex items-center gap-3">
+                        {p > 0 && <span aria-hidden className="mk-hs-sep h-4 w-px" />}
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           );
         })}

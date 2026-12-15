@@ -33,7 +33,10 @@ let baseUrl: string;
 const sent: EmailMessage[] = [];
 const originalSend = ConsoleEmailProvider.prototype.send;
 
-const RECIPIENTS = ['nsbhadawar@gmail.com', 'narayan@digimonk.in', 'harsh@gmail.com'];
+const RECIPIENT = 'nsbhadawar@gmail.com';
+/** A made-up account that is not EMAIL_FROM, so mail wrongly sent to the sender would show. */
+const OTHER_RECIPIENT = 'someone@example.com';
+const RECIPIENTS = [RECIPIENT, OTHER_RECIPIENT];
 
 async function forgot(email: string) {
   const response = await fetch(`${baseUrl}/api/auth/forgot-password`, {
@@ -89,9 +92,9 @@ for (const email of RECIPIENTS) {
 }
 
 test('the entry is trimmed and lowercased, and that normalized address is the recipient', async () => {
-  assert.equal(await forgot('  Harsh@GMAIL.com '), 200);
+  assert.equal(await forgot('  NSBhadawar@GMAIL.com '), 200);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0]!.to, 'harsh@gmail.com');
+  assert.equal(sent[0]!.to, RECIPIENT);
 });
 
 test('an address with no account sends nothing at all', async () => {
@@ -101,12 +104,12 @@ test('an address with no account sends nothing at all', async () => {
 });
 
 test('the sender and provider settings are never the recipient', async () => {
-  await forgot('narayan@digimonk.in');
+  await forgot(OTHER_RECIPIENT);
   const { EMAIL_FROM, SMTP_USER } = process.env;
   for (const forbidden of [EMAIL_FROM, SMTP_USER].filter(Boolean)) {
     assert.ok(!sent[0]!.to.includes(forbidden!), 'to must not be EMAIL_FROM or SMTP_USER');
   }
-  assert.equal(sent[0]!.to, 'narayan@digimonk.in');
+  assert.equal(sent[0]!.to, OTHER_RECIPIENT);
 });
 
 /* -------------------------------------------------------------------------- */

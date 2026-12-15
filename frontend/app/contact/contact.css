@@ -2,37 +2,32 @@
    Contact page pieces, in the home page's light theme. The page's MarketingShell
    carries both mk-home (the site-wide light theme: tokens, header, buttons,
    headings, white and cream sections — globals.css) and mk-contact (this file):
-   only what is the Contact page's own lives here — the hexagon art, the channel
-   cards, the reset steps, the FAQ rows and the closing band. Imported by
+   only what is the Contact page's own lives here — the sliding banner, the
+   enquiry form and the FAQ rows. Imported by
    app/contact/page.tsx alone and scoped to .mk-contact, so it matches nothing on
    any other page. Colours: sky blue #6BB3E2, deep teal #266569, amber #F59E0B.
 =========================================================================== */
 
-/* Sections take the home page's white / cream alternation; these only add art. */
-:root .mk-contact :is(.ct-dark, .ct-dark-2, .ct-light, .ct-light-2) { color: #111417; }
-
-/* Two faint slanted planes and two thin blue lines, as soft art behind the hero and bands. */
-:root .mk-contact .ct-streaks {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(115deg, transparent 0 58%, rgba(107, 179, 226, 0.06) 58% 74%, transparent 74%),
-    linear-gradient(115deg, transparent 0 80%, rgba(245, 158, 11, 0.04) 80% 92%, transparent 92%),
-    linear-gradient(115deg, transparent 0 57.7%, rgba(107, 179, 226, 0.45) 57.8%, rgba(107, 179, 226, 0) 58.3%, transparent 58.4%),
-    linear-gradient(115deg, transparent 0 91.8%, rgba(38, 101, 105, 0.25) 91.9%, rgba(38, 101, 105, 0) 92.3%, transparent 92.4%);
+/* ---- Banner: the home page's slider, a little shorter so the form shows below it, and moving
+   sideways — photo and words together — where the home page cross-fades. ---- */
+:root .mk-contact #main-content > section#contact-hero { padding: 0; }
+:root .mk-contact .mk-hs {
+  height: min(calc(100svh - 4rem), 620px);
+  min-height: 500px;
 }
-:root .mk-contact .ct-streaks-flip { transform: scaleX(-1); opacity: 0.8; }
-/* Dot grids in the corners. */
-:root .mk-contact .ct-dots {
-  pointer-events: none;
-  position: absolute;
-  width: 112px;
-  height: 64px;
-  background-image: radial-gradient(rgba(38, 101, 105, 0.22) 1.2px, transparent 1.4px);
-  background-size: 14px 14px;
+:root .mk-contact .mk-hs-slide {
+  opacity: 1;
+  transform: translateX(100%);
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s linear 0.8s;
 }
-@media (max-width: 639.98px) { :root .mk-contact .ct-dots { display: none; } }
+:root .mk-contact .mk-hs-slide[data-side='before'] { transform: translateX(-100%); }
+:root .mk-contact .mk-hs-slide[data-active='true'] {
+  transform: none;
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s;
+}
+:root .mk-contact .mk-hs-in { opacity: 1; transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { :root .mk-contact .mk-hs-slide { transition: none !important; } }
+:root[data-motion='reduce'] .mk-contact .mk-hs-slide { transition: none !important; }
 
 /* ---- Type ---- */
 :root .mk-contact .ct-eyebrow {
@@ -53,15 +48,6 @@
 }
 :root .mk-contact .ct-mark { color: var(--mk-teal); }
 :root .mk-contact .mk-title .ct-mark { text-shadow: 0.05em 0.05em 0 var(--mk-blue-ink); }
-/* The slanted blue badge under the hero heading. */
-:root .mk-contact .ct-slant {
-  background: linear-gradient(90deg, #8cc6ec, #6bb3e2 60%, #4a9fd6);
-  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
-  border-radius: 0.6rem;
-  line-height: 1.25;
-  text-shadow: 0 1px 2px rgba(11, 38, 56, 0.35);
-}
-:root .mk-contact .ct-pill { background: var(--mk-cream); }
 
 /* ---- Buttons: the home page's blue main button and teal outline ---- */
 :root .mk-contact .ct-btn {
@@ -79,65 +65,51 @@
   transition: color 0.2s ease-out, background-color 0.2s ease-out;
 }
 :root .mk-contact .ct-btn-ghost:hover { background: var(--mk-teal); color: #ffffff; }
-:root .mk-contact :is(.ct-btn, .ct-btn-ghost, .ct-link, .ct-tile, summary):focus-visible {
+:root .mk-contact :is(.ct-btn, .ct-btn-ghost, .ct-link, summary):focus-visible {
   outline: 2px solid var(--mk-blue);
   outline-offset: 3px;
 }
 
-/* ---- Hero art: a soft blue hexagon on white, chips in cream ---- */
-:root .mk-contact .ct-hex-icon {
-  background: radial-gradient(circle at 50% 40%, rgba(107, 179, 226, 0.22), rgba(255, 255, 255, 0.9) 70%);
-}
-:root .mk-contact .ct-chip { background: #ffffff; }
-:root .mk-contact .ct-chip svg { color: var(--mk-amber); }
-
 /* ---- Cards: flat fills (cream on white sections, white on cream), no lines, no shadows ---- */
-:root .mk-contact .ct-card { transition: transform 0.25s ease-out; }
-:root .mk-contact #main-content > section:nth-of-type(odd) :is(.ct-card, .ct-faq, .ct-chip, .ct-pill) { background: var(--mk-cream); }
-:root .mk-contact #main-content > section:nth-of-type(even) :is(.ct-card, .ct-faq, .ct-chip, .ct-pill) { background: #ffffff; }
+:root .mk-contact #main-content > section:nth-of-type(odd) :is(.ct-card, .ct-faq) { background: var(--mk-cream); }
+:root .mk-contact #main-content > section:nth-of-type(even) :is(.ct-card, .ct-faq) { background: #ffffff; }
 :root .mk-contact .ct-icon {
   color: var(--mk-amber);
   background: #fef3e2;
-  transition: transform 0.25s ease-out;
 }
 :root .mk-contact .ct-link { color: var(--mk-teal); transition: color 0.2s ease-out; }
-:root .mk-contact .ct-link:hover,
-:root .mk-contact .ct-tile:hover .ct-link { color: var(--mk-blue-dark); }
-:root .mk-contact .ct-arrow { display: inline-block; transition: transform 0.2s ease-out; }
+:root .mk-contact .ct-link:hover { color: var(--mk-blue-dark); }
 
-/* Reset steps: a blue line joining hexagonal badges. */
-:root .mk-contact .ct-step-line {
-  background: linear-gradient(90deg, rgba(107, 179, 226, 0), rgba(107, 179, 226, 0.6) 20%, rgba(107, 179, 226, 0.6) 80%, rgba(107, 179, 226, 0));
+/* ---- Enquiry form: quiet cream fields that turn white with a blue ring in use. Borders are set
+   here because the home theme clears the utility ones. ---- */
+:root .mk-contact .ct-field {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid #ece6df;
+  border-radius: 0.75rem;
+  background-color: var(--mk-cream);
+  color: #111417;
+  font-size: 1rem;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 0.2s ease-out, background-color 0.2s ease-out;
 }
-:root .mk-contact .ct-step {
-  margin-top: -2rem;
-  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
-  background: linear-gradient(180deg, #eaf4fb, #d4e9f7);
+:root .mk-contact .ct-field::placeholder { color: #737a80; }
+:root .mk-contact .ct-field:hover { border-color: #dcd4ca; }
+:root .mk-contact .ct-field:focus {
+  border-color: var(--mk-blue-dark);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(107, 179, 226, 0.22);
 }
-:root .mk-contact .ct-step svg { color: var(--mk-teal); }
-:root .mk-contact .ct-card-light:has(.ct-step) { margin-top: 2rem; }
+:root .mk-contact .ct-field[aria-invalid='true'] { border-color: #dc3b41; }
 
 /* FAQ rows. */
 :root .mk-contact .ct-faq summary { transition: color 0.2s ease-out; }
 :root .mk-contact .ct-faq summary:hover { color: var(--mk-teal); }
 :root .mk-contact .ct-faq summary svg:first-child { color: var(--mk-amber); }
 
-/* Closing band: open, on the section's own fill. */
-:root .mk-contact .ct-cta { background: transparent; }
-
-/* ---- Motion: a fade-up on arrival, small lifts on hover; none if motion is reduced ---- */
-@keyframes ct-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduce']) .mk-contact .ct-rise {
-    animation: ct-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  }
-}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduce']) .mk-contact .ct-card:hover { transform: translateY(-2px); }
-  :root:not([data-motion='reduce']) .mk-contact .ct-card:hover .ct-icon { transform: scale(1.06); }
-  :root:not([data-motion='reduce']) .mk-contact :is(.ct-link:hover, .ct-tile:hover) .ct-arrow { transform: translateX(3px); }
   :root:not([data-motion='reduce']) .mk-contact .ct-btn:hover { transform: translateY(-1px); }
 }

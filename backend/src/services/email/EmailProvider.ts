@@ -1,5 +1,7 @@
 export interface EmailMessage {
   to: string;
+  /** Where a reply goes, when not to the sender address. */
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;

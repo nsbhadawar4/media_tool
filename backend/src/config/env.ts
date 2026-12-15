@@ -192,6 +192,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   /** "From" address/header on outgoing mail, e.g. "media_tool <no-reply@yourdomain.com>". */
   EMAIL_FROM: optionalString,
+  /** Where the Contact page's enquiries are delivered; the EMAIL_FROM address when unset. */
+  SUPPORT_EMAIL: optionalString,
   RESEND_API_KEY: optionalString,
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().positive().optional(),

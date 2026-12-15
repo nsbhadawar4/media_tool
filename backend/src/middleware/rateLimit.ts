@@ -75,6 +75,18 @@ export const verifyOtpRateLimiter = rateLimit({
   },
 });
 
+/** The Contact page's form is public and each send is an email, so it is kept to a few per address. */
+export const enquiryRateLimiter = rateLimit({
+  ...shared('enquiry-ip'),
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    sendError(res, 429, 'You have sent several messages recently. Please try again in an hour.');
+  },
+});
+
 /** Looser general limiter applied to the whole API to blunt brute-force/scanning. */
 export const apiRateLimiter = rateLimit({
   windowMs: 60 * 1000,

@@ -64,7 +64,11 @@ export default function PrivacyPage() {
       <p>Files are delivered through short-lived signed links, never through public addresses.</p>
 
       <h2>Email</h2>
-      <p>We email you only to send a password-reset code when you ask for one.</p>
+      <p>
+        We email you only to send a password-reset code when you ask for one, or to answer an enquiry you send from the{' '}
+        <Link href="/contact">Contact page</Link>. Enquiries — your name, email address and message — reach us by email and are
+        not saved in the app.
+      </p>
 
       <h2>Deleting your data</h2>
       <p>
