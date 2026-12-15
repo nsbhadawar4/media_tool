@@ -312,7 +312,7 @@ export default function WaterRace() {
       {phase === 'paused' && <GameStart title="Paused" buttonLabel="Resume" onStart={() => setPhase('running')} />}
       {phase === 'over' && (
         <GameResult
-          title={winner ? `🏆 ${TEAMS[winner].name.toUpperCase()} WINS` : 'IT’S A DRAW'}
+          title={winner ? `${TEAMS[winner].name.toUpperCase()} WINS` : 'IT’S A DRAW'}
           subtitle={`${Math.round(a.water)}%  vs  ${Math.round(b.water)}%${mode === 'bot' && winner === 'b' ? ' — the bot got you this time' : ''}`}
           variant={winner && (mode === 'versus' || winner === 'a') ? 'win' : 'neutral'}
           stats={[

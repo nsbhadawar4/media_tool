@@ -8,7 +8,6 @@ import { cn } from '@/utils/cn';
 import { COLOR_DARK, COLOR_HEX, COLOR_NAME } from '../ludoLayout';
 import type { LudoRoomApi } from './useLudoRoom';
 
-const EMOJI: Record<PlayerColor, string> = { yellow: '🟡', green: '🟢', blue: '🔵', red: '🔴' };
 
 /** Copy/share the room code. The label swaps inside a fixed-size button so nothing shifts. */
 function RoomCode({ code, onToast }: { code: string; onToast: LudoRoomApi['toast'] }) {
@@ -102,7 +101,7 @@ const PlayerRow = memo(function PlayerRow({ player, isMe }: { player: PlayerPubl
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-semibold text-foreground">
-            {EMOJI[player.color]} {player.name}
+            {player.name}
             {isMe && <span className="ml-1 font-normal text-muted">(You)</span>}
           </span>
           {player.host && (
@@ -120,7 +119,7 @@ const PlayerRow = memo(function PlayerRow({ player, isMe }: { player: PlayerPubl
           ) : player.ready ? (
             <span className="flex items-center gap-1 font-medium text-emerald-300">
               <Check className="ludo-enter h-3.5 w-3.5" />
-              Ready ✓
+              Ready
             </span>
           ) : (
             <span className="text-muted">Not ready</span>
@@ -139,7 +138,7 @@ function EmptySlot({ index }: { index: number }) {
         aria-hidden
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-border-strong text-lg"
       >
-        {hint ? EMOJI[hint] : '·'}
+        {hint ? <span className="h-4 w-4 rounded-full" style={{ background: COLOR_HEX[hint] }} /> : '·'}
       </span>
       <span className="text-sm text-muted">Waiting for player…</span>
     </li>

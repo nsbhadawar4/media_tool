@@ -1,3 +1,4 @@
+import { Trophy } from 'lucide-react';
 import { formatClock } from '../games';
 import { GameResult } from '../GameResult';
 import { COLOR_HEX, COLOR_NAME, PROGRESS_FINISHED } from './ludoLayout';
@@ -34,11 +35,11 @@ export function LudoWinner({ state, labelOf, youWon, moves, captures, seconds, o
     <GameResult
       variant="win"
       accent={hex}
-      title={youWon ? '🎉 Congratulations!' : 'Game Over'}
+      title={youWon ? 'Congratulations!' : 'Game Over'}
       subtitle={youWon ? (name === 'You' ? "You've won!" : `${name} has won!`) : `${name} has won the game!`}
       stats={[
         { label: 'Winner', value: name },
-        { label: 'Result', value: '🏆 Winner' },
+        { label: 'Result', value: 'Winner' },
         { label: 'Tokens', value: '4 / 4 Home' },
         { label: 'Game', value: 'Ludo' },
       ]}
@@ -63,7 +64,7 @@ export function LudoWinner({ state, labelOf, youWon, moves, captures, seconds, o
               <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ background: COLOR_HEX[c] }} />
               <span className="min-w-0 flex-1 truncate font-medium text-foreground">
                 {labelOf(c)}
-                {i === 0 && ' 🏆'}
+                {i === 0 && <Trophy aria-hidden className="ml-1.5 inline h-4 w-4 align-text-bottom text-amber-500" />}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-muted">{homeOf(c)} / 4 Home</span>
             </li>

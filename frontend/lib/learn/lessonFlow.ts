@@ -238,15 +238,3 @@ export function rating(firstTry: number, total: number): 1 | 2 | 3 {
   const share = firstTry / total;
   return share >= 0.8 ? 3 : share >= 0.5 ? 2 : 1;
 }
-
-/** Up to `max` emoji found in a lesson's own text, to preview it on a card (none when there are none). */
-export function previewEmoji(parts: string[], max = 3): string[] {
-  const out: string[] = [];
-  for (const part of parts) {
-    for (const g of graphemes(part)) {
-      if (isEmoji(g) && !out.includes(g)) out.push(g);
-      if (out.length >= max) return out;
-    }
-  }
-  return out;
-}

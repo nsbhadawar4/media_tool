@@ -23,7 +23,6 @@ import type { BotLevel, Controller, GameMode, GameState, PlayerColor, PlayerCoun
 
 const PASS_MS = 1000;
 const PLACE = ['1st', '2nd', '3rd', '4th'];
-const EMOJI: Record<PlayerColor, string> = { yellow: '🟡', green: '🟢', red: '🔴', blue: '🔵' };
 
 type Busy = 'idle' | 'rolling' | 'moving' | 'passing';
 
@@ -259,7 +258,7 @@ export default function LudoLocal({ onMenu, restore }: LudoLocalProps) {
         if (events.finished) {
           // 3 or 4 players: this player is done and out of the turn order; the others play on.
           const who = playerLabel(events.color, controllersRef.current[events.color], configRef.current?.mode === 'bot');
-          setNote(`${EMOJI[events.color]} ${who} finished ${PLACE[(events.place ?? 1) - 1]}!`);
+          setNote(`${who} finished ${PLACE[(events.place ?? 1) - 1]}!`);
           play('win');
         } else if (events.extraTurn) {
           setNote(extraTurnMessage(events.bonus));
@@ -342,9 +341,9 @@ export default function LudoLocal({ onMenu, restore }: LudoLocalProps) {
 
   const winnerLabel = winner ? playerLabel(winner, controllers[winner], vsBot) : '';
   const banner = winner
-    ? `${EMOJI[winner]} ${winnerLabel} ${winnerLabel === 'You' ? 'win' : 'wins'}`
+    ? `${winnerLabel} ${winnerLabel === 'You' ? 'win' : 'wins'}`
     : activeColor
-      ? `${EMOJI[activeColor]} ${vsBot && !isBotTurn ? 'Your' : `${COLOR_NAME[activeColor]}'s`} Turn`
+      ? `${vsBot && !isBotTurn ? 'Your' : `${COLOR_NAME[activeColor]}'s`} Turn`
       : '';
   const subtitle =
     note ||
@@ -407,7 +406,7 @@ export default function LudoLocal({ onMenu, restore }: LudoLocalProps) {
             >
               <div className="flex items-center justify-center gap-2 text-base font-bold tracking-wide text-foreground">
               <span aria-hidden className="ludo-dot h-2 w-2 shrink-0 rounded-full" style={{ background: diceColor }} />
-              {banner.replace(/^\S+\s/, '')}
+              {banner}
             </div>
               <div className="min-h-4 text-xs text-muted">{subtitle}</div>
             </div>

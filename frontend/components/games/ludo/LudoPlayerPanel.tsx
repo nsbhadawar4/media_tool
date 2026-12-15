@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Trophy } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { COLOR_HEX, COLOR_NAME, PROGRESS_FINISHED, PROGRESS_YARD } from './ludoLayout';
 import type { Controller, GameState, PlayerColor } from './ludoTypes';
@@ -74,8 +75,8 @@ export function LudoPlayerPanel({ state, controllers, vsBot, active, names, youC
             )}
             {/* Always rendered so every card is the same height; only its visibility changes. This is what keeps the layout from shifting when the turn passes. */}
             {place >= 0 ? (
-              <span className="mt-1 inline-block rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground" style={{ borderColor: hex }}>
-                {place === 0 ? '🏆 ' : ''}
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground" style={{ borderColor: hex }}>
+                {place === 0 && <Trophy aria-hidden className="h-3 w-3 text-amber-500" />}
                 {['1st', '2nd', '3rd', '4th'][place]}
               </span>
             ) : (

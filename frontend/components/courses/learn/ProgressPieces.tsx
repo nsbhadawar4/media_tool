@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Star } from 'lucide-react';
 import { progressApi, type ChapterProgressRow } from '@/lib/api/courses';
 import { lessonPath } from '@/lib/content/learnPaths';
 import { STARS_PER_LESSON } from '@/lib/learn/lessonFlow';
@@ -55,7 +55,7 @@ export function SubjectProgress({ classSlug, subject, chapters, lessons, signedI
               {done} of {lessons} lessons
             </span>
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <span aria-hidden>⭐</span>
+              <Star aria-hidden className="h-4 w-4 fill-amber-400 text-amber-500" />
               {done * STARS_PER_LESSON} <span className="sr-only">stars</span>
             </span>
           </div>

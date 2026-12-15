@@ -194,7 +194,7 @@ export function ChapterQuiz({ where, questions, signedIn }: { where: Where; ques
         <div role="status" className="flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-2 font-semibold text-foreground">
             <Trophy aria-hidden className="h-5 w-5 text-accent" />
-            You scored {result.correct} / {result.total} ({result.score}%) ⭐{result.attempts > 1 ? ` · best ${result.best}%` : ''}
+            You scored {result.correct} / {result.total} ({result.score}%){result.attempts > 1 ? ` · best ${result.best}%` : ''}
           </p>
           <button
             type="button"
@@ -251,7 +251,7 @@ export function ChapterQuiz({ where, questions, signedIn }: { where: Where; ques
                 <p className={cn('mt-2 flex items-start gap-1.5 text-sm', r.correct ? 'text-success' : 'text-foreground')}>
                   {r.correct ? <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /> : <Lightbulb aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-(--kid-retry)" />}
                   <span>
-                    {r.correct ? '🎉 Great job!' : `💡 Not quite. The answer is ${r.answer}`}
+                    {r.correct ? 'Great job!' : `Not quite. The answer is ${r.answer}`}
                     {r.explanation && <span className="block text-foreground-soft">{r.explanation}</span>}
                   </span>
                 </p>

@@ -3,7 +3,7 @@ import { ContentUnavailableError } from '@/lib/server/contentErrors';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, BookOpen, Clock, Gamepad2, ListChecks, Target } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Clock, Gamepad2, ListChecks, Map as MapIcon, Target } from 'lucide-react';
 import { currentViewer } from '@/components/marketing/MarketingShell';
 import { classVars } from '@/components/kid-games/cards/ClassCourseCard';
 import { Resources } from '@/components/courses/CurriculumView';
@@ -147,7 +147,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
 
         <section aria-labelledby="subject-chapters" className="mt-12">
           <h2 id="subject-chapters" className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground">
-            <span aria-hidden>🗺️</span>Chapters
+            <MapIcon aria-hidden className="h-6 w-6 shrink-0 text-accent" />Chapters
           </h2>
           {chapters.length === 0 ? (
             <div className="mt-6 rounded-3xl border border-dashed border-border px-6 py-10 text-center">

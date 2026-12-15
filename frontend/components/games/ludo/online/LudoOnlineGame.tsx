@@ -22,7 +22,6 @@ import { ROLL_MS, STEP_MS } from '../ludoStyles';
 import type { LudoRoomApi } from './useLudoRoom';
 
 const PASS_MS = 1100;
-const EMOJI: Record<PlayerColor, string> = { yellow: '🟡', green: '🟢', red: '🔴', blue: '🔵' };
 
 type Busy = 'idle' | 'rolling' | 'moving' | 'passing';
 
@@ -291,9 +290,9 @@ export function LudoOnlineGame({ room, playerId, api, sound, onBackToLobby }: Pr
   const diceColor = activeColor ? COLOR_HEX[activeColor] : '#10b981';
   const activeName = activeColor ? (names[activeColor] ?? COLOR_NAME[activeColor]) : '';
   const banner = winner
-    ? `${EMOJI[winner]} ${names[winner] ?? COLOR_NAME[winner]} wins`
+    ? `${names[winner] ?? COLOR_NAME[winner]} wins`
     : activeColor
-      ? `${EMOJI[activeColor]} ${isMyTurn ? 'Your Turn' : `${activeName}'s Turn`}`
+      ? `${isMyTurn ? 'Your Turn' : `${activeName}'s Turn`}`
       : '';
   const activeOffline = activeColor !== null && offline.has(activeColor);
   const subtitle =
@@ -322,7 +321,7 @@ export function LudoOnlineGame({ room, playerId, api, sound, onBackToLobby }: Pr
           >
             <div className="flex items-center justify-center gap-2 text-base font-bold tracking-wide text-foreground">
               <span aria-hidden className="ludo-dot h-2 w-2 shrink-0 rounded-full" style={{ background: diceColor }} />
-              {banner.replace(/^\S+\s/, '')}
+              {banner}
             </div>
             <div className="min-h-4 text-xs text-muted">{subtitle}</div>
           </div>

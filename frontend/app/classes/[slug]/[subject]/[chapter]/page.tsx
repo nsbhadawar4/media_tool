@@ -3,14 +3,13 @@ import { ContentUnavailableError } from '@/lib/server/contentErrors';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Clock, ListChecks, PencilRuler, Target } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, CircleCheck, Clock, ListChecks, Map as MapIcon, PencilRuler, Star, Target } from 'lucide-react';
 import { currentViewer } from '@/components/marketing/MarketingShell';
 import { classVars } from '@/components/kid-games/cards/ClassCourseCard';
 import { Resources } from '@/components/courses/CurriculumView';
 import { ChapterQuiz, ProgressMark, StudyQuestions } from '@/components/courses/LearnWidgets';
 import { getPublicChapter } from '@/lib/server/contentCatalog';
 import { chapterPath, classPath, formatMinutes, lessonPath, subjectPath } from '@/lib/content/learnPaths';
-import { previewEmoji } from '@/lib/learn/lessonFlow';
 import { ChapterStart, LessonDots } from '@/components/courses/learn/ProgressPieces';
 import { siteMetadataBase } from '@/lib/site';
 import { scheduleLabel, scheduleOfChapter } from '@/lib/content/academicCalendar';
@@ -53,7 +52,6 @@ export default async function ClassChapterPage({ params }: Params) {
   const next = chapters[index + 1];
   const where = { class: cls.slug, subject: subject.key, chapter: chapter.slug };
   const practice = chapter.activities.filter((a) => a.questions.length);
-  const chapterEmoji = previewEmoji([chapter.title, chapter.description, ...chapter.lessons.flatMap((l) => [l.title, ...l.examples])], 1)[0] ?? '⭐';
 
   return (
     <div style={classVars(cls.classLevel)} className="relative px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-8">
@@ -70,12 +68,12 @@ export default async function ClassChapterPage({ params }: Params) {
 
         <header className="kl-tone-0 kl-tint anim-rise rounded-[2rem] border-2 p-5 shadow-card sm:p-8">
           <div className="flex items-start gap-4">
-            <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-4xl shadow-card sm:h-20 sm:w-20 sm:text-5xl">
-              {chapterEmoji}
+            <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-white shadow-card sm:h-20 sm:w-20">
+              <BookOpen className="h-8 w-8 sm:h-10 sm:w-10" />
             </span>
             <div className="min-w-0">
               <p className="kl-text text-xs font-extrabold uppercase tracking-[0.16em]">
-                <span aria-hidden>⭐ </span>Chapter {index + 1} of {chapters.length} · {subject.title}
+                <Star aria-hidden className="mr-1.5 inline h-4 w-4 fill-amber-400 align-text-bottom text-amber-500" />Chapter {index + 1} of {chapters.length} · {subject.title}
               </p>
               <h1 className="brand-title mt-1 text-balance text-3xl font-extrabold leading-tight tracking-normal text-foreground sm:text-4xl">{chapter.title}</h1>
               {chapter.description && <p className="mt-2 text-lg leading-relaxed text-foreground-soft">{chapter.description}</p>}
@@ -124,12 +122,12 @@ export default async function ClassChapterPage({ params }: Params) {
         {chapter.objectives.length > 0 && (
           <section aria-labelledby="chapter-goals" className="kl-tone-1 kl-tint rounded-[2rem] border-2 p-5 sm:p-7">
             <h2 id="chapter-goals" className="flex items-center gap-2 text-xl font-extrabold text-foreground sm:text-2xl">
-              <span aria-hidden>🎯</span>You will learn
+              <Target aria-hidden className="kl-text h-6 w-6 shrink-0" />You will learn
             </h2>
             <ul className="mt-3 space-y-2">
               {chapter.objectives.map((o) => (
                 <li key={o} className="flex items-start gap-3 text-lg leading-snug text-foreground">
-                  <span aria-hidden className="mt-0.5">✅</span>
+                  <CircleCheck aria-hidden className="mt-0.5 h-6 w-6 shrink-0 text-(--kid-correct)" />
                   {o}
                 </li>
               ))}
@@ -139,14 +137,13 @@ export default async function ClassChapterPage({ params }: Params) {
 
         <section aria-labelledby="chapter-lessons">
           <h2 id="chapter-lessons" className="mb-4 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground">
-            <span aria-hidden>🗺️</span>Lessons
+            <MapIcon aria-hidden className="h-6 w-6 shrink-0 text-accent" />Lessons
           </h2>
           {chapter.lessons.length === 0 ? (
             <p className="rounded-3xl border-2 border-dashed border-border px-5 py-8 text-center text-base text-muted">Lessons for this chapter are on their way.</p>
           ) : (
             <ol className="grid gap-4">
               {chapter.lessons.map((lesson, i) => {
-                const preview = previewEmoji([lesson.title, ...lesson.examples], 4);
                 const questions = lesson.questions.length + lesson.practice.length;
                 return (
                   <li key={lesson.number} className="anim-rise" style={{ '--i': i } as CSSProperties}>
@@ -159,14 +156,19 @@ export default async function ClassChapterPage({ params }: Params) {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-xl font-extrabold leading-snug text-foreground [overflow-wrap:anywhere]">{lesson.title}</span>
-                        {preview.length > 0 && (
-                          <span aria-hidden className="mt-1 block text-3xl leading-none">
-                            {preview.join(' ')}
-                          </span>
-                        )}
                         <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground-soft">
-                          {lesson.estimatedMinutes ? <span>⏱️ {formatMinutes(lesson.estimatedMinutes)}</span> : null}
-                          {questions > 0 && <span>🎯 {questions} activities</span>}
+                          {lesson.estimatedMinutes ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock aria-hidden className="kl-text h-4 w-4" />
+                              {formatMinutes(lesson.estimatedMinutes)}
+                            </span>
+                          ) : null}
+                          {questions > 0 && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Target aria-hidden className="kl-text h-4 w-4" />
+                              {questions} activities
+                            </span>
+                          )}
                         </span>
                       </span>
                       <ProgressMark classSlug={cls.slug} chapter={chapter.slug} lesson={lesson.number} signedIn={signedIn} />

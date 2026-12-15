@@ -118,7 +118,8 @@ export function EnquiryForm() {
         <CircleCheck aria-hidden className="h-14 w-14 text-[#266569]" strokeWidth={1.6} />
         <h3 className="mt-5 text-2xl font-bold text-[#111417]">Message sent</h3>
         <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#555b60] [overflow-wrap:anywhere]">Thank you. We’ll reply to {sentTo}.</p>
-        <button type="button" onClick={() => setStatus('idle')} className="ct-btn-ghost mt-7 inline-flex min-h-12 items-center justify-center rounded-xl px-7 text-[15px] font-bold">
+        <button type="button" onClick={() => setStatus('idle')} className="ct-btn mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-8 text-[15px] font-bold">
+          <Send aria-hidden className="h-4 w-4" />
           Send another message
         </button>
       </div>

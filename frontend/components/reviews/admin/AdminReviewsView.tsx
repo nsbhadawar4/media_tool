@@ -138,7 +138,7 @@ export function AdminReviewsView() {
               <StatCard index={2} icon={CheckCircle2} label="Approved" value={String(s.approved)} hint="Public or unpublished" color="#266569" />
               <StatCard index={3} icon={XCircle} label="Rejected" value={String(s.rejected)} hint="Never public" color="#dc3b41" />
               <StatCard index={4} icon={Globe} label="Public Reviews" value={String(s.published)} hint="Visible to everyone" color="#6BB3E2" />
-              <StatCard index={5} icon={Star} label="Average Rating" value={s.published ? `${s.averagePublic.toFixed(1)} ★` : '—'} hint="Public reviews only" color="#F59E0B" />
+              <StatCard index={5} icon={Star} label="Average Rating" value={s.published ? s.averagePublic.toFixed(1) : '—'} hint="Public reviews only" color="#F59E0B" />
             </>
           )}
         </div>

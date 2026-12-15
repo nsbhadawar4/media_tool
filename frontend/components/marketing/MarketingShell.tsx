@@ -184,6 +184,10 @@ export async function MarketingShell({
   const items = navForViewer(withLandingSections(linksFor(navItemsFor(catalog), catalog), landingSections(catalog)), viewer);
   const nav = items.filter((item) => !item.button);
   const buttons = items.filter((item) => item.button);
+  // Contact also closes the header's links (the footer lists it under Company), while its section is on.
+  const legal = linksFor(LEGAL_LINKS, catalog);
+  const contact = legal.filter((item) => item.href === '/contact' && !nav.some((n) => n.href === item.href));
+  const headerNav: MarketingLink[] = [...nav, ...contact.map((item) => ({ ...item, key: 'contact' }))];
   return (
     // Every public page wears the home page's light theme (mk-home); a page may add its own touches.
     <div className={cn('mk-root mk-home relative min-h-screen overflow-x-clip bg-background', variant === 'contact' && 'mk-contact', className)}>
@@ -193,14 +197,14 @@ export async function MarketingShell({
           the server's HTML (before this content paints), and React never re-creates a script on the
           client — which it would warn about, since such a script would not run there. */}
       {appearance && <div hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<script>${policyBootScript(effectivePolicy(appearance)!)}</script>` }} />}
-      <MarketingHeader nav={nav} buttons={buttons} signedIn={viewer !== 'visitor'} />
+      <MarketingHeader nav={headerNav} buttons={buttons} signedIn={viewer !== 'visitor'} />
       <main id="main-content">{children}</main>
       {/* The Footer section switch (/admin/content/sections) drops the link columns only:
           Privacy and Terms must stay reachable from every public page. */}
       {isSectionOn(catalog, 'footer') ? (
-        <HomeFooter nav={nav} legal={linksFor(LEGAL_LINKS, catalog)} viewer={viewer} />
+        <HomeFooter nav={nav} legal={legal} viewer={viewer} />
       ) : (
-        <LegalLine legal={linksFor(LEGAL_LINKS, catalog)} />
+        <LegalLine legal={legal} />
       )}
     </div>
   );

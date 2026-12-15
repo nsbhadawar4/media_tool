@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CurriculumQuestion } from '../lib/api/adminClasses';
-import { buildSteps, CHEERS, isCorrect, NUDGES, parseExplanation, pick, previewEmoji, questionLayout, rating, splitBlank, splitStage, splitVisual, starsFor } from '../lib/learn/lessonFlow';
+import { buildSteps, CHEERS, isCorrect, NUDGES, parseExplanation, pick, questionLayout, rating, splitBlank, splitStage, splitVisual, starsFor } from '../lib/learn/lessonFlow';
 import { detectLanguage, pickVoice } from '../lib/learn/speech';
 
 const q = (p: Partial<CurriculumQuestion> & { prompt: string }): CurriculumQuestion => ({ type: 'mcq', options: [], ...p });
@@ -94,9 +94,7 @@ test('feedback is encouraging: no "wrong", stars are 10 first try and 5 after, r
   assert.deepEqual([rating(5, 5), rating(3, 5), rating(1, 5), rating(0, 0)], [3, 2, 1, 3]);
 });
 
-test('lesson cards preview the emoji a lesson itself uses, and speech picks Hindi for Devanagari', () => {
-  assert.deepEqual(previewEmoji(['1 sun in the sky ☀️', '3 wheels 🛺', 'plain', 'five ✋', 'more ☀️']), ['☀️', '🛺', '✋']);
-  assert.deepEqual(previewEmoji(['nothing here']), []);
+test('speech picks Hindi for Devanagari', () => {
   assert.equal(detectLanguage('अ से अनार'), 'hi');
   assert.equal(detectLanguage('A is for apple'), 'en');
   const v = (lang: string, d = false) => ({ lang, default: d });

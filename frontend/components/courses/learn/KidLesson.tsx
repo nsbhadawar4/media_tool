@@ -9,7 +9,7 @@ import type { CurriculumQuestion } from '@/lib/api/adminClasses';
 import { progressApi, type ClassProgress } from '@/lib/api/courses';
 import { ApiError } from '@/lib/api/client';
 import { LOGIN_PATH } from '@/lib/auth/routes';
-import { buildSteps, parseExplanation, previewEmoji, rating, STARS_PER_LESSON, type LessonSection, type Step } from '@/lib/learn/lessonFlow';
+import { buildSteps, parseExplanation, rating, STARS_PER_LESSON, type LessonSection, type Step } from '@/lib/learn/lessonFlow';
 import { formatMinutes } from '@/lib/content/learnPaths';
 import { cn } from '@/utils/cn';
 import { ActivityCard, SpeakButton, type Settled } from './ActivityCard';
@@ -81,7 +81,6 @@ export function KidLesson({ lesson, total, chapterTitle, where, signedIn, young,
   const steps = useMemo<Step[]>(() => buildSteps(lesson), [lesson]);
   const sections = useMemo(() => parseExplanation(lesson.explanation), [lesson.explanation]);
   const questionCount = steps.filter((s) => s.kind === 'question').length;
-  const preview = useMemo(() => previewEmoji([lesson.title, ...lesson.examples, lesson.explanation], 1)[0] ?? '📚', [lesson]);
 
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Record<number, Settled>>({});
@@ -179,8 +178,8 @@ export function KidLesson({ lesson, total, chapterTitle, where, signedIn, young,
     <div className="flex flex-col gap-5">
       <header ref={top} className="kl-tone-0 kl-tint anim-rise scroll-mt-20 rounded-[2rem] border-2 p-5 shadow-card sm:p-7">
         <div className="flex items-start gap-4">
-          <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-4xl shadow-card sm:h-20 sm:w-20 sm:text-5xl">
-            {preview}
+          <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-white shadow-card sm:h-20 sm:w-20">
+            <BookOpen className="h-8 w-8 sm:h-10 sm:w-10" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="kl-text text-xs font-extrabold uppercase tracking-[0.16em]">

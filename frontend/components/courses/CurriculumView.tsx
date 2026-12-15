@@ -280,7 +280,7 @@ export function Resources({ items }: { items: FreeResource[] }) {
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-muted">{r.type === 'book' ? '📚 Recommended reading' : r.type === 'image' ? '🖼️ Educational image' : '🔗 Resource'}</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-muted">{r.type === 'book' ? 'Recommended reading' : r.type === 'image' ? 'Educational image' : 'Resource'}</span>
               <span className="line-clamp-2 text-sm font-medium text-foreground">{r.title}</span>
               <span className="block truncate text-xs text-muted">{[r.author, r.source].filter(Boolean).join(' · ')}</span>
               {r.license && <span className="block truncate text-[11px] text-subtle">{r.license}</span>}
