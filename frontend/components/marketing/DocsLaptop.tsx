@@ -58,6 +58,7 @@ function rowsFor(filter: Filter) {
 /**
  * A laptop showing the Documents library, in the light theme. The sidebar works: picking a filter
  * shows that type's files (or the Trash, with a restore button on each), like the real library.
+ * Kept flat on purpose: a 3D tilt makes the browser resample the screen, which blurs its small text and icons.
  */
 export function DocsLaptop() {
   const [filter, setFilter] = useState<Filter>("all");
@@ -65,7 +66,7 @@ export function DocsLaptop() {
   const current = FILTERS.find((f) => f.id === filter)!;
 
   return (
-    <div className="relative mx-auto w-full max-w-[600px] lg:[transform:perspective(1800px)_rotateY(-10deg)]">
+    <div className="relative mx-auto w-full max-w-[600px]">
       {/* Lid: aluminium edge, white bezel, the screen in the light theme. */}
       <div className="rounded-t-[1.4rem] bg-gradient-to-b from-[#e5e7eb] to-[#b8bec6] p-[3px]">
         <div className="rounded-t-[1.25rem] bg-white p-2.5 sm:p-3.5">
@@ -94,7 +95,7 @@ export function DocsLaptop() {
                         className={cn(
                           "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-[9px] font-medium transition-colors duration-200 sm:gap-2 sm:py-1.5 sm:text-[11px]",
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6BB3E2]/60",
-                          active ? "bg-linear-to-r from-[#6BB3E2] to-[#8CC6EC] text-white" : "text-[#3b4146] hover:bg-[#FBF6F3] hover:text-[#266569]",
+                          active ? "bg-[#266569] text-white" : "text-[#3b4146] hover:bg-[#FBF6F3] hover:text-[#266569]",
                         )}
                       >
                         <Icon aria-hidden className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" /> {label}

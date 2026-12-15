@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, FolderSearch, GraduationCap, MousePointerClick, RefreshCw } from 'lucide-react';
+import { ArrowRight, BookOpen, Calculator, Check, FlaskConical, FolderSearch, GraduationCap, RefreshCw } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { contentApi } from '@/lib/api/content';
 import { ApiError } from '@/lib/api/client';
@@ -64,6 +64,11 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
   }
 
   const panelId = `${idPrefix}-subjects`;
+  // The prompt's button goes away once it is used, so focus moves to the subjects that replace it.
+  const chooseFromPrompt = (key: string) => {
+    choose(key);
+    document.getElementById(panelId)?.focus({ preventScroll: true });
+  };
   return (
     <div className="space-y-6">
       <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent-2">
@@ -133,16 +138,9 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
         })}
       </div>
 
-      <section id={panelId} aria-live="polite" aria-label={selected ? `${selected.title} subjects` : 'Subjects'} style={selected ? classVars(selected.level) : undefined} className="scroll-mt-24">
+      <section id={panelId} tabIndex={-1} aria-live="polite" aria-label={selected ? `${selected.title} subjects` : 'Subjects'} style={selected ? classVars(selected.level) : undefined} className="scroll-mt-24 rounded-3xl">
         {!selected ? (
-          <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-border bg-surface/50 px-6 py-10 text-center">
-            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted">
-              <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full border border-border text-[11px]">2</span>
-              Step 2 · Choose a subject
-            </p>
-            <MousePointerClick aria-hidden className="mt-2 h-7 w-7 text-muted" />
-            <p className="text-sm text-muted">Choose your class first — only its subjects appear here.</p>
-          </div>
+          <SubjectsPrompt only={classes.length === 1 ? classes[0] : undefined} onChoose={chooseFromPrompt} />
         ) : (
           <div key={selected.key} className={cn('space-y-5 rounded-3xl border p-4 shadow-card sm:p-6', landing ? 'border-border-strong bg-surface/40' : 'border-border bg-surface/60')}>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -179,6 +177,51 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/** The cards in the prompt: back left, back right, then the front one. Upright, so their icons stay crisp. Decoration only. */
+const PREVIEW_CARDS = [
+  { icon: Calculator, tone: 'bg-(--mk-amber)', place: 'left-0 top-6 group-hover/prompt:-translate-x-1.5' },
+  { icon: FlaskConical, tone: 'bg-(--mk-blue-dark)', place: 'right-0 top-6 items-end group-hover/prompt:translate-x-1.5' },
+  { icon: BookOpen, tone: 'bg-(--mk-teal)', place: 'left-1/2 top-2 -translate-x-1/2 group-hover/prompt:-translate-y-1' },
+] as const;
+
+/**
+ * Step 2 before a class is chosen. Built from fills, not outlines: the home page's theme hides
+ * borders and shadows. With a single class on offer (`only`), a button chooses it from here.
+ */
+function SubjectsPrompt({ only, onChoose }: { only?: PickerClass; onChoose: (key: string) => void }) {
+  return (
+    <div className="group/prompt relative grid items-center gap-8 overflow-hidden rounded-3xl bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_20%,var(--surface))] to-[color-mix(in_srgb,var(--accent)_7%,var(--surface))] px-6 py-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-10 sm:py-10 lg:px-12">
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-accent-2">
+          <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-[11px]">2</span>
+          Step 2 · Choose a subject
+        </p>
+        <h3 className="mt-4 text-balance text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">Your subjects will appear here</h3>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-foreground-soft">
+          {only ? `Choose ${only.title} to see its subjects, each with its own chapters, lessons and questions.` : 'Choose your class above to see its subjects, each with its own chapters, lessons and questions.'}
+        </p>
+        {only && (
+          <button type="button" onClick={() => onChoose(only.key)} className="btn-primary group/cta mt-6 inline-flex min-h-11 items-center gap-2 rounded-full px-6 text-sm font-semibold text-accent-foreground">
+            Start with {only.title}
+            <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover/cta:translate-x-0.5" />
+          </button>
+        )}
+      </div>
+      <div aria-hidden className="pointer-events-none relative mx-auto h-44 w-64 sm:mx-0 lg:w-72">
+        {PREVIEW_CARDS.map(({ icon: Icon, tone, place }, i) => (
+          <div key={tone} className={cn('absolute flex flex-col rounded-2xl p-3.5 transition duration-300 ease-out', i === 2 ? 'h-40 w-32 bg-surface' : 'h-36 w-28 bg-[color-mix(in_srgb,var(--surface)_70%,var(--accent))]', place)}>
+            <span className={cn('flex h-11 w-11 items-center justify-center rounded-xl text-white', tone)}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="mt-auto h-2 w-4/5 rounded-full bg-foreground/20" />
+            <span className="mt-2 h-2 w-1/2 rounded-full bg-foreground/10" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
