@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import type { EnquiryInput } from '../validators/enquiryValidators';
 import { AppError } from '../utils/AppError';
+import { runAfterResponse } from './backgroundTasks';
 import { getEmailProvider, logEmailFailure } from './email';
 
 /** Where enquiries go: the same address the Contact page shows (supportEmail in frontend/lib/site.ts). */
@@ -21,6 +22,7 @@ function escapeHtml(value: string): string {
 /**
  * Emails an enquiry to support, with the sender as Reply-To. It is not stored, so the email is the
  * only copy: the send is awaited and a failure is reported, never answered as if it had arrived.
+ * Once it has gone, the sender gets a confirmation at the address they typed.
  */
 export async function sendEnquiry({ name, email, topic, message }: EnquiryInput): Promise<void> {
   try {
@@ -48,5 +50,35 @@ export async function sendEnquiry({ name, email, topic, message }: EnquiryInput)
   } catch (err) {
     logEmailFailure('deliver an enquiry', err);
     throw AppError.unavailable('We couldn’t send your message right now. Please try again in a few minutes.', 'ENQUIRY_NOT_SENT');
+  }
+  // After the response: the enquiry has arrived, so a confirmation that fails is only logged.
+  if (email !== enquiryRecipient()?.toLowerCase()) runAfterResponse(() => sendConfirmation(email, topic));
+}
+
+/**
+ * Tells the sender their enquiry arrived. Anyone can type any address into the public form, so this
+ * carries only fixed wording and the topic (one of ours) — never the name or message, which would let
+ * the form be used to mail strangers someone else's text.
+ */
+async function sendConfirmation(email: string, topic: EnquiryInput['topic']): Promise<void> {
+  const support = enquiryRecipient();
+  const lines = [
+    'Hello,',
+    `Thank you for contacting media_tool. We have received your message about “${topic}” and will reply to this email address.`,
+    'If you did not send us a message, you can ignore this email.',
+  ];
+  try {
+    await getEmailProvider().send({
+      to: email,
+      ...(support ? { replyTo: support } : {}),
+      subject: 'We received your message - media_tool',
+      text: lines.join('\n\n'),
+      html:
+        `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1f2937;max-width:560px;margin:0 auto;padding:16px">` +
+        lines.map((l) => `<p style="margin:0 0 16px">${escapeHtml(l)}</p>`).join('') +
+        `</div>`,
+    });
+  } catch (err) {
+    logEmailFailure('confirm an enquiry to its sender', err);
   }
 }

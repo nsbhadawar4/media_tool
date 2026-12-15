@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
+import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import type { EmailMessage } from '../src/services/email';
 
 let mongo: MongoMemoryServer;
@@ -16,12 +17,17 @@ let server: Server;
 let baseUrl: string;
 let sent: EmailMessage[] = [];
 let failing = false;
+/** Addresses the provider refuses. */
+let refused: string[] = [];
 
 const good = { name: 'Asha Rao', email: 'Asha@Example.com', topic: 'My account', message: 'Please help me\nclose my <b>account</b>.' };
 
 async function post(body: unknown) {
   const res = await fetch(`${baseUrl}/api/enquiries`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return { status: res.status, body: await res.json() };
+  const answer = { status: res.status, body: await res.json() };
+  // The confirmation goes out after the response.
+  await flushBackgroundTasks();
+  return answer;
 }
 
 before(async () => {
@@ -31,7 +37,7 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   mock.method(getEmailProvider(), 'send', async (message: EmailMessage) => {
-    if (failing) throw new Error('smtp down');
+    if (failing || refused.includes(message.to)) throw new Error('smtp down');
     sent.push(message);
   });
   server = createApp().listen(0);
@@ -48,6 +54,7 @@ after(async () => {
 beforeEach(async () => {
   sent = [];
   failing = false;
+  refused = [];
   // Each test starts with a fresh rate-limit budget.
   for (const c of await mongoose.connection.db!.collections()) if (/rate/i.test(c.collectionName)) await c.deleteMany({});
 });
@@ -55,11 +62,31 @@ beforeEach(async () => {
 test('an enquiry is emailed to support, replying to the sender, with its text escaped', async () => {
   const res = await post(good);
   assert.equal(res.status, 201);
-  assert.equal(sent.length, 1);
   assert.equal(sent[0]!.to, 'support@example.com');
   assert.equal(sent[0]!.replyTo, 'asha@example.com');
   assert.match(sent[0]!.html, /&lt;b&gt;account&lt;\/b&gt;/);
   assert.ok(sent[0]!.text.includes(good.message));
+});
+
+test('the sender gets a confirmation at the address they typed, without the text they typed', async () => {
+  await post(good);
+  assert.equal(sent.length, 2);
+  const mail = sent[1]!;
+  assert.equal(mail.to, 'asha@example.com');
+  assert.equal(mail.replyTo, 'support@example.com');
+  assert.match(mail.text, /My account/);
+  for (const body of [mail.subject, mail.text, mail.html]) assert.doesNotMatch(body, /Asha|Please help me/);
+});
+
+test('a confirmation that cannot be delivered does not fail the enquiry', async () => {
+  refused = ['asha@example.com'];
+  assert.equal((await post(good)).status, 201);
+  assert.deepEqual(sent.map((m) => m.to), ['support@example.com']);
+});
+
+test('support writing from its own address gets the enquiry only', async () => {
+  await post({ ...good, email: 'Support@example.com' });
+  assert.equal(sent.length, 1);
 });
 
 test('bad input is refused and nothing is sent', async () => {
@@ -84,6 +111,7 @@ test('a delivery failure is reported, not hidden', async () => {
   const res = await post(good);
   assert.equal(res.status, 503);
   assert.equal(res.body.error.code, 'ENQUIRY_NOT_SENT');
+  assert.equal(sent.length, 0);
 });
 
 test('the sixth enquiry in an hour is refused', async () => {

@@ -65,7 +65,7 @@ export default function PrivacyPage() {
 
       <h2>Email</h2>
       <p>
-        We email you only to send a password-reset code when you ask for one, or to answer an enquiry you send from the{' '}
+        We email you only to send a password-reset code when you ask for one, or to confirm and answer an enquiry you send from the{' '}
         <Link href="/contact">Contact page</Link>. Enquiries — your name, email address and message — reach us by email and are
         not saved in the app.
       </p>
