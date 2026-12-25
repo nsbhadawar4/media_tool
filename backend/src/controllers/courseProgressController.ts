@@ -362,10 +362,11 @@ export const quizProgress = asyncHandler(async (req: Request, res: Response) => 
   const score = Math.round((correct / quiz.length) * 100);
   const { _id } = await recordFor(req, course);
   // One atomic update: two submissions at once both count, and the best score is never lost.
+  // An aggregation-pipeline update, which Mongoose 9 accepts only with `updatePipeline: true`.
   const record = (await CourseProgress.findOneAndUpdate(
     { _id },
     [{ $set: { quiz: { best: { $max: [score, { $ifNull: ['$quiz.best', 0] }] }, last: score, attempts: { $add: [{ $ifNull: ['$quiz.attempts', 0] }, 1] }, total: quiz.length, at: '$$NOW' } } }],
-    { new: true, projection: { quiz: 1 } },
+    { new: true, projection: { quiz: 1 }, updatePipeline: true },
   ).lean())!;
   sendSuccess(res, { correct, total: quiz.length, score, best: record.quiz!.best, attempts: record.quiz!.attempts, results });
 });

@@ -20,7 +20,7 @@ const idParamSchema = z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Inva
  */
 const permanentDeleteBodySchema = z.object({
   confirm: z.literal(PERMANENT_DELETE_CONFIRMATION, {
-    errorMap: () => ({ message: `Type "${PERMANENT_DELETE_CONFIRMATION}" to confirm permanent deletion` }),
+    error: `Type "${PERMANENT_DELETE_CONFIRMATION}" to confirm permanent deletion`,
   }),
 });
 

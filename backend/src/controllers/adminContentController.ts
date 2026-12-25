@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { ContentItem, type IContentItem } from '../models/ContentItem';
 import { Course, type ICourse, type ICourseLesson } from '../models/Course';
 import { CONTENT_TYPES, FEATURE_SECTIONS, FIXED_CONTENT_TYPES, type ActivityAction, type ContentType } from '../config/constants';
@@ -47,7 +47,8 @@ async function positionOf(item: IContentItem): Promise<number> {
 
 type Status = 'live' | 'active' | 'disabled' | 'hidden' | 'archived' | 'all';
 
-function statusFilter(status: Status): FilterQuery<IContentItem & ICourse> {
+// Only the lifecycle fields both content items and courses share, so it fits either model.
+function statusFilter(status: Status): QueryFilter<Record<string, unknown>> {
   switch (status) {
     // Archive only: what is in Trash / Deleted is listed there, not here.
     case 'archived':
@@ -200,7 +201,7 @@ export const listContent = asyncHandler(async (req: Request, res: Response) => {
     page: number;
     limit: number;
   };
-  const clauses: FilterQuery<IContentItem>[] = [{ type }, statusFilter(status)];
+  const clauses: QueryFilter<IContentItem>[] = [{ type }, statusFilter(status)];
   if (classLevel !== undefined) clauses.push({ classLevel });
   if (subject) clauses.push({ subject });
   // "Off" includes entries stored before the field existed only where their default is off.
@@ -468,7 +469,7 @@ const BULK_WORDS: Record<keyof BulkUpdateInput['patch'], [string, string]> = {
 export const bulkUpdateContent = asyncHandler(async (req: Request, res: Response) => {
   const { ids, scope, patch } = req.body as BulkUpdateInput;
   await ensureCatalogSeeded();
-  const filter: FilterQuery<IContentItem> = ids
+  const filter: QueryFilter<IContentItem> = ids
     ? { _id: { $in: ids.map((id) => new Types.ObjectId(id)) }, type: { $in: ['game', 'kid_game'] }, archivedAt: null }
     : {
         type: scope!.type,
@@ -579,7 +580,7 @@ export const listCourses = asyncHandler(async (req: Request, res: Response) => {
     page: number;
     limit: number;
   };
-  const clauses: FilterQuery<ICourse>[] = [statusFilter(status)];
+  const clauses: QueryFilter<ICourse>[] = [statusFilter(status)];
   if (classLevel !== undefined) clauses.push({ classLevel });
   if (subject) clauses.push({ subject });
   clauses.push(scheduleFilterOf({ academicYear, month, schedule }));
@@ -735,7 +736,7 @@ export const scheduleCourses = asyncHandler(async (req: Request, res: Response) 
 /** GET /api/admin/content/courses/stats — learners per chapter for a year, month, class and subject, and how many chapters still need a schedule. */
 export const courseLearningStats = asyncHandler(async (req: Request, res: Response) => {
   const q = req.query as unknown as { classLevel?: number; subject?: string; academicYear?: string; month?: number; schedule?: 'scheduled' | 'unscheduled' };
-  const where: FilterQuery<ICourse> = { ...(q.classLevel !== undefined ? { classLevel: q.classLevel } : {}), ...(q.subject ? { subject: q.subject } : {}), ...scheduleFilterOf(q) };
+  const where: QueryFilter<ICourse> = { ...(q.classLevel !== undefined ? { classLevel: q.classLevel } : {}), ...(q.subject ? { subject: q.subject } : {}), ...scheduleFilterOf(q) };
   const [courses, unscheduled] = await Promise.all([courseStats(where), Course.countDocuments({ archivedAt: null, academicYear: null, ...(q.classLevel !== undefined ? { classLevel: q.classLevel } : {}), ...(q.subject ? { subject: q.subject } : {}) })]);
   const learners = courses.reduce((n, c) => n + c.started, 0);
   const weighted = (pick: (c: (typeof courses)[number]) => number | null) => {

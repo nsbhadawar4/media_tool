@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { Types, type FilterQuery, type PipelineStage } from 'mongoose';
+import { Types, type QueryFilter, type PipelineStage } from 'mongoose';
 
 import { ContentItem } from '../models/ContentItem';
 import { ManualCourse, type IManualChapter, type IManualCourse } from '../models/ManualCourse';
@@ -158,7 +158,7 @@ async function uniqueSlug(title: string): Promise<string> {
     .replace(/[^a-z0-9]/g, '')}`;
 }
 
-async function findCourse(id: string, filter: FilterQuery<IManualCourse> = NOT_DELETED) {
+async function findCourse(id: string, filter: QueryFilter<IManualCourse> = NOT_DELETED) {
   const course = await ManualCourse.findOne({ _id: id, ...filter });
   if (!course) throw AppError.notFound('Manual course not found');
   return course;
@@ -248,7 +248,7 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function listOf(req: Request, res: Response, trashed: boolean) {
   const q = req.query as unknown as ListManualCoursesQuery;
-  const match: FilterQuery<IManualCourse> = trashed ? { ...TRASHED } : { ...NOT_DELETED };
+  const match: QueryFilter<IManualCourse> = trashed ? { ...TRASHED } : { ...NOT_DELETED };
   if (q.q) match.title = { $regex: escapeRegex(q.q), $options: 'i' };
   if (q.classLevel) match.classLevel = q.classLevel;
   if (q.subject) match.subjectKey = q.subject;
@@ -496,7 +496,7 @@ async function publicSubject(classLevel: number, subjectKey: string) {
   return subject;
 }
 
-const PUBLIC = { ...NOT_DELETED, status: 'published', isVisible: true, live: { $ne: null } };
+const PUBLIC = { ...NOT_DELETED, status: 'published' as const, isVisible: true, live: { $ne: null } };
 
 /** A course as learners read it: its live copy's published chapters and lessons; no ids of ours, no authors. */
 function publicCourse(course: IManualCourse) {

@@ -77,7 +77,7 @@ export async function logActivity(req: Request, input: LogActivityInput): Promis
       performedByEmail: actorLabel,
       ip: extractIp(req),
       userAgent: req.headers['user-agent']?.slice(0, MAX_STRING) ?? null,
-      metadata: input.metadata ? sanitizeMetadata(input.metadata) : undefined,
+      metadata: input.metadata ? (sanitizeMetadata(input.metadata) as Record<string, unknown>) : undefined,
       status: input.status ?? 'success',
       authProvider: input.authProvider ?? null,
       subjectUserId: input.subjectUserId !== undefined ? toId(input.subjectUserId) : actorId,

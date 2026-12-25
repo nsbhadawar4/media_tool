@@ -188,6 +188,6 @@ export type GoogleSignInInput = z.infer<typeof googleSignInSchema>;
  * by the server — a client sending `subscriptionStatus: 'active'` is simply ignored.
  */
 export const completeOnboardingSchema = z.object({
-  plan: z.enum(['free', 'pro', 'premium'], { errorMap: () => ({ message: 'Choose a valid plan' }) }),
+  plan: z.enum(['free', 'pro', 'premium'], { error: 'Choose a valid plan' }),
 });
 export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;

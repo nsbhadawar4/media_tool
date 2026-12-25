@@ -1,4 +1,4 @@
-import type { FilterQuery, Types } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 
 import { Course, type ICourse } from '../models/Course';
 import { CourseProgress } from '../models/CourseProgress';
@@ -21,7 +21,7 @@ type Slot = { classLevel: number; subject: string; academicYear: string | null; 
  */
 export async function assertNoDuplicateInSlot(slot: Slot, ignore: Array<string | Types.ObjectId> = []) {
   if (!slot.academicYear) return;
-  const filter: FilterQuery<ICourse> = {
+  const filter: QueryFilter<ICourse> = {
     classLevel: slot.classLevel,
     subject: slot.subject,
     academicYear: slot.academicYear,
@@ -51,7 +51,7 @@ export function duplicateInBatch(items: Array<Pick<Slot, 'academicYear' | 'month
 export const scheduleOf = (c: Pick<ICourse, 'academicYear' | 'month'>) => ({ academicYear: c.academicYear ?? null, month: c.month ?? null });
 
 /** Mongo filter for a (possibly partial) schedule. Month without a year matches nothing. */
-export function scheduleFilterOf(q: { academicYear?: string; month?: number; schedule?: 'scheduled' | 'unscheduled' }): FilterQuery<ICourse> {
+export function scheduleFilterOf(q: { academicYear?: string; month?: number; schedule?: 'scheduled' | 'unscheduled' }): QueryFilter<ICourse> {
   if (q.schedule === 'unscheduled') return { academicYear: null };
   if (q.academicYear) return { academicYear: q.academicYear, ...(q.month ? { month: q.month } : {}) };
   if (q.month) return { _id: { $exists: false } };
@@ -88,7 +88,7 @@ export interface CourseStat {
  * Learners per chapter, computed from the progress records — the same data learners' pages read, so
  * the two can never disagree. Only existing lessons count (a deleted lesson's old record is ignored).
  */
-export async function courseStats(filter: FilterQuery<ICourse>): Promise<CourseStat[]> {
+export async function courseStats(filter: QueryFilter<ICourse>): Promise<CourseStat[]> {
   const courses = await Course.find({ archivedAt: null, ...filter }, { title: 1, slug: 1, classLevel: 1, subject: 1, academicYear: 1, month: 1, 'lessons._id': 1 }).lean();
   if (!courses.length) return [];
   const records = await CourseProgress.find({ chapterId: { $in: courses.map((c) => c._id) } }, { chapterId: 1, lessons: 1, quiz: 1 }).lean();

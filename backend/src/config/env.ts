@@ -73,7 +73,7 @@ const envSchema = z.object({
   // MongoDB Atlas connection string. Required, with no fallback on purpose: a default
   // here would let the app start against some other database and silently write there.
   MONGODB_URI: z
-    .string({ required_error: 'MONGODB_URI is required' })
+    .string({ error: (issue) => (issue.input === undefined ? 'MONGODB_URI is required' : undefined) })
     .trim()
     .min(1, 'MONGODB_URI is required')
     .refine((v) => v.startsWith('mongodb://') || v.startsWith('mongodb+srv://'), {

@@ -92,10 +92,15 @@ export class GridFsStorageProvider implements StorageService {
     return file ?? null;
   }
 
-  /** contentType is deprecated on the driver's file document, so metadata carries it too. */
+  /**
+   * The content type lives in metadata. MongoDB driver 7 dropped the top-level `contentType`
+   * field from GridFS, but files written before still carry it, so it is read as a fallback.
+   */
   private static contentTypeOf(file: GridFSFile): string | null {
     const fromMetadata = (file.metadata as { contentType?: unknown } | undefined)?.contentType;
-    return file.contentType ?? (typeof fromMetadata === 'string' ? fromMetadata : null);
+    const legacy = (file as GridFSFile & { contentType?: unknown }).contentType;
+    if (typeof fromMetadata === 'string') return fromMetadata;
+    return typeof legacy === 'string' ? legacy : null;
   }
 
   async upload({ key, sourcePath, contentType }: UploadInput): Promise<StoredObjectMeta> {
@@ -106,7 +111,7 @@ export class GridFsStorageProvider implements StorageService {
     const { size } = await fsp.stat(sourcePath);
     await pipeline(
       createReadStream(sourcePath),
-      this.bucket().openUploadStream(key, { contentType, metadata: { contentType } }),
+      this.bucket().openUploadStream(key, { metadata: { contentType } }),
     );
 
     // The contract is that upload consumes its source, exactly as the local provider's

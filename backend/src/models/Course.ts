@@ -247,10 +247,10 @@ courseSchema.index({ classLevel: 1, subject: 1, order: 1 });
 // Year / month filtering (learner schedule pages, admin filters).
 courseSchema.index({ classLevel: 1, academicYear: 1, month: 1, subject: 1 });
 // A month never exists without its year, however the record was written.
-courseSchema.pre('validate', function (next) {
+// Synchronous middleware without `next` (Mongoose 9 no longer passes one).
+courseSchema.pre('validate', function () {
   const problem = scheduleProblem(this.academicYear, this.month);
   if (problem) this.invalidate(this.month != null && this.academicYear == null ? 'academicYear' : 'month', problem);
-  next();
 });
 
 export const Course = model<ICourse>('Course', courseSchema);

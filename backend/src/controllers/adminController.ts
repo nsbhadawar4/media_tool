@@ -16,7 +16,7 @@ import {
   userTimelineFilter,
 } from '../services/adminQueries';
 import { maskIp } from '../utils/clientInfo';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import type { IUser } from '../models/User';
 import { Review } from '../models/Review';
 import { KidGameProfile, KidGameRecord } from '../models/KidGameProgress';
@@ -101,14 +101,14 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   };
 
   // Every condition is ANDed; each may carry its own $or, so they're kept as separate clauses.
-  const clauses: FilterQuery<IUser>[] = [];
+  const clauses: QueryFilter<IUser>[] = [];
   if (search) clauses.push(userSearchFilter(search));
   if (role) clauses.push({ role });
   if (status) clauses.push({ isActive: status === 'active' });
   if (provider) clauses.push(providerFilter(provider));
   if (plan) clauses.push(planFilter(plan));
   if (from || to) clauses.push({ createdAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } });
-  const filter: FilterQuery<IUser> = clauses.length ? { $and: clauses } : {};
+  const filter: QueryFilter<IUser> = clauses.length ? { $and: clauses } : {};
 
   const order: Record<typeof sort, Record<string, 1 | -1>> = {
     newest: { createdAt: -1, _id: -1 },
@@ -253,7 +253,7 @@ export const getUserActivity = asyncHandler(async (req: Request, res: Response) 
   const user = await User.findById(req.params.id, { email: 1, phoneE164: 1 });
   if (!user) throw AppError.notFound('User not found');
 
-  const clauses: FilterQuery<IActivityLog>[] = [userTimelineFilter(user)];
+  const clauses: QueryFilter<IActivityLog>[] = [userTimelineFilter(user)];
   if (status) clauses.push(status === 'success' ? { status: { $ne: 'failure' } } : { status: 'failure' });
   if (category) clauses.push({ action: { $in: [...ACTIVITY_CATEGORIES[category]] } });
   const filter = { $and: clauses };
@@ -353,8 +353,8 @@ export const getAdminStats = asyncHandler(async (req: Request, res: Response) =>
   const todayStart = requested && Math.abs(now - requested.getTime()) <= 1.5 * DAY_MS ? requested : utcMidnight;
   const weekStart = new Date(now - 7 * DAY_MS);
   const monthStart = new Date(now - 30 * DAY_MS);
-  const activeSince = (since: Date): FilterQuery<IUser> => ({ $or: [{ lastActiveAt: { $gte: since } }, { lastLoginAt: { $gte: since } }] });
-  const newSince = (since: Date, extra: FilterQuery<IUser> = {}): FilterQuery<IUser> => ({ $and: [{ createdAt: { $gte: since } }, extra] });
+  const activeSince = (since: Date): QueryFilter<IUser> => ({ $or: [{ lastActiveAt: { $gte: since } }, { lastLoginAt: { $gte: since } }] });
+  const newSince = (since: Date, extra: QueryFilter<IUser> = {}): QueryFilter<IUser> => ({ $and: [{ createdAt: { $gte: since } }, extra] });
 
   const [
     [totalUsers, activeUsers, totalFolders, totalMedia, totalDocuments, sizeAgg],
@@ -437,7 +437,7 @@ export const listActivity = asyncHandler(async (req: Request, res: Response) => 
     limit: number;
   };
 
-  const clauses: FilterQuery<IActivityLog>[] = [];
+  const clauses: QueryFilter<IActivityLog>[] = [];
   if (actions?.length) clauses.push({ action: { $in: actions } });
   if (category) clauses.push({ action: { $in: [...ACTIVITY_CATEGORIES[category]] } });
   if (status) clauses.push(status === 'success' ? { status: { $ne: 'failure' } } : { status: 'failure' });
@@ -452,7 +452,7 @@ export const listActivity = asyncHandler(async (req: Request, res: Response) => 
     const text = { $regex: escapeRegex(search), $options: 'i' };
     clauses.push({ $or: [{ message: text }, { performedByEmail: text }, { targetName: text }, { subjectIdentifier: text }] });
   }
-  const filter: FilterQuery<IActivityLog> = clauses.length ? { $and: clauses } : {};
+  const filter: QueryFilter<IActivityLog> = clauses.length ? { $and: clauses } : {};
   const direction = sort === 'oldest' ? 1 : -1;
 
   const [entries, total] = await Promise.all([

@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { User, accountLabel, type IUser } from '../models/User';
 import { Media } from '../models/Media';
 import type { IActivityLog } from '../models/ActivityLog';
@@ -16,7 +16,7 @@ export function escapeRegex(value: string): string {
 }
 
 /** Accounts from before `authProvider` existed are email accounts unless they only have a phone. */
-export function providerFilter(provider: 'email' | 'mobile' | 'google'): FilterQuery<IUser> {
+export function providerFilter(provider: 'email' | 'mobile' | 'google'): QueryFilter<IUser> {
   if (provider === 'email') {
     return { $or: [{ authProvider: 'email' }, { authProvider: { $in: [null] }, phoneE164: { $in: [null] } }, { authProvider: { $in: [null] }, email: { $type: 'string' } }] };
   }
@@ -27,14 +27,14 @@ export function providerFilter(provider: 'email' | 'mobile' | 'google'): FilterQ
 }
 
 /** Plans belong to normal users; an account that never chose one uses Free. */
-export function planFilter(plan: 'free' | 'pro' | 'premium'): FilterQuery<IUser> {
+export function planFilter(plan: 'free' | 'pro' | 'premium'): QueryFilter<IUser> {
   return plan === 'free' ? { role: 'user', plan: { $in: ['free', null] } } : { role: 'user', plan };
 }
 
 /** Name or email contains the text; a run of digits also matches mobile numbers. */
-export function userSearchFilter(search: string): FilterQuery<IUser> {
+export function userSearchFilter(search: string): QueryFilter<IUser> {
   const text = { $regex: escapeRegex(search), $options: 'i' };
-  const or: FilterQuery<IUser>[] = [{ name: text }, { email: text }];
+  const or: QueryFilter<IUser>[] = [{ name: text }, { email: text }];
   const digits = search.replace(/\D/g, '');
   if (digits.length >= 3) {
     const number = { $regex: escapeRegex(digits) };
@@ -44,7 +44,7 @@ export function userSearchFilter(search: string): FilterQuery<IUser> {
 }
 
 /** Everything that concerns one account: what it did, what was done to it, and what named it. */
-export function userTimelineFilter(user: Pick<IUser, '_id' | 'email' | 'phoneE164'>): FilterQuery<IActivityLog> {
+export function userTimelineFilter(user: Pick<IUser, '_id' | 'email' | 'phoneE164'>): QueryFilter<IActivityLog> {
   const identifiers = [user.email, user.phoneE164].filter((v): v is string => Boolean(v));
   return {
     $or: [

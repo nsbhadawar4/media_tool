@@ -6,7 +6,7 @@ const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
 export const userIdParamSchema = z.object({ id: objectId });
 
 /** An ISO date-time from the client (date filters are computed in the admin's own timezone). */
-const isoDate = z.coerce.date({ invalid_type_error: 'Invalid date' });
+const isoDate = z.coerce.date({ error: 'Invalid date' });
 
 /** `from`/`to` must make a range: refuse one that ends before it starts. */
 const ordered = <T extends { from?: Date; to?: Date }>(v: T) => !(v.from && v.to && v.from > v.to);
@@ -41,7 +41,7 @@ export const adminStatsQuerySchema = z.object({
 });
 
 export const setUserStatusSchema = z.object({
-  isActive: z.boolean({ required_error: 'isActive is required' }),
+  isActive: z.boolean({ error: (issue) => (issue.input === undefined ? 'isActive is required' : undefined) }),
 });
 
 /**

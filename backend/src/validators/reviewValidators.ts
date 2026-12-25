@@ -7,7 +7,7 @@ import { REVIEW_CATEGORIES, REVIEW_STATUSES, REVIEW_TEXT_MAX, REVIEW_TEXT_MIN } 
  * it as text, so markup in it is just characters.
  */
 const reviewText = z
-  .string({ required_error: 'Please write a few words about your experience' })
+  .string({ error: (issue) => (issue.input === undefined ? 'Please write a few words about your experience' : undefined) })
   .transform((value) =>
     value
       // eslint-disable-next-line no-control-regex
@@ -29,7 +29,7 @@ const reviewText = z
  */
 export const reviewInputSchema = z.object({
   rating: z
-    .number({ required_error: 'Please choose a rating', invalid_type_error: 'Rating must be a number' })
+    .number({ error: (issue) => (issue.input === undefined ? 'Please choose a rating' : 'Rating must be a number') })
     .int('Rating must be a whole number')
     .min(1, 'Rating must be between 1 and 5')
     .max(5, 'Rating must be between 1 and 5'),

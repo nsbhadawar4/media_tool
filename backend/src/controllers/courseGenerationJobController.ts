@@ -67,7 +67,7 @@ function rateLimited(job: ICourseGenerationJob, step: string, attempt: number, w
 export const startGenerationJob = asyncHandler(async (req: Request, res: Response) => {
   const { brief, engine, mode } = req.body as { brief: CourseBrief; engine: Engine; mode: 'new' | 'new-version' };
   await CourseGenerationJob.updateMany({ classLevel: brief.classLevel, subjectKey: brief.subject.key, status: { $in: OPEN } }, { $set: { status: 'discarded' } });
-  const job = await CourseGenerationJob.create({ classLevel: brief.classLevel, subjectKey: brief.subject.key, brief, engine, mode, createdBy: uid(req) });
+  const job = await CourseGenerationJob.create({ classLevel: brief.classLevel, subjectKey: brief.subject.key, brief: brief as unknown as Record<string, unknown>, engine, mode, createdBy: uid(req) });
   sendSuccess(res, view(job), 201, undefined, 'Generation started');
 });
 

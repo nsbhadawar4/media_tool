@@ -1,4 +1,4 @@
-import type { AnyBulkWriteOperation, FilterQuery } from 'mongoose';
+import type { AnyBulkWriteOperation, QueryFilter } from 'mongoose';
 import { ContentItem, type IContentItem } from '../models/ContentItem';
 import { Course } from '../models/Course';
 import { CATALOG_SEED, type CatalogSeedEntry } from '../content/catalogSeed';
@@ -298,14 +298,14 @@ export async function isKidGamePlayable(gameId: string, classLevel: number, subj
  * The siblings an entry is ordered among: Kid Games within their class + subject, a class's
  * subject links within that class, everything else by type.
  */
-export function siblingFilter(item: Pick<IContentItem, 'type' | 'classLevel' | 'subject'>): FilterQuery<IContentItem> {
+export function siblingFilter(item: Pick<IContentItem, 'type' | 'classLevel' | 'subject'>): QueryFilter<IContentItem> {
   if (item.type === 'kid_game') return { type: item.type, classLevel: item.classLevel, subject: item.subject };
   if (item.type === 'class_subject') return { type: item.type, classLevel: item.classLevel };
   return { type: item.type };
 }
 
 /** The next free position among an entry's siblings. */
-export async function nextOrder(filter: FilterQuery<IContentItem>): Promise<number> {
+export async function nextOrder(filter: QueryFilter<IContentItem>): Promise<number> {
   const last = await ContentItem.findOne(filter, { order: 1 }).sort({ order: -1 }).lean<{ order: number } | null>();
   return (last?.order ?? 0) + 1;
 }
