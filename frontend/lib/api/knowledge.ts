@@ -1,4 +1,5 @@
 import { api } from './client';
+import { newBlockKey } from '@/lib/knowledge/blockKey';
 
 /**
  * Knowledge Hub (backend knowledgeController): Admin → Knowledge Hub manages articles and categories;
@@ -19,6 +20,8 @@ export interface KnowledgeBlock {
   alt: string;
   caption: string;
   rows: string[][];
+  /** Editor only: a stable identity for the block while it is edited. Never sent to the server. */
+  key?: string;
 }
 
 export interface KnowledgeTimelineEntry {
@@ -51,6 +54,8 @@ export interface KnowledgeCategory {
   isEnabled: boolean;
   /** Articles in it (not archived). */
   articles: number;
+  /** Archived articles in it (a category can be deleted only when it holds none at all). */
+  archived: number;
   /** Of those, how many visitors can read (published and enabled). */
   live: number;
   createdAt: string;
@@ -163,8 +168,22 @@ export interface StoredImage {
 /** Everything the Knowledge Hub admin shows — invalidated after any change. */
 export const KNOWLEDGE_KEY = ['admin', 'knowledge'] as const;
 
-const listQuery = (q: KnowledgeListQuery) => ({ ...q, q: q.q || undefined, category: q.category || undefined, from: q.from || undefined, to: q.to || undefined });
-const body = (d: KnowledgeArticleDraft) => ({ ...d, eventDate: d.eventDate || null });
+// A date range is sent with the browser's timezone offset, so "25 Dec" means the admin's 25 December.
+const listQuery = (q: KnowledgeListQuery) => ({
+  ...q,
+  q: q.q || undefined,
+  category: q.category || undefined,
+  from: q.from || undefined,
+  to: q.to || undefined,
+  tz: q.from || q.to ? new Date(`${q.from || q.to}T12:00:00`).getTimezoneOffset() : undefined,
+});
+const withoutKey = (b: KnowledgeBlock): KnowledgeBlock => {
+  const copy = { ...b };
+  delete copy.key;
+  return copy;
+};
+// The editor's block keys stay in the browser: the server's block schema is strict.
+const body = (d: KnowledgeArticleDraft) => ({ ...d, content: d.content.map(withoutKey), eventDate: d.eventDate || null });
 
 export const knowledgeApi = {
   stats: (signal?: AbortSignal) => api.get<KnowledgeStats>('/api/admin/knowledge/stats', undefined, signal),
@@ -238,6 +257,7 @@ export interface PublicKnowledgeArticle {
 }
 
 export const emptyBlock = (type: KnowledgeBlockType): KnowledgeBlock => ({
+  key: newBlockKey(),
   type,
   text: '',
   level: 2,

@@ -368,3 +368,30 @@ test('image suggestions come from the provider; only its own image host can be i
     setImageSearchProvider(new WikimediaCommonsProvider());
   }
 });
+
+test('undated articles sort last, a blank table header keeps its place, archived ones are counted, date filters follow the admin timezone', async () => {
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Sorting check' })).data.id as string;
+  await as.post('/api/admin/knowledge/articles', { title: 'Dated', category: cat, status: 'draft', eventDate: '1900-01-01' });
+  const undated = await as.post('/api/admin/knowledge/articles', { title: 'Undated', category: cat, status: 'draft' });
+  for (const sort of ['eventDate', 'eventDateDesc']) {
+    const list = await as.get(`/api/admin/knowledge/articles?category=${cat}&sort=${sort}`);
+    assert.deepEqual(
+      list.data.map((a: { title: string }) => a.title),
+      ['Dated', 'Undated'],
+      `${sort}: an article without a date comes after the dated ones`,
+    );
+  }
+
+  const table = await as.post('/api/admin/knowledge/articles', { title: 'Table', category: cat, status: 'draft', content: [{ type: 'table', rows: [['', ''], ['a', 'b'], ['', '']] }] });
+  assert.deepEqual(table.data.content[0].rows, [['', ''], ['a', 'b']], 'the empty header row is kept, the empty last row dropped');
+
+  await as.post(`/api/admin/knowledge/articles/${undated.data.id}/archive`);
+  const category = (await as.get('/api/admin/knowledge/categories')).data.find((c: { id: string }) => c.id === cat);
+  assert.equal(category.archived, 1, 'archived articles are counted, so the delete button knows the category is not empty');
+
+  // "Today" for an admin at UTC+14 (getTimezoneOffset -840) — usually a different UTC day.
+  const day = new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
+  const local = await as.get(`/api/admin/knowledge/articles?category=${cat}&dateField=updatedAt&from=${day}&to=${day}&tz=-840`);
+  assert.ok(local.data.some((a: { title: string }) => a.title === 'Dated'), 'an article edited just now is in the admin’s today');
+  assert.equal((await as.get(`/api/admin/knowledge/articles?tz=9999`)).status, 400, 'an impossible offset is refused');
+});

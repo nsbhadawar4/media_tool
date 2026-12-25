@@ -1,4 +1,5 @@
 import type { KnowledgeArticle, KnowledgeArticleDraft, KnowledgeBlock, PublicKnowledgeArticle } from '@/lib/api/knowledge';
+import { newBlockKey } from './blockKey';
 
 /**
  * The Knowledge Hub editor's rules, without React: an empty draft, a draft from a saved article,
@@ -10,7 +11,7 @@ export type FieldErrors = Record<string, string>;
 export const emptyDraft = (category = ''): KnowledgeArticleDraft => ({
   title: '',
   shortDescription: '',
-  content: [{ type: 'paragraph', text: '', level: 2, ordered: false, items: [], cite: '', url: '', alt: '', caption: '', rows: [] }],
+  content: [{ key: newBlockKey(), type: 'paragraph', text: '', level: 2, ordered: false, items: [], cite: '', url: '', alt: '', caption: '', rows: [] }],
   category,
   subCategory: '',
   coverImage: '',
@@ -33,7 +34,7 @@ export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
   return {
     title: a.title,
     shortDescription: a.shortDescription,
-    content: a.content.map((b) => ({ ...b, items: [...b.items], rows: b.rows.map((r) => [...r]) })),
+    content: a.content.map((b) => ({ ...b, key: newBlockKey(), items: [...b.items], rows: b.rows.map((r) => [...r]) })),
     category: a.category?.id ?? '',
     subCategory: a.subCategory,
     coverImage: a.coverImage,
@@ -55,12 +56,17 @@ export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
 
 const blockHasContent = (b: KnowledgeBlock) => Boolean(b.text.trim() || b.items.some((i) => i.trim()) || b.url || b.rows.some((r) => r.some((c) => c.trim())));
 
+/** A picture address the server accepts: one of our uploads, or a full http(s) link. */
+export const validImageUrl = (url: string) => !url || /^\/api\/content\/images\/[a-f0-9]{32}\.webp$/.test(url) || /^https?:\/\/\S+$/i.test(url);
+
 /** What every save needs. */
 export function saveErrors(d: KnowledgeArticleDraft): FieldErrors {
   const e: FieldErrors = {};
   if (!d.title.trim()) e.title = 'Enter a title';
   if (!d.category) e.category = 'Choose a category';
   if (d.sourceUrl && !/^https?:\/\/\S+$/i.test(d.sourceUrl.trim())) e.sourceUrl = 'Enter a full link starting with https://';
+  const badImage = d.content.findIndex((b) => b.type === 'image' && !validImageUrl(b.url));
+  if (badImage >= 0) e.content = `Block ${badImage + 1}: use an uploaded image or a full https:// address`;
   return e;
 }
 
@@ -77,7 +83,12 @@ export function serverErrors(details: unknown): FieldErrors {
   const e: FieldErrors = {};
   if (Array.isArray(details)) {
     for (const d of details as Array<{ path?: unknown; message?: unknown }>) {
-      if (typeof d?.path === 'string' && typeof d?.message === 'string' && !e[d.path]) e[d.path] = d.message;
+      if (typeof d?.path !== 'string' || typeof d?.message !== 'string') continue;
+      // Nested paths (content.3.text, timeline.0.title) belong to their section; a block names its number.
+      const [top, index] = d.path.split('.');
+      const n = Number(index);
+      const message = top === 'content' && index !== undefined && Number.isInteger(n) ? `Block ${n + 1}: ${d.message}` : d.message;
+      if (!e[top]) e[top] = message;
     }
   }
   return e;

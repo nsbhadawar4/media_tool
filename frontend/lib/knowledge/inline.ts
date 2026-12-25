@@ -15,7 +15,8 @@ export type InlineToken =
 /** A link target that is safe to put in an href: http(s) URL or a same-site path (not "//host"). */
 export function safeHref(raw: string): string | null {
   const href = raw.trim();
-  if (/^\/(?!\/)/.test(href)) return href;
+  // A same-site path — but not `//host` or `/\host`, which browsers treat as another site.
+  if (/^\/(?![/\\])/.test(href) && !href.includes('\\')) return href;
   try {
     const u = new URL(href);
     return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;

@@ -22,7 +22,7 @@ interface Value {
  * our API; choosing one makes the server download and optimise it from the provider's own host and
  * keeps its author and licence as the picture's credit line. Preview, remove and alt text included.
  */
-export function CoverImagePicker({ title, value, onChange, notify }: { title: string; value: Value; onChange: (v: Value) => void; notify: (m: string, kind?: 'error') => void }) {
+export function CoverImagePicker({ title, value, onChange, notify }: { title: string; value: Value; onChange: (update: (current: Value) => Value) => void; notify: (m: string, kind?: 'error') => void }) {
   const [uploading, setUploading] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
   // The search follows the title as it is typed — until the admin types their own search words.
@@ -49,7 +49,8 @@ export function CoverImagePicker({ title, value, onChange, notify }: { title: st
     setUploading(true);
     try {
       const res = await knowledgeApi.uploadImage(file);
-      onChange({ coverImage: res.data.url, imageAlt: value.imageAlt || title, imageCredit: null });
+      // Applied to the latest values: alt text typed while the upload ran is kept.
+      onChange((v) => ({ coverImage: res.data.url, imageAlt: v.imageAlt || title, imageCredit: null }));
       notify('Cover image uploaded');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Upload failed', 'error');
@@ -62,11 +63,11 @@ export function CoverImagePicker({ title, value, onChange, notify }: { title: st
     setImporting(s.id);
     try {
       const res = await knowledgeApi.importImage(s.imageUrl, s.provider);
-      onChange({
+      onChange((v) => ({
         coverImage: res.data.url,
-        imageAlt: value.imageAlt || s.title || title,
+        imageAlt: v.imageAlt || s.title || title,
         imageCredit: { provider: s.provider, author: s.author, license: s.license, licenseUrl: s.licenseUrl, sourceUrl: s.sourceUrl },
-      });
+      }));
       notify('Cover image selected');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'That picture could not be added', 'error');
@@ -97,7 +98,7 @@ export function CoverImagePicker({ title, value, onChange, notify }: { title: st
                 <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/90 px-3 text-xs font-semibold text-neutral-900 hover:bg-white">
                   <RefreshCw className="h-3.5 w-3.5" /> Replace
                 </button>
-                <button type="button" onClick={() => onChange({ coverImage: '', imageAlt: value.imageAlt, imageCredit: null })} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger px-3 text-xs font-semibold text-white hover:opacity-90">
+                <button type="button" onClick={() => onChange((v) => ({ ...v, coverImage: '', imageCredit: null }))} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger px-3 text-xs font-semibold text-white hover:opacity-90">
                   <Trash2 className="h-3.5 w-3.5" /> Remove
                 </button>
               </div>
@@ -126,7 +127,10 @@ export function CoverImagePicker({ title, value, onChange, notify }: { title: st
         <div className="space-y-3">
           <div>
             <Label htmlFor="ka-alt">Alt text</Label>
-            <Input id="ka-alt" value={value.imageAlt} onChange={(e) => onChange({ ...value, imageAlt: e.target.value })} placeholder="What the picture shows, for screen readers" maxLength={300} />
+            <Input id="ka-alt" value={value.imageAlt} onChange={(e) => {
+              const imageAlt = e.target.value;
+              onChange((v) => ({ ...v, imageAlt }));
+            }} placeholder="What the picture shows, for screen readers" maxLength={300} />
             <p className="mt-1 text-xs text-subtle">Describe the picture briefly, e.g. “Soldiers landing on Omaha Beach, 1944”.</p>
           </div>
           {value.imageCredit && (

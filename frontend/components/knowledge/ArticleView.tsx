@@ -67,6 +67,8 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
         {a.shortDescription && <p className="mt-5 text-pretty text-lg leading-relaxed text-foreground-soft sm:text-xl">{a.shortDescription}</p>}
       </header>
 
+      {/* No cover → no empty placeholder: the text starts right after the header. */}
+      {a.coverImage && (
       <figure className="mt-8 overflow-hidden rounded-3xl border border-border bg-surface">
         <CoverImage src={a.coverImage} alt={a.imageAlt} eager className="aspect-[16/9] h-auto w-full" />
         {credit && (credit.author || credit.license) && (
@@ -95,6 +97,7 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
           </figcaption>
         )}
       </figure>
+      )}
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-12">
@@ -177,7 +180,7 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
               <p className="mt-3 text-sm text-foreground-soft">
                 {source ? (
                   <a href={source} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 font-medium text-accent-2 hover:underline">
-                    {a.source || new URL(source).hostname}
+                    {a.source || sourceLabel(source)}
                     <ExternalLink aria-hidden className="h-3.5 w-3.5" />
                   </a>
                 ) : (
@@ -212,4 +215,13 @@ function SectionTitle({ children, icon: Icon, id, small }: { children: string; i
       {children}
     </h2>
   );
+}
+
+/** A source link's site name, or the path itself for a same-site link (never throws). */
+function sourceLabel(href: string): string {
+  try {
+    return new URL(href).hostname;
+  } catch {
+    return href;
+  }
 }

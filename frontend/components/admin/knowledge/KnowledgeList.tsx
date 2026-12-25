@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useDeferredValue, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
@@ -27,6 +27,7 @@ import {
 import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticleRow, type KnowledgeListQuery, type KnowledgeView } from '@/lib/api/knowledge';
 import { resolveAssetUrl } from '@/lib/api/client';
 import { useToast } from '@/lib/toast/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
@@ -89,7 +90,8 @@ export function KnowledgeList({ view, featuredOnly }: { view: KnowledgeView; fea
   const toast = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const deferredSearch = useDeferredValue(search.trim());
+  // Debounced, so typing a word sends one request rather than one per key.
+  const deferredSearch = useDebounce(search.trim(), 350);
   const [filters, setFilters] = useState<Filters>(featuredOnly ? { ...NO_FILTERS, featured: 'yes' } : NO_FILTERS);
   const [showFilters, setShowFilters] = useState(Boolean(featuredOnly));
   const [page, setPage] = useState(1);
@@ -116,6 +118,9 @@ export function KnowledgeList({ view, featuredOnly }: { view: KnowledgeView; fea
     placeholderData: (prev) => prev,
   });
   const rows = list.data?.data ?? [];
+  // Archiving / deleting / moving the last row of a later page leaves that page empty: step back to the last one that exists.
+  const lastPage = Math.max(1, list.data?.meta?.totalPages ?? 1);
+  if (list.data?.meta && !list.isFetching && page > lastPage) setPage(lastPage);
   const activeFilters = (Object.keys(NO_FILTERS) as Array<keyof Filters>).filter((k) => k !== 'sort' && k !== 'dateField' && filters[k] !== NO_FILTERS[k]).length;
   const filtered = Boolean(deferredSearch || activeFilters);
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => (setFilters((f) => ({ ...f, [key]: value })), setPage(1));
@@ -222,7 +227,12 @@ export function KnowledgeList({ view, featuredOnly }: { view: KnowledgeView; fea
         }
       />
 
-      {view === 'all' && !featuredOnly && <KnowledgeStatCards />}
+      {/* On phones the tabs below already carry the counts, so the six cards don't push the list off-screen. */}
+      {view === 'all' && !featuredOnly && (
+        <div className="hidden sm:block">
+          <KnowledgeStatCards />
+        </div>
+      )}
 
       {/* The tabs are links: each is its own page (and the sidebar's Published / Drafts / Archived entries). */}
       <nav aria-label="Article tabs" className="app-no-scrollbar relative inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">

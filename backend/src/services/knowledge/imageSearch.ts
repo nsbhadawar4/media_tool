@@ -55,6 +55,13 @@ function plain(html: unknown): string {
     .slice(0, 300);
 }
 
+/** Commons templates often print a name twice ("Unknown author Unknown author"): keep one copy. */
+function once(text: string): string {
+  const words = text.split(' ');
+  const half = words.length / 2;
+  return Number.isInteger(half) && half > 0 && words.slice(0, half).join(' ') === words.slice(half).join(' ') ? words.slice(0, half).join(' ') : text;
+}
+
 const httpsOnly = (url: unknown) => (typeof url === 'string' && /^https:\/\//.test(url) ? url : '');
 
 interface CommonsPage {
@@ -120,7 +127,7 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
         imageUrl,
         width: info.thumbwidth ?? info.width ?? 0,
         height: info.thumbheight ?? info.height ?? 0,
-        author: plain(meta.Artist?.value),
+        author: once(plain(meta.Artist?.value)),
         license: plain(meta.LicenseShortName?.value),
         licenseUrl: httpsOnly(meta.LicenseUrl?.value),
         sourceUrl: httpsOnly(info.descriptionurl),

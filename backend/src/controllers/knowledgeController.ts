@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { Types, type QueryFilter, type SortOrder } from 'mongoose';
+import { Types, type HydratedDocument, type PipelineStage, type QueryFilter, type SortOrder } from 'mongoose';
 
 import { KnowledgeArticle, type IKnowledgeArticle, type KnowledgeStatus } from '../models/KnowledgeArticle';
 import { KnowledgeCategory, type IKnowledgeCategory } from '../models/KnowledgeCategory';
@@ -175,9 +175,15 @@ function audit(req: Request, action: ActivityAction, target: { _id: Types.Object
 export const listCategories = asyncHandler(async (_req: Request, res: Response) => {
   const [categories, counts] = await Promise.all([
     KnowledgeCategory.find().sort({ order: 1, name: 1 }),
-    KnowledgeArticle.aggregate<{ _id: Types.ObjectId; total: number; published: number }>([
-      { $match: { status: { $ne: 'archived' } } },
-      { $group: { _id: '$category', total: { $sum: 1 }, published: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'published'] }, '$isEnabled'] }, 1, 0] } } } },
+    KnowledgeArticle.aggregate<{ _id: Types.ObjectId; total: number; archived: number; published: number }>([
+      {
+        $group: {
+          _id: '$category',
+          total: { $sum: { $cond: [{ $ne: ['$status', 'archived'] }, 1, 0] } },
+          archived: { $sum: { $cond: [{ $eq: ['$status', 'archived'] }, 1, 0] } },
+          published: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'published'] }, '$isEnabled'] }, 1, 0] } },
+        },
+      },
     ]),
   ]);
   const byId = new Map(counts.map((c) => [String(c._id), c]));
@@ -191,6 +197,8 @@ export const listCategories = asyncHandler(async (_req: Request, res: Response) 
       order: c.order,
       isEnabled: c.isEnabled,
       articles: byId.get(String(c._id))?.total ?? 0,
+      /** Archived articles still belong to the category: it can be deleted only when this is 0 too. */
+      archived: byId.get(String(c._id))?.archived ?? 0,
       live: byId.get(String(c._id))?.published ?? 0,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
@@ -331,6 +339,24 @@ const ADMIN_SORT: Record<ListArticlesQuery['sort'], Record<string, SortOrder>> =
   published: { publishedAt: -1, _id: -1 },
 };
 
+/**
+ * One sorted page of list rows (no bodies). Sorting by the event date puts articles that have none
+ * last in both directions — MongoDB alone would put them first when ascending.
+ */
+async function sortedPage(match: QueryFilter<IKnowledgeArticle>, sort: Record<string, SortOrder>, skip: number, limit: number): Promise<Array<HydratedDocument<ArticleSummary>>> {
+  const projection = { content: 0, timeline: 0, importantFacts: 0 } as const;
+  if (!('eventDate' in sort)) return (await KnowledgeArticle.find(match, projection).sort(sort).skip(skip).limit(limit)) as unknown as Array<HydratedDocument<ArticleSummary>>;
+  const docs = await KnowledgeArticle.aggregate<IKnowledgeArticle>([
+    { $match: match as PipelineStage.Match['$match'] },
+    { $addFields: { _noDate: { $cond: [{ $ifNull: ['$eventDate', false] }, 0, 1] } } },
+    { $sort: { _noDate: 1, ...(sort as Record<string, 1 | -1>) } },
+    { $skip: skip },
+    { $limit: limit },
+    { $project: { ...projection, _noDate: 0 } },
+  ]);
+  return docs.map((d) => KnowledgeArticle.hydrate(d)) as unknown as Array<HydratedDocument<ArticleSummary>>;
+}
+
 /** GET /admin/knowledge/articles — one tab of the list, filtered, sorted and paged (no article bodies). */
 export const listArticles = asyncHandler(async (req: Request, res: Response) => {
   const q = req.query as unknown as ListArticlesQuery;
@@ -346,18 +372,18 @@ export const listArticles = asyncHandler(async (req: Request, res: Response) => 
   if (q.category) and.push({ category: new Types.ObjectId(q.category) });
   if (q.from || q.to) {
     const range: Record<string, Date> = {};
-    if (q.from) range.$gte = new Date(`${q.from}T00:00:00.000Z`);
-    if (q.to) range.$lte = new Date(`${q.to}T23:59:59.999Z`);
+    // Event dates are calendar days (stored at UTC midnight). The other dates are moments: their days
+    // are the admin's own, so the range moves by the browser's offset (minutes, as getTimezoneOffset).
+    const shift = q.dateField === 'eventDate' ? 0 : q.tz * 60_000;
+    if (q.from) range.$gte = new Date(new Date(`${q.from}T00:00:00.000Z`).getTime() + shift);
+    if (q.to) range.$lte = new Date(new Date(`${q.to}T23:59:59.999Z`).getTime() + shift);
     and.push({ [q.dateField]: range });
   }
   if (q.q) and.push(await searchFilter(q.q));
   const match: QueryFilter<IKnowledgeArticle> = { $and: and };
 
   const [rows, total] = await Promise.all([
-    KnowledgeArticle.find(match, { content: 0, timeline: 0, importantFacts: 0 })
-      .sort(ADMIN_SORT[q.sort])
-      .skip((q.page - 1) * q.limit)
-      .limit(q.limit),
+    sortedPage(match, ADMIN_SORT[q.sort], (q.page - 1) * q.limit, q.limit),
     KnowledgeArticle.countDocuments(match),
   ]);
   const categories = await KnowledgeCategory.find({ _id: { $in: [...new Set(rows.map((r) => String(r.category)))] } });
@@ -525,6 +551,11 @@ export const setArticleFeatured = asyncHandler(async (req: Request, res: Respons
     article.featured = featured;
     article.updatedBy = userId(req);
     await article.save();
+    // Two "feature" clicks at once can both pass the check above: count again, and step back if over.
+    if (featured && (await KnowledgeArticle.countDocuments({ featured: true, status: { $ne: 'archived' } })) > MAX_FEATURED) {
+      await KnowledgeArticle.updateOne({ _id: article._id }, { $set: { featured: false } });
+      throw AppError.conflict(`At most ${MAX_FEATURED} articles can be featured. Unfeature one first.`);
+    }
     await audit(req, featured ? 'knowledge_article_featured' : 'knowledge_article_unfeatured', article, featured ? 'Featured' : 'Unfeatured');
   }
   const note = featured && (article.status !== 'published' || !article.isEnabled) ? ' It shows in Featured once it is published and enabled.' : '';
@@ -635,10 +666,7 @@ export async function loadPublicKnowledge(query: PublicArticlesQuery) {
   if (query.q) and.push(await searchFilter(query.q));
   const match: QueryFilter<IKnowledgeArticle> = { $and: and };
   const [rows, total, featured] = await Promise.all([
-    KnowledgeArticle.find(match, LIST_PROJECTION)
-      .sort(PUBLIC_SORT[query.sort])
-      .skip((query.page - 1) * query.limit)
-      .limit(query.limit),
+    sortedPage(match, PUBLIC_SORT[query.sort], (query.page - 1) * query.limit, query.limit),
     KnowledgeArticle.countDocuments(match),
     KnowledgeArticle.find({ ...base, featured: true }, LIST_PROJECTION).sort({ publishedAt: -1, _id: -1 }).limit(MAX_FEATURED),
   ]);

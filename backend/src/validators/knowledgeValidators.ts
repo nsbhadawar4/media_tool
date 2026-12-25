@@ -102,7 +102,8 @@ const block = z
     url: b.type === 'image' ? b.url : '',
     alt: b.type === 'image' ? b.alt : '',
     caption: b.type === 'image' ? b.caption : '',
-    rows: b.type === 'table' ? b.rows.filter((r) => r.some(Boolean)) : [],
+    // Empty rows are dropped — except the header (first row), which keeps its place above the data.
+    rows: b.type === 'table' && b.rows.some((r) => r.some(Boolean)) ? b.rows.filter((r, i) => i === 0 || r.some(Boolean)) : [],
   }));
 export type KnowledgeBlockInput = z.output<typeof block>;
 
@@ -188,6 +189,8 @@ export const listArticlesQuerySchema = z
     dateField: z.enum(['eventDate', 'updatedAt', 'publishedAt', 'createdAt']).default('updatedAt'),
     from: day,
     to: day,
+    /** The admin's timezone offset in minutes (Date#getTimezoneOffset), so date filters use their days. */
+    tz: z.coerce.number().int().min(-840).max(840).default(0),
     sort: z.enum(['recent', 'oldest', 'title', 'eventDate', 'eventDateDesc', 'published']).default('recent'),
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),

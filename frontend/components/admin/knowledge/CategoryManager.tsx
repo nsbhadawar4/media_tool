@@ -32,6 +32,7 @@ export function CategoryManager() {
   const [description, setDescription] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string; description: string } | null>(null);
   const [deleting, setDeleting] = useState<KnowledgeCategory | null>(null);
+  const [moving, setMoving] = useState(false);
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
   const onError = (err: unknown) => toast.error(errorText(err));
@@ -58,17 +59,20 @@ export function CategoryManager() {
   });
 
   const list = categories.data ?? [];
-  /** Swaps two neighbours' order (the list is sorted by it). */
+  /** Moves a category one place, then numbers the whole list 0, 1, 2… (only changed ones are saved). */
   const move = async (i: number, d: -1 | 1) => {
-    const a = list[i];
-    const b = list[i + d];
-    if (!a || !b) return;
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    setMoving(true);
     try {
-      const [ao, bo] = a.order === b.order ? [i + d, i] : [b.order, a.order];
-      await Promise.all([knowledgeApi.updateCategory(a.id, { order: ao }), knowledgeApi.updateCategory(b.id, { order: bo })]);
+      await Promise.all(next.map((c, order) => (c.order === order ? null : knowledgeApi.updateCategory(c.id, { order }))));
       refresh();
     } catch (err) {
       onError(err);
+    } finally {
+      setMoving(false);
     }
   };
   const busy = update.isPending || remove.isPending;
@@ -134,6 +138,7 @@ export function CategoryManager() {
                         {c.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{c.description}</p>}
                         <p className="mt-1 text-xs text-subtle">
                           {c.articles} article{c.articles === 1 ? '' : 's'} · {c.live} visible to visitors
+                          {c.archived > 0 && ` · ${c.archived} archived`}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -141,16 +146,16 @@ export function CategoryManager() {
                           {c.isEnabled ? 'Enabled' : 'Disabled'}
                           <Toggle checked={c.isEnabled} disabled={busy} onChange={(v) => update.mutate({ id: c.id, isEnabled: v })} label={`${c.isEnabled ? 'Disable' : 'Enable'} ${c.name}`} />
                         </label>
-                        <IconButton label="Move up" onClick={() => void move(i, -1)} disabled={i === 0}>
+                        <IconButton label="Move up" onClick={() => void move(i, -1)} disabled={moving || i === 0}>
                           <ArrowUp className="h-4 w-4" />
                         </IconButton>
-                        <IconButton label="Move down" onClick={() => void move(i, 1)} disabled={i === list.length - 1}>
+                        <IconButton label="Move down" onClick={() => void move(i, 1)} disabled={moving || i === list.length - 1}>
                           <ArrowDown className="h-4 w-4" />
                         </IconButton>
                         <IconButton label={`Edit ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name, description: c.description })}>
                           <PencilLine className="h-4 w-4" />
                         </IconButton>
-                        <IconButton label={c.articles ? `${c.name} has articles — move or delete them first` : `Delete ${c.name}`} onClick={() => setDeleting(c)} disabled={c.articles > 0} className="hover:text-danger">
+                        <IconButton label={c.articles + c.archived ? `${c.name} has articles (archived included) — move or delete them first` : `Delete ${c.name}`} onClick={() => setDeleting(c)} disabled={c.articles + c.archived > 0} className="hover:text-danger">
                           <Trash2 className="h-4 w-4" />
                         </IconButton>
                       </div>

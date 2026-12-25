@@ -26,6 +26,7 @@ test('unsafe link targets are rendered as plain text, never as links', () => {
   }
   assert.equal(safeHref('/history/world-war-ii'), '/history/world-war-ii');
   assert.equal(safeHref('//evil.example'), null);
+  assert.equal(safeHref('/\\evil.example'), null, 'a backslash path leaves the site in browsers');
   assert.equal(safeHref('https://example.com/a b'), 'https://example.com/a%20b');
 });
 

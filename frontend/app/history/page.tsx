@@ -106,7 +106,7 @@ export default async function HistoryPage({ searchParams }: Props) {
             </div>
             {data.featured.length > 2 && (
               <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {data.featured.slice(2, 6).map((a) => (
+                {data.featured.slice(2).map((a) => (
                   <KnowledgeCard key={a.slug} article={a} />
                 ))}
               </div>
@@ -126,7 +126,17 @@ export default async function HistoryPage({ searchParams }: Props) {
             )}
           </div>
 
-          {!data || data.articles.length === 0 ? (
+          {data && data.articles.length === 0 && data.meta.total > 0 ? (
+            <div className="mt-8 flex flex-col items-center rounded-3xl border border-dashed border-border-strong bg-surface/40 px-6 py-16 text-center">
+              <h3 className="text-lg font-semibold text-foreground">There is no page {data.meta.page}</h3>
+              <p className="mt-1.5 max-w-sm text-sm text-muted">
+                These articles fit on {data.meta.totalPages} page{data.meta.totalPages === 1 ? '' : 's'}.
+              </p>
+              <Link href={link({ page: 1 })} className="mk-btn-ghost mt-6 inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold text-foreground">
+                Go to the first page
+              </Link>
+            </div>
+          ) : !data || data.articles.length === 0 ? (
             <div className="mt-8 flex flex-col items-center rounded-3xl border border-dashed border-border-strong bg-surface/40 px-6 py-16 text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface text-accent-2">
                 {filtered ? <SearchX aria-hidden className="h-6 w-6" /> : <Landmark aria-hidden className="h-6 w-6" />}

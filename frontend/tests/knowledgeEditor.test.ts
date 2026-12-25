@@ -58,6 +58,7 @@ test('a saved article round-trips into the editor and its preview', () => {
 test('server field errors map by path; selection wrapping places the markers', () => {
   assert.deepEqual(serverErrors([{ path: 'title', message: 'Enter a title' }, { path: 'title', message: 'second' }, { bad: 1 }]), { title: 'Enter a title' });
   assert.deepEqual(serverErrors(undefined), {});
+  assert.deepEqual(serverErrors([{ path: 'content.2.text', message: 'Too long' }, { path: 'timeline.0.title', message: 'Too long' }]), { content: 'Block 3: Too long', timeline: 'Too long' });
   assert.deepEqual(wrapSelection('The war began', 4, 7, '**', '**', 'bold'), { value: 'The **war** began', start: 6, end: 9 });
   assert.deepEqual(wrapSelection('Hi ', 3, 3, '*', '*', 'italic text'), { value: 'Hi *italic text*', start: 4, end: 15 });
 });

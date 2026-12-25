@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -28,7 +28,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft } from '@/lib/api/knowledge';
+import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft, type KnowledgeBlock } from '@/lib/api/knowledge';
 import { ApiError } from '@/lib/api/client';
 import { draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, type FieldErrors } from '@/lib/knowledge/editor';
 import { useToast } from '@/lib/toast/ToastContext';
@@ -102,30 +102,77 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
       });
     }
   };
+  /** Content changes apply to the latest draft (an image upload may finish after other edits). */
+  const setBlocks = (update: (current: KnowledgeBlock[]) => KnowledgeBlock[]) => {
+    setDraft((d) => ({ ...d, content: update(d.content) }));
+    if (errors.content) {
+      setErrors((e) => {
+        const next = { ...e };
+        delete next.content;
+        return next;
+      });
+    }
+  };
   const notify = (message: string, kind?: 'error') => (kind === 'error' ? toast.error(message) : toast.success(message));
 
-  // Leaving with unsaved changes asks first (closing the tab or reloading).
+  // Leaving with unsaved changes asks first: closing the tab or reloading, and following an in-app
+  // link (the sidebar, breadcrumbs, "All articles"), which the browser's own prompt does not cover.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const guardLinks = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+      const to = new URL(a.href, window.location.href);
+      if (to.origin !== window.location.origin || (to.pathname === window.location.pathname && to.search === window.location.search)) return;
+      if (!window.confirm('You have unsaved changes. Leave without saving?')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    document.addEventListener('click', guardLinks, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', guardLinks, true);
+    };
   }, [dirty]);
 
-  const accept = (a: KnowledgeArticle, message?: string) => {
-    const next = draftFrom(a);
+  // The latest draft, for answers that arrive after the admin kept typing.
+  const latest = useRef(draft);
+  useEffect(() => {
+    latest.current = draft;
+  }, [draft]);
+
+  /**
+   * Takes the server's copy of the article. If the admin edited while the request was in flight
+   * (`sent` no longer matches the screen), their newer edits stay and remain "unsaved"; otherwise the
+   * stored version replaces the draft. Block keys carry over so nothing on screen re-mounts.
+   */
+  const accept = (a: KnowledgeArticle, message?: string, sent?: string) => {
+    const now = latest.current;
+    const stored = draftFrom(a);
+    if (stored.content.length === now.content.length) stored.content = stored.content.map((b, i) => ({ ...b, key: now.content[i].key ?? b.key }));
     setCurrent(a);
-    setDraft(next);
-    setBaseline(JSON.stringify(next));
-    setErrors({});
+    setBaseline(JSON.stringify(stored));
+    if (sent === undefined || JSON.stringify(now) === sent) {
+      setDraft(stored);
+      setErrors({});
+    }
     queryClient.setQueryData([...KNOWLEDGE_KEY, 'article', a.id], a);
-    void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_KEY, predicate: (q) => q.queryKey[2] !== 'article' });
+    void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_KEY, predicate: (q) => q.queryKey[2] !== 'article' && q.queryKey[2] !== 'image-suggestions' });
     if (message) toast.success(message);
   };
   const fail = (err: unknown) => {
     if (err instanceof ApiError) {
       const fields = serverErrors(err.details);
-      if (Object.keys(fields).length) setErrors(fields);
+      const first = Object.values(fields)[0];
+      if (first) {
+        setErrors(fields);
+        // Not every field has a place for its message on screen (timeline, facts…): name the first one.
+        return toast.error(`${errorText(err)} — ${first}`);
+      }
     }
     toast.error(errorText(err));
   };
@@ -137,24 +184,51 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
         setErrors(problems);
         throw new Error(intent === 'publish' ? 'Finish the highlighted fields before publishing' : 'Fix the highlighted fields');
       }
+      const sent = JSON.stringify(draft);
       if (!current) {
         const res = await knowledgeApi.create(draft, intent === 'publish' ? 'published' : 'draft');
-        return { article: res.data, message: res.message, created: true };
+        return { article: res.data, message: res.message, created: true, sent };
       }
       // Publishing saves pending edits first, so what goes live is what is on screen.
-      let res = dirty || intent !== 'publish' ? await knowledgeApi.update(current.id, draft) : null;
-      if (intent === 'publish') res = await knowledgeApi.publish(current.id);
-      return { article: res!.data, message: res!.message, created: false };
+      const saved = dirty || intent !== 'publish' ? await knowledgeApi.update(current.id, draft) : null;
+      if (intent !== 'publish') return { article: saved!.data, message: saved!.message, created: false, sent };
+      try {
+        const res = await knowledgeApi.publish(current.id);
+        return { article: res.data, message: res.message, created: false, sent };
+      } catch (err) {
+        // The edits were saved even though publishing was refused: show them as saved.
+        if (saved) accept(saved.data, undefined, sent);
+        throw err;
+      }
     },
-    onSuccess: ({ article, message, created }) => {
-      accept(article, message);
+    onSuccess: ({ article, message, created, sent }) => {
+      accept(article, message, sent);
       if (created) router.replace(`/admin/knowledge/${article.id}/edit`);
     },
     onError: fail,
   });
   const lifecycle = useMutation({
-    mutationFn: async (kind: 'unpublish' | 'restore') => (kind === 'unpublish' ? knowledgeApi.unpublish(current!.id) : knowledgeApi.restore(current!.id)),
-    onSuccess: (res) => accept(res.data, res.message),
+    mutationFn: async (kind: 'unpublish' | 'restore') => {
+      const sent = JSON.stringify(draft);
+      if (kind === 'restore') return { res: await knowledgeApi.restore(current!.id), sent };
+      if (!dirty) return { res: await knowledgeApi.unpublish(current!.id), sent };
+      // Unpublishing keeps what is on screen. It goes back to draft first, so the pending edits are
+      // saved under draft rules (an unfinished description no longer blocks taking it offline).
+      const problems = saveErrors(draft);
+      if (Object.keys(problems).length) {
+        setErrors(problems);
+        throw new Error('Fix the highlighted fields');
+      }
+      const down = await knowledgeApi.unpublish(current!.id);
+      try {
+        return { res: await knowledgeApi.update(current!.id, draft), sent, message: down.message };
+      } catch (err) {
+        accept(down.data);
+        setDraft(JSON.parse(sent) as KnowledgeArticleDraft);
+        throw err;
+      }
+    },
+    onSuccess: ({ res, sent, message }: { res: { data: KnowledgeArticle; message?: string }; sent: string; message?: string }) => accept(res.data, message ?? res.message, sent),
     onError: fail,
   });
   const busy = save.isPending || lifecycle.isPending;
@@ -265,7 +339,7 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
               <Field label="Sub-category" htmlFor="ka-sub" hint="Optional, e.g. World Wars, Freedom Struggle, Bollywood">
                 <Input id="ka-sub" value={draft.subCategory} onChange={(e) => set('subCategory', e.target.value)} maxLength={80} placeholder="Optional" />
               </Field>
-              <Field label="Event / history date" htmlFor="ka-date" hint="Used for sorting and filtering">
+              <Field label="Event / history date" htmlFor="ka-date" hint="Used for sorting and filtering" error={errors.eventDate}>
                 <div className="relative">
                   <CalendarDays aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                   <Input id="ka-date" type="date" value={draft.eventDate} onChange={(e) => set('eventDate', e.target.value)} className="pl-9" />
@@ -284,13 +358,13 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
             <CoverImagePicker
               title={draft.title}
               value={{ coverImage: draft.coverImage, imageAlt: draft.imageAlt, imageCredit: draft.imageCredit }}
-              onChange={(v) => setDraft((d) => ({ ...d, ...v }))}
+              onChange={(update) => setDraft((d) => ({ ...d, ...update({ coverImage: d.coverImage, imageAlt: d.imageAlt, imageCredit: d.imageCredit }) }))}
               notify={notify}
             />
           </Section>
 
           <Section icon={FileText} title="Main content" description="The full article. Add paragraphs, headings, lists, quotes, images and tables.">
-            <BlockEditor blocks={draft.content} onChange={(content) => set('content', content)} error={errors.content} notify={notify} />
+            <BlockEditor blocks={draft.content} onChange={(update) => setBlocks(update)} error={errors.content} notify={notify} />
           </Section>
 
           <Section icon={Lightbulb} title="People & important facts" description="Shown beside the article.">
