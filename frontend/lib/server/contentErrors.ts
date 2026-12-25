@@ -8,7 +8,7 @@
  * browser in production.
  */
 export class ContentUnavailableError extends Error {
-  constructor(readonly what: 'class' | 'subject' | 'chapter') {
+  constructor(readonly what: 'class' | 'subject' | 'chapter' | 'knowledge') {
     super(`Public ${what} content could not be read`);
     this.name = 'ContentUnavailableError';
   }

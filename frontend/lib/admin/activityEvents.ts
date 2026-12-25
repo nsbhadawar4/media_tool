@@ -119,6 +119,20 @@ export const EVENT_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'manual_course_trashed', label: 'Manual course moved to Trash' },
   { value: 'manual_course_restored', label: 'Manual course restored' },
   { value: 'manual_course_permanently_deleted', label: 'Manual course permanently deleted' },
+  { value: 'knowledge_article_created', label: 'Article created' },
+  { value: 'knowledge_article_updated', label: 'Article updated' },
+  { value: 'knowledge_article_published', label: 'Article published' },
+  { value: 'knowledge_article_unpublished', label: 'Article unpublished' },
+  { value: 'knowledge_article_enabled', label: 'Article enabled' },
+  { value: 'knowledge_article_disabled', label: 'Article disabled' },
+  { value: 'knowledge_article_featured', label: 'Article featured' },
+  { value: 'knowledge_article_unfeatured', label: 'Article unfeatured' },
+  { value: 'knowledge_article_archived', label: 'Article archived' },
+  { value: 'knowledge_article_restored', label: 'Article restored' },
+  { value: 'knowledge_article_deleted', label: 'Article permanently deleted' },
+  { value: 'knowledge_category_created', label: 'Knowledge category created' },
+  { value: 'knowledge_category_updated', label: 'Knowledge category updated' },
+  { value: 'knowledge_category_deleted', label: 'Knowledge category deleted' },
 ];
 
 type Tone = 'accent' | 'success' | 'warning' | 'danger' | 'muted';
@@ -203,6 +217,20 @@ const LOOK: Record<string, EventLook> = {
   manual_course_trashed: { label: 'Manual course moved to Trash', icon: Trash2, tone: 'warning' },
   manual_course_restored: { label: 'Manual course restored', icon: ArchiveRestore, tone: 'success' },
   manual_course_permanently_deleted: { label: 'Manual course permanently deleted', icon: Trash2, tone: 'danger' },
+  knowledge_article_created: { label: 'Article created', icon: FileText, tone: 'success' },
+  knowledge_article_updated: { label: 'Article updated', icon: PencilLine, tone: 'accent' },
+  knowledge_article_published: { label: 'Article published', icon: Eye, tone: 'success' },
+  knowledge_article_unpublished: { label: 'Article unpublished', icon: EyeOff, tone: 'muted' },
+  knowledge_article_enabled: { label: 'Article enabled', icon: ToggleRight, tone: 'success' },
+  knowledge_article_disabled: { label: 'Article disabled', icon: ToggleLeft, tone: 'warning' },
+  knowledge_article_featured: { label: 'Article featured', icon: Star, tone: 'success' },
+  knowledge_article_unfeatured: { label: 'Article unfeatured', icon: Star, tone: 'muted' },
+  knowledge_article_archived: { label: 'Article archived', icon: Archive, tone: 'warning' },
+  knowledge_article_restored: { label: 'Article restored', icon: ArchiveRestore, tone: 'success' },
+  knowledge_article_deleted: { label: 'Article permanently deleted', icon: Trash2, tone: 'danger' },
+  knowledge_category_created: { label: 'Knowledge category created', icon: Layers, tone: 'success' },
+  knowledge_category_updated: { label: 'Knowledge category updated', icon: PencilLine, tone: 'accent' },
+  knowledge_category_deleted: { label: 'Knowledge category deleted', icon: Trash2, tone: 'danger' },
 };
 
 const UPLOAD_ICON: Record<string, LucideIcon> = { image: ImageIcon, video: Video, document: FileText };

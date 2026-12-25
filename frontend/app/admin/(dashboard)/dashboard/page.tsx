@@ -37,6 +37,7 @@ import { RecentUsers } from '@/components/admin/dashboard/RecentUsers';
 import { Distribution } from '@/components/admin/dashboard/Distribution';
 import { RecentActivity } from '@/components/admin/dashboard/RecentActivity';
 import { PendingReviews } from '@/components/admin/dashboard/PendingReviews';
+import { KnowledgeStatCards } from '@/components/admin/knowledge/KnowledgeStatCards';
 import { ADMIN_REVIEW_STATS_KEY } from '@/components/reviews/admin/AdminReviewsView';
 import { formatBytes } from '@/utils/format';
 import { CoursesSummaryCard } from '@/components/admin/courses/CoursesSummaryCard';
@@ -207,6 +208,9 @@ export default function AdminDashboardPage() {
         <CoursesSummaryCard />
         <ClassCardsPreview />
       </section>
+
+      {/* Knowledge Hub (articles at /history): each figure opens the list on its tab. */}
+      <KnowledgeStatCards title="Knowledge Hub" />
 
       {/* User activity — every figure is counted in the database; "today" is the admin's own day. */}
       <section aria-labelledby="user-activity-heading" className="flex flex-col gap-3">

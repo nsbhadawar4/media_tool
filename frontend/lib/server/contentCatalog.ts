@@ -136,3 +136,11 @@ export const getPublicManualCourses = cache((slug: string, subject: string) =>
 export const getPublicManualCourse = cache((slug: string, subject: string, course: string) =>
   readPublic<import('@/lib/api/manualCourses').PublicManualCourse>(`manual course ${course} of ${subject} in ${slug}`, (c) => c.manualCourse(slug, subject, course)),
 );
+
+/** The Knowledge Hub page (/history): enabled categories, the featured row and one page of articles. */
+export const getPublicKnowledge = cache((search = '') =>
+  readPublic<import('@/lib/api/knowledge').PublicKnowledgeHub>(`knowledge hub${search ? ` (${search})` : ''}`, (c) => c.knowledge(queryOf(search))),
+);
+
+/** One public Knowledge Hub article, with related ones. */
+export const getPublicArticle = cache((slug: string) => readPublic<import('@/lib/api/knowledge').PublicKnowledgeArticle>(`knowledge article ${slug}`, (c) => c.article(slug)));

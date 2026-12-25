@@ -10,6 +10,11 @@ import {
   GraduationCap,
   HardDrive,
   Image as ImageIcon,
+  Archive as ArchiveIcon,
+  FilePlus2,
+  FilePen,
+  Landmark,
+  Send,
   LayoutDashboard,
   LayoutTemplate,
   Library,
@@ -129,6 +134,19 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: '/admin/archive', label: 'Archive', icon: Archive },
       { href: '/admin/trash', label: 'Trash / Deleted', icon: Trash2 },
+    ],
+  },
+  {
+    // Knowledge Hub: articles (history, general knowledge, science, music…) shown to visitors at
+    // /history, and their categories. Each tab of the list is its own page, so these light up alone.
+    label: 'Knowledge Hub',
+    items: [
+      { href: '/admin/knowledge', label: 'All Articles', icon: Landmark, exact: true },
+      { href: '/admin/knowledge/new', label: 'Add Article', icon: FilePlus2 },
+      { href: '/admin/knowledge/published', label: 'Published', icon: Send },
+      { href: '/admin/knowledge/drafts', label: 'Drafts', icon: FilePen },
+      { href: '/admin/knowledge/archived', label: 'Archived', icon: ArchiveIcon },
+      { href: '/admin/knowledge/categories', label: 'Categories', icon: FolderTree },
     ],
   },
   {

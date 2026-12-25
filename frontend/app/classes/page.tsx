@@ -6,11 +6,6 @@ import { isSectionOn } from '@/lib/content/sections';
 import { classCards } from '@/lib/content/learnPaths';
 import { siteMetadataBase } from '@/lib/site';
 
-/**
- * /classes — every visible class from Manage Courses, as the same cards as the home page. Where
- * "All classes" leads from a class page, for visitors and signed-in users alike (the home page
- * itself sends a signed-in user on to their dashboard).
- */
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {

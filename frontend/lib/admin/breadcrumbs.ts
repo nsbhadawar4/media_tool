@@ -64,6 +64,13 @@ export function adminCrumbs(pathname: string): Crumb[] {
       crumbs.push({ label, href: i === 2 && parts[3] ? `${href}/edit` : href });
       continue;
     }
+    // Knowledge Hub: its list tabs, Add Article, Categories, and one article's Edit / Preview.
+    if (parts[1] === 'knowledge') {
+      const KNOWLEDGE: Record<string, string> = { new: 'Add Article', published: 'Published', drafts: 'Drafts', disabled: 'Disabled', archived: 'Archived', featured: 'Featured', categories: 'Categories', edit: 'Edit', preview: 'Preview' };
+      const label = i === 1 ? 'Knowledge Hub' : (KNOWLEDGE[segment] ?? 'Article');
+      crumbs.push({ label, href: i === 2 && parts[3] && !KNOWLEDGE[segment] ? `${href}/edit` : href });
+      continue;
+    }
     // /admin/content/dashboard manages the users' dashboard, not this one.
     const label = parts[i - 1] === 'content' && segment === 'dashboard' ? 'User dashboard' : LABELS[segment];
     crumbs.push({ label: label ?? DETAIL[parts[i - 1]] ?? 'Details', href });
