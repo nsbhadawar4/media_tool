@@ -29,6 +29,8 @@ interface AuthContextValue {
    */
   sessionError: 'rejected' | 'unreachable' | null;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile>;
+  /** Sign-in from /admin/login; the server refuses anything but an administrator account. */
+  adminLogin: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile>;
   signup: (input: SignupInput) => Promise<UserProfile>;
   /** Final step of mobile signup: the backend creates the account and signs it in. */
   verifyMobileSignup: (input: MobileSignupVerifyInput) => Promise<UserProfile>;
@@ -118,6 +120,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data;
   }, [setUser]);
 
+  const adminLogin = useCallback(async (email: string, password: string, rememberMe = false) => {
+    const { data } = await authApi.adminLogin(email, password, rememberMe);
+    setUser(data);
+    setHasChecked(true);
+    setSessionError(null);
+    return data;
+  }, [setUser]);
+
   /** The backend signs the new account in (session cookie) as part of signup. */
   const signup = useCallback(async (input: SignupInput) => {
     const { data } = await authApi.signup(input);
@@ -184,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       sessionError,
       login,
+      adminLogin,
       signup,
       verifyMobileSignup,
       loginWithMobile,
@@ -193,7 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refresh,
     }),
-    [user, isLoading, sessionError, login, signup, verifyMobileSignup, loginWithMobile, loginWithGoogle, completeOnboarding, resetPassword, logout, refresh],
+    [user, isLoading, sessionError, login, adminLogin, signup, verifyMobileSignup, loginWithMobile, loginWithGoogle, completeOnboarding, resetPassword, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

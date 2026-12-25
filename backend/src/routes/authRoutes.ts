@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   signup,
   login,
+  adminLogin,
   logout,
   me,
   updateProfile,
@@ -52,6 +53,8 @@ const router = Router();
 
 router.post('/signup', signupRateLimiter, validate({ body: signupSchema }), signup);
 router.post('/login', loginRateLimiter, loginAccountRateLimiter, validate({ body: loginSchema }), login);
+// The admin panel's own sign-in page: same password check, administrator accounts only.
+router.post('/admin/login', loginRateLimiter, loginAccountRateLimiter, validate({ body: loginSchema }), adminLogin);
 
 // Mobile-number signup (OTP-verified) and login. All public; see phoneSignupService.
 router.get('/signup/mobile/config', mobileSignupConfig);

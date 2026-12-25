@@ -20,7 +20,10 @@ import { LOGIN_PATH } from './routes';
 export const SESSION_ENDED_PARAM = 'session';
 export const SESSION_ENDED_VALUE = 'expired';
 
-/** Sign-in URL to send someone to once the server has rejected their session. */
-export function sessionEndedUrl(): string {
-  return `${LOGIN_PATH}?${SESSION_ENDED_PARAM}=${SESSION_ENDED_VALUE}`;
+/**
+ * Sign-in URL to send someone to once the server has rejected their session: the public sign-in
+ * page by default, or the admin one (ADMIN_LOGIN_PATH) from inside the admin panel.
+ */
+export function sessionEndedUrl(loginPath: string = LOGIN_PATH): string {
+  return `${loginPath}?${SESSION_ENDED_PARAM}=${SESSION_ENDED_VALUE}`;
 }

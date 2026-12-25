@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { homePathForRole, isPublicPath, postLoginPath, roleHintFromToken, showsSignInToSwitchAccount } from '../lib/auth/routes';
+import { homePathForRole, isPublicPath, loginPathFor, postLoginPath, roleHintFromToken, showsSignInToSwitchAccount } from '../lib/auth/routes';
 import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, liveNavItems } from '../components/admin/navItems';
 import { adminCrumbs, userCrumbs } from '../lib/admin/breadcrumbs';
 
@@ -118,14 +118,40 @@ test('signed in, the home page header drops Login and Get Started (the account m
 });
 
 test('signed in with a normal account, the admin sign-in form is reachable (to switch accounts)', () => {
-  // The bug: a normal session bounced /login straight back to /dashboard, so the admin account
-  // could never be signed in to without finding "sign out" first.
-  assert.equal(showsSignInToSwitchAccount('/login', '/admin/dashboard', 'user'), true);
-  assert.equal(showsSignInToSwitchAccount('/login', '/admin/users', null), true, 'unreadable token: still allowed to sign in');
-  assert.equal(showsSignInToSwitchAccount('/login', '/admin/dashboard', 'admin'), false, 'already an admin: straight in');
-  assert.equal(showsSignInToSwitchAccount('/login', '/dashboard', 'user'), false);
-  assert.equal(showsSignInToSwitchAccount('/login', null, 'user'), false);
-  assert.equal(showsSignInToSwitchAccount('/signup', '/admin/dashboard', 'user'), false);
+  // A normal session must not bounce /admin/login back to /dashboard, or the administrator
+  // account could never be signed in to without finding "sign out" first.
+  assert.equal(showsSignInToSwitchAccount('/admin/login', 'user'), true);
+  assert.equal(showsSignInToSwitchAccount('/admin/login', null), true, 'unreadable token: still allowed to sign in');
+  assert.equal(showsSignInToSwitchAccount('/admin/login', 'admin'), false, 'already an admin: straight in');
+  assert.equal(showsSignInToSwitchAccount('/login', 'user'), false, 'the public page is not the admin sign-in');
+  assert.equal(showsSignInToSwitchAccount('/signup', 'user'), false);
+});
+
+test('the admin panel has its own sign-in page; the rest of the app uses the public one', async () => {
+  const { NextRequest } = await import('next/server');
+  const { proxy } = await import('../proxy');
+  assert.equal(loginPathFor('/admin/users'), '/admin/login');
+  assert.equal(loginPathFor('/dashboard'), '/login');
+  assert.equal(isPublicPath('/admin/login'), true, 'the admin sign-in page needs no session check');
+
+  const admin = new URL(proxy(new NextRequest('https://app.example.com/admin/users')).headers.get('location')!);
+  assert.equal(admin.pathname, '/admin/login');
+  assert.equal(admin.searchParams.get('from'), '/admin/users');
+  const user = new URL(proxy(new NextRequest('https://app.example.com/media')).headers.get('location')!);
+  assert.equal(user.pathname, '/login');
+
+  // The admin sign-in page itself is never gated.
+  assert.equal(proxy(new NextRequest('https://app.example.com/admin/login')).headers.get('location'), null);
+
+  // Signed in: an admin skips both sign-in pages; a normal account skips /login but may open
+  // /admin/login to switch accounts.
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const cookie = (role: string) => ({ headers: { cookie: `mt_session=${b64({ alg: 'none' })}.${b64({ sub: '1', role })}.sig` } });
+  const at = (path: string, role: string) => proxy(new NextRequest(`https://app.example.com${path}`, cookie(role))).headers.get('location');
+  assert.equal(new URL(at('/admin/login', 'admin')!).pathname, '/admin/dashboard');
+  assert.equal(new URL(at('/login', 'admin')!).pathname, '/admin/dashboard');
+  assert.equal(new URL(at('/login', 'user')!).pathname, '/dashboard');
+  assert.equal(at('/admin/login', 'user'), null);
 });
 
 test('admin and user navigation stay separate; the admin panel links every management page', () => {

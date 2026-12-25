@@ -1,23 +1,46 @@
-import { redirect } from 'next/navigation';
-import { LOGIN_PATH } from '@/lib/auth/routes';
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import { AdminLoginForm } from '@/components/auth/AdminLoginForm';
+import { AuthShell } from '@/components/auth/AuthShell';
+import { PasswordResetSuccessNotice } from '@/components/auth/PasswordResetSuccessNotice';
+import { SessionExpiredNotice } from '@/components/auth/SessionExpiredNotice';
+
+export const metadata: Metadata = {
+  title: 'Admin sign in — media_tool',
+  robots: { index: false, follow: false },
+};
 
 /**
- * Kept so links and bookmarks to the old admin sign-in still work. There is one sign-in
- * page now (/login); an administrator's role, not the form, sends them to /admin/dashboard.
+ * The admin panel's own sign-in page. Administrators sign in here and land in /admin; normal
+ * accounts use /login and land in their own library. The backend enforces the split
+ * (POST /api/auth/admin/login accepts administrators only, /api/auth/login refuses them), so
+ * each page can only ever open its own area.
  *
- * The query string is carried across, which matters for `?from=` and `?session=expired`.
+ * A signed-out visit to any /admin page is sent here by proxy.ts. An administrator who is
+ * already signed in never sees it; someone signed in with a normal account does, so they can
+ * switch to the administrator account.
  */
-export default async function AdminLoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(await searchParams)) {
-    if (typeof value === 'string') params.set(key, value);
-    else if (Array.isArray(value)) for (const item of value) params.append(key, item);
-  }
-
-  const query = params.toString();
-  redirect(query ? `${LOGIN_PATH}?${query}` : LOGIN_PATH);
+export default function AdminLoginPage() {
+  return (
+    <AuthShell
+      eyebrow="Administration"
+      title="Manage"
+      highlight="media_tool"
+      description="Sign in with an administrator account to manage users, classes, courses, content and site settings."
+      image="/images/hero/study.jpg"
+      points={['Users, plans and account activity', 'Classes, courses and learning content', 'Reviews, appearance and site settings']}
+    >
+      <div className="w-full max-w-sm">
+        <Suspense fallback={null}>
+          <PasswordResetSuccessNotice />
+        </Suspense>
+        <Suspense fallback={null}>
+          <SessionExpiredNotice />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AdminLoginForm />
+        </Suspense>
+      </div>
+    </AuthShell>
+  );
 }

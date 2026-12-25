@@ -141,7 +141,7 @@ test('choosing a plan needs a session, the account comes from it, and admins hav
 
   const admin = await cookieFor('admin@example.com', 'admin');
   assert.equal((await choose(admin.cookie, { plan: 'free' })).status, 403);
-  const adminLogin = await (await call('POST', '/api/auth/login', { email: 'admin@example.com', password: PASSWORD })).json();
+  const adminLogin = await (await call('POST', '/api/auth/admin/login', { email: 'admin@example.com', password: PASSWORD })).json();
   assert.equal(adminLogin.data.onboardingRequired, false, 'admins never see pricing onboarding');
 });
 

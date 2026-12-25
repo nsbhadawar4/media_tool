@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_ENDED_PARAM, SESSION_ENDED_VALUE } from '@/lib/auth/session';
-import { LOGIN_PATH, homePathForRole, roleHintFromToken, showsSignInToSwitchAccount } from '@/lib/auth/routes';
+import { ADMIN_LOGIN_PATH, LOGIN_PATH, homePathForRole, loginPathFor, roleHintFromToken, showsSignInToSwitchAccount } from '@/lib/auth/routes';
 
 const SESSION_COOKIE_NAME = process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME ?? 'mt_session';
 
@@ -27,16 +27,17 @@ const PROTECTED_PREFIXES = [
 ];
 
 /**
- * Reached only while signed out; a live session is sent on to its own area instead.
+ * Reached only while signed out; a live session is sent on to its own area instead (except an
+ * administrator switching from a normal session — see showsSignInToSwitchAccount).
  *
  * The home page (`/`) is deliberately not here: it is the public website and opens for everyone,
  * visitors, signed-in users and administrators alike. For a signed-in viewer its header swaps
  * Login and Get Started for a Dashboard / Admin panel button (components/marketing/nav.ts).
  *
- * `/admin/login` is a legacy address that forwards to /login, listed so a signed-in visitor
- * skips that hop.
+ * Two sign-in pages: /login for normal accounts and /admin/login for administrators. Each is
+ * refused to the other's accounts by the backend, not just by this redirect.
  */
-const AUTH_PAGES = [LOGIN_PATH, '/signup', '/admin/login'];
+const AUTH_PAGES = [LOGIN_PATH, '/signup', ADMIN_LOGIN_PATH];
 
 /**
  * Fast, optimistic redirect based on cookie *presence* — it never verifies the JWT signature
@@ -58,8 +59,8 @@ export function proxy(request: NextRequest) {
     !isAuthPage && PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
   if (isProtected && !hasSessionCookie) {
-    // One sign-in page for both areas; the role decides where it lands afterwards.
-    const loginUrl = new URL(LOGIN_PATH, request.url);
+    // The admin panel has its own sign-in page; everything else uses the public one.
+    const loginUrl = new URL(loginPathFor(pathname), request.url);
     loginUrl.searchParams.set('from', pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -85,13 +86,12 @@ export function proxy(request: NextRequest) {
     const roleHint = roleHintFromToken(sessionToken);
 
     /**
-     * Switching to the administrator account. Someone signed in with a normal account who
-     * asks to sign in for the admin panel (/login?from=/admin/…) gets the sign-in form rather
-     * than a bounce back to their own dashboard — otherwise there is no way to reach the
-     * admin sign-in without finding "sign out" first. Showing a public form grants nothing:
-     * signing in replaces the session, and the server decides the role.
+     * Switching to the administrator account. Someone signed in with a normal account who opens
+     * /admin/login gets the admin sign-in form rather than a bounce back to their own dashboard —
+     * otherwise there is no way to reach it without finding "sign out" first. Showing the form
+     * grants nothing: signing in replaces the session, and the server accepts only admins there.
      */
-    if (showsSignInToSwitchAccount(pathname, request.nextUrl.searchParams.get('from'), roleHint)) {
+    if (showsSignInToSwitchAccount(pathname, roleHint)) {
       return NextResponse.next();
     }
 

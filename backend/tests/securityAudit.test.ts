@@ -92,6 +92,7 @@ const MOUNTS: ReadonlyArray<[string, Router]> = [
 const PUBLIC_ENDPOINTS = new Set([
   'POST /api/auth/signup',
   'POST /api/auth/login',
+  'POST /api/auth/admin/login',
   'POST /api/auth/forgot-password',
   'POST /api/auth/verify-otp',
   'POST /api/auth/reset-password',

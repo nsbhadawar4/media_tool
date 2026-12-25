@@ -85,6 +85,46 @@ async function logOnboardingStarted(req: Request, user: IUser): Promise<void> {
   });
 }
 
+/**
+ * Which sign-in page a password login came through. Administrators have their own page
+ * (/admin/login → POST /api/auth/admin/login) and normal accounts the public one, and each
+ * refuses the other's accounts.
+ */
+type LoginPortal = 'user' | 'admin';
+
+const WRONG_PORTAL: Record<LoginPortal, { message: string; code: string }> = {
+  user: { message: 'Administrator accounts sign in on the admin login page.', code: 'USE_ADMIN_LOGIN' },
+  admin: { message: 'This account is not an administrator. Use the regular sign-in page.', code: 'NOT_AN_ADMIN' },
+};
+
+/**
+ * Refuses an account on the other portal's sign-in. Called only *after* the password matched,
+ * so the message reveals nothing a stranger could use: whoever sees it already knows the
+ * password. No session is started and nothing is recorded as a sign-in.
+ */
+async function assertLoginPortal(
+  req: Request,
+  user: IUser,
+  portal: LoginPortal,
+  authProvider: 'email' | 'mobile',
+  identifier: string | null,
+): Promise<void> {
+  const isAdmin = user.role === 'admin';
+  if (isAdmin === (portal === 'admin')) return;
+  await logActivity(req, {
+    action: 'login_failed',
+    targetType: 'auth',
+    message: `Refused ${portal === 'admin' ? 'admin' : 'regular'} sign-in for ${accountLabel(user)}: wrong sign-in page`,
+    status: 'failure',
+    authProvider,
+    subjectUserId: user._id,
+    subjectIdentifier: identifier,
+    metadata: { reason: portal === 'admin' ? 'not_admin' : 'admin_on_user_login' },
+  });
+  const refusal = WRONG_PORTAL[portal];
+  throw new AppError(refusal.message, 403, undefined, refusal.code);
+}
+
 async function recordSignIn(req: Request, user: IUser): Promise<void> {
   user.lastLoginAt = new Date();
   user.lastActiveAt = user.lastLoginAt;
@@ -133,7 +173,11 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, toPublicUser(user), 201, undefined, 'Account created');
 });
 
-export const login = asyncHandler(async (req: Request, res: Response) => {
+/**
+ * Email + password sign-in, for one portal: `login` (normal accounts, /login) and `adminLogin`
+ * (administrators, /admin/login) are the same check with a different role allowed through.
+ */
+const passwordLogin = (portal: LoginPortal) => asyncHandler(async (req: Request, res: Response) => {
   const { email, password, rememberMe } = req.body as LoginInput;
 
   const user = await User.findOne({ email }).select('+passwordHash');
@@ -156,13 +200,15 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw AppError.unauthorized('Invalid email or password');
   }
 
+  await assertLoginPortal(req, user, portal, 'email', email);
+
   startSession(res, user, rememberMe);
   await recordSignIn(req, user);
 
   await logActivity(req, {
     action: 'login',
     targetType: 'auth',
-    message: `${user.email} logged in`,
+    message: portal === 'admin' ? `${user.email} logged in to the admin panel` : `${user.email} logged in`,
     authProvider: 'email',
     actor: actorOf(user),
     subjectIdentifier: user.email ?? null,
@@ -170,6 +216,11 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 
   sendSuccess(res, toPublicUser(user), 200, undefined, 'Logged in');
 });
+
+/** The public sign-in page (/login): normal accounts only. */
+export const login = passwordLogin('user');
+/** The admin sign-in page (/admin/login): administrator accounts only. */
+export const adminLogin = passwordLogin('admin');
 
 /**
  * Ends this session on the server as well as in the browser: its id is recorded as revoked, so
@@ -569,7 +620,7 @@ export const verifyMobileSignup = asyncHandler(async (req: Request, res: Respons
   sendSuccess(res, toPublicUser(user), 201, undefined, 'Account created');
 });
 
-/** Password login for accounts identified by a verified mobile number. Mirrors `login`. */
+/** Password login for accounts identified by a verified mobile number. Mirrors `login` (normal accounts only). */
 export const loginWithMobile = asyncHandler(async (req: Request, res: Response) => {
   const { country, mobile, password, rememberMe } = req.body as MobileLoginInput;
   const phone = normalizePhone(country, mobile);
@@ -591,6 +642,9 @@ export const loginWithMobile = asyncHandler(async (req: Request, res: Response) 
     });
     throw AppError.unauthorized('Invalid mobile number or password');
   }
+
+  // Mobile sign-in is on the public page only; administrators use /admin/login.
+  await assertLoginPortal(req, user, 'user', 'mobile', phone?.e164 ?? null);
 
   startSession(res, user, rememberMe);
   await recordSignIn(req, user);

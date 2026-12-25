@@ -7,7 +7,7 @@ import { useNavigationRouter } from '@/lib/navigation/progress';
 import { Lock, Mail, Smartphone } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { ApiError } from '@/lib/api/client';
-import { postLoginPath } from '@/lib/auth/routes';
+import { ADMIN_LOGIN_PATH, postLoginPath } from '@/lib/auth/routes';
 import { DEFAULT_COUNTRY } from '@/lib/phone/countries';
 import { AuthField } from './AuthField';
 import { AuthTabs } from './AuthTabs';
@@ -15,6 +15,7 @@ import { PhoneField } from './PhoneField';
 import { AuthDivider, GoogleSignInButton } from './GoogleSignInButton';
 import { AuthCard, authLinkClass } from './AuthCard';
 import { FormAlert, SubmitButton } from './FormFeedback';
+import { LoginPortalSwitch } from './LoginPortalSwitch';
 
 const TABS = [
   { value: 'email' as const, label: 'Email', icon: <Mail className="h-4 w-4" /> },
@@ -22,9 +23,9 @@ const TABS = [
 ];
 
 /**
- * The single sign-in form. Where a successful sign-in lands is decided by the account's role
- * (admin → /admin/dashboard, user → /dashboard) — that choice grants nothing on its own: the
- * admin layout re-checks the role, and the backend's requireAdmin refuses non-admins anyway.
+ * The public sign-in form, for normal accounts: a successful sign-in lands in the user's own
+ * library (/dashboard). Administrators have their own page (/admin/login, AdminLoginForm); the
+ * backend refuses an administrator account here and the error links them to it.
  *
  * Two ways to identify the account: email (unchanged), or the verified mobile number of an
  * account created by mobile signup. Either way it is the same password check and session.
@@ -43,10 +44,13 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when an administrator account was used here: the error then links to the admin page.
+  const [useAdminLogin, setUseAdminLogin] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    setUseAdminLogin(false);
     setIsSubmitting(true);
     try {
       const user =
@@ -58,6 +62,7 @@ export function LoginForm() {
       router.replace(postLoginPath(user.role, searchParams.get('from'), user.onboardingRequired));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+      setUseAdminLogin(err instanceof ApiError && err.code === 'USE_ADMIN_LOGIN');
     } finally {
       setIsSubmitting(false);
     }
@@ -76,7 +81,11 @@ export function LoginForm() {
         </>
       }
     >
-      <div className="mt-6 flex flex-col gap-4">
+      <div className="mt-6">
+        <LoginPortalSwitch current="user" />
+      </div>
+
+      <div className="mt-5 flex flex-col gap-4">
         <GoogleSignInButton from={searchParams.get('from')} />
         <AuthDivider label="or sign in with" />
       </div>
@@ -150,7 +159,21 @@ export function LoginForm() {
           )}
         </div>
 
-        <FormAlert>{error}</FormAlert>
+        <FormAlert>
+          {error && (
+            <>
+              {error}
+              {useAdminLogin && (
+                <>
+                  {' '}
+                  <Link href={ADMIN_LOGIN_PATH} className="font-semibold underline">
+                    Go to admin sign-in
+                  </Link>
+                </>
+              )}
+            </>
+          )}
+        </FormAlert>
 
         <SubmitButton busy={isSubmitting} done={signedIn} idle="Sign in" busyLabel="Signing in…" doneLabel="Signed in" className="mt-1" />
       </form>

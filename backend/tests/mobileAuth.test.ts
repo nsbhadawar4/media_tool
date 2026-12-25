@@ -78,6 +78,14 @@ test('wrong password, unknown number and suspended account all get the same refu
   assert.deepEqual(msgs[2], msgs[0]);
 });
 
+test('an administrator cannot sign in with a mobile number: admins use the admin sign-in page', async () => {
+  await User.create({ name: 'Mobile Admin', role: 'admin', phoneE164: '+919811100009', mobile: '+91 98111 00009', phoneVerifiedAt: new Date(), passwordHash: await bcrypt.hash(PASSWORD, 4) });
+  const res = await call('/api/auth/login/mobile', { country: 'IN', mobile: '9811100009', password: PASSWORD });
+  assert.equal(res.status, 403);
+  assert.equal(res.headers.get('set-cookie'), null, 'no session');
+  assert.equal((await res.json()).error.code, 'USE_ADMIN_LOGIN');
+});
+
 test('email login is unchanged', async () => {
   const res = await call('/api/auth/login', { email: 'email.user@example.com', password: PASSWORD });
   assert.equal(res.status, 200);

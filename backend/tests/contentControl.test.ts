@@ -31,7 +31,7 @@ let user: string;
 
 async function signIn(email: string, role: 'user' | 'admin') {
   await User.create({ name: `Name of ${email}`, email, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
-  const res = await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
+  const res = await fetch(`${baseUrl}/api/auth/${role === 'admin' ? 'admin/' : ''}login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
   return (res.headers.get('set-cookie') ?? '').match(/mt_session=[^;]+/)![0];
 }
 

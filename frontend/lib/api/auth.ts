@@ -22,6 +22,9 @@ export const authApi = {
   signup: (input: SignupInput) => api.post<UserProfile>('/api/auth/signup', input),
   login: (email: string, password: string, rememberMe = false) =>
     api.post<UserProfile>('/api/auth/login', { email, password, rememberMe }),
+  /** The admin panel's own sign-in: the server accepts administrator accounts only. */
+  adminLogin: (email: string, password: string, rememberMe = false) =>
+    api.post<UserProfile>('/api/auth/admin/login', { email, password, rememberMe }),
   mobileSignupConfig: () => api.get<MobileSignupConfig>('/api/auth/signup/mobile/config'),
   startMobileSignup: (input: MobileSignupStartInput) =>
     api.post<MobileSignupStarted>('/api/auth/signup/mobile', input),

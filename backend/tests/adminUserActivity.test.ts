@@ -77,7 +77,7 @@ before(async () => {
   server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  admin = (await call('POST', '/api/auth/login', { email: 'root@example.com', password: PASSWORD })).cookie!;
+  admin = (await call('POST', '/api/auth/admin/login', { email: 'root@example.com', password: PASSWORD })).cookie!;
 });
 
 after(async () => {

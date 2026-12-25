@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * The one sign-in page, for normal users and administrators alike — the account's role
- * decides where a successful sign-in lands (see lib/auth/routes.ts), not which form was used.
+ * The public sign-in page, for normal accounts. Administrators sign in on their own page,
+ * /admin/login; the backend refuses an administrator account here.
  *
  * A visitor who still has a session never sees this: proxy.ts sends them to their own area
  * before it renders.

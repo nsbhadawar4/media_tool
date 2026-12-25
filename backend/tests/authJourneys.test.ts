@@ -192,7 +192,7 @@ test('6. existing mobile user: mobile login → dashboard', async () => {
 });
 
 test('7. admin: login → admin area, never pricing', async () => {
-  const login = await call('POST', '/api/auth/login', { email: 'admin@journey.test', password: PASSWORD });
+  const login = await call('POST', '/api/auth/admin/login', { email: 'admin@journey.test', password: PASSWORD });
   assert.equal(login.status, 200);
   assert.equal(login.data.role, 'admin');
   assert.equal(login.data.onboardingRequired, false, 'admins never see pricing onboarding');
@@ -202,6 +202,7 @@ test('7. admin: login → admin area, never pricing', async () => {
   assert.equal((await chooseFree(login.cookie!)).status, 403, 'and cannot be given a plan');
   sessions.admin = login.cookie!;
 });
+
 
 // ------------------------------------------------------------------------------------ 8: admin area
 

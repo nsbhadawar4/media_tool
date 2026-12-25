@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { Loader2, ShieldAlert, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
-import { ADMIN_HOME_PATH, LOGIN_PATH } from '@/lib/auth/routes';
+import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH } from '@/lib/auth/routes';
 import { Button } from '@/components/ui/Button';
 
 /** The marker the admin layout adds when it turns a signed-in non-admin away from /admin. */
@@ -32,7 +32,7 @@ export function AdminOnlyNotice() {
     try {
       await logout();
     } finally {
-      router.replace(`${LOGIN_PATH}?from=${encodeURIComponent(ADMIN_HOME_PATH)}`);
+      router.replace(`${ADMIN_LOGIN_PATH}?from=${encodeURIComponent(ADMIN_HOME_PATH)}`);
     }
   };
 

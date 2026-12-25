@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { sessionEndedUrl } from '@/lib/auth/session';
-import { LOGIN_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
+import { ADMIN_LOGIN_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { SessionCheckFailed } from '@/components/auth/SessionCheckFailed';
 import { AdminShell } from '@/components/admin/AdminShell';
@@ -30,7 +30,8 @@ export default function AdminAreaLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (isLoading || isUnreachable) return;
-    if (!user) router.replace(sessionError === 'rejected' ? sessionEndedUrl() : LOGIN_PATH);
+    // The admin panel's own sign-in page, not the public one.
+    if (!user) router.replace(sessionError === 'rejected' ? sessionEndedUrl(ADMIN_LOGIN_PATH) : ADMIN_LOGIN_PATH);
     // With a marker, so the dashboard can say which account is signed in and offer to switch —
     // a silent bounce reads as "the admin dashboard shows the user one".
     else if (!isAdmin) router.replace(`${USER_HOME_PATH}?notice=${ADMIN_ONLY_NOTICE}`);
