@@ -456,14 +456,25 @@ export const restoreClass = asyncHandler(async (req: Request, res: Response) => 
 const IMAGE_PREFIX = 'content/images/';
 
 /**
- * A class picture: re-encoded through sharp (so what is stored is a real image, whatever the
- * client claimed), cropped 4:3 to 1200×900 WebP, and kept in the app's storage under a random name.
+ * Re-encodes a picture through sharp (so what is stored is a real image, whatever the client claimed)
+ * to WebP at the given size, and keeps it in the app's storage under a random name, served publicly at
+ * /api/content/images/<name>. `fit: 'cover'` crops to exactly that size; 'inside' only scales down.
+ * Shared by class pictures and the Knowledge Hub.
  */
-export const uploadContentImage = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.file) throw AppError.badRequest('Choose an image to upload');
+export async function storeContentImage(
+  input: Buffer,
+  { width, height, fit }: { width: number; height: number; fit: 'cover' | 'inside' },
+): Promise<{ url: string; width: number; height: number }> {
   let webp: Buffer;
+  let info: { width: number; height: number };
   try {
-    webp = await sharp(req.file.buffer, { animated: false }).rotate().resize(1200, 900, { fit: 'cover', position: 'attention' }).webp({ quality: 80 }).toBuffer();
+    const out = await sharp(input, { animated: false })
+      .rotate()
+      .resize(width, height, fit === 'cover' ? { fit: 'cover', position: 'attention' } : { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer({ resolveWithObject: true });
+    webp = out.data;
+    info = out.info;
   } catch {
     throw AppError.badRequest('That file could not be read as an image');
   }
@@ -478,7 +489,14 @@ export const uploadContentImage = asyncHandler(async (req: Request, res: Respons
   } finally {
     await fs.unlink(temp).catch(() => {});
   }
-  sendSuccess(res, { url: `/api/content/images/${name}`, width: 1200, height: 900 }, 201, undefined, 'Image uploaded');
+  return { url: `/api/content/images/${name}`, width: info.width, height: info.height };
+}
+
+/** A class picture: cropped 4:3 to 1200×900 WebP (see storeContentImage). */
+export const uploadContentImage = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.file) throw AppError.badRequest('Choose an image to upload');
+  const stored = await storeContentImage(req.file.buffer, { width: 1200, height: 900, fit: 'cover' });
+  sendSuccess(res, stored, 201, undefined, 'Image uploaded');
 });
 
 /** Public: an uploaded content image. Named by random bytes and never changed, so cached for good. */

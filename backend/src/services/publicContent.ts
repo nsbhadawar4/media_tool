@@ -6,6 +6,8 @@ import { loadPublicChapter, loadPublicCurriculum, loadPublicSchedule, loadPublic
 import { loadPublicManualCourse, loadPublicManualCourses } from '../controllers/adminManualCourseController';
 import { classChapterParamSchema, classSubjectParamSchema, slugParamSchema } from '../validators/classValidators';
 import { publicManualCourseParamSchema, publicManualCoursesParamSchema } from '../validators/manualCourseValidators';
+import { loadPublicArticle, loadPublicKnowledge } from '../controllers/knowledgeController';
+import { publicArticleParamSchema, publicArticlesQuerySchema } from '../validators/knowledgeValidators';
 import { publicScheduleQuerySchema } from '../validators/scheduleValidators';
 
 /**
@@ -47,4 +49,8 @@ export const publicContent = {
     const p = parse(publicManualCourseParamSchema, { slug, subject, course });
     return loadPublicManualCourse(p.slug, p.subject, p.course);
   },
+  /** The Knowledge Hub page: categories, featured, and one page of articles (search / category / sort). */
+  knowledge: (q?: Record<string, string>) => loadPublicKnowledge(parse(publicArticlesQuerySchema, q ?? {})),
+  /** One public article with related ones. */
+  article: (slug: string) => loadPublicArticle(parse(publicArticleParamSchema, { slug }).slug),
 };

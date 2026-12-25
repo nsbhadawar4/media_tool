@@ -119,6 +119,9 @@ const PUBLIC_ENDPOINTS = new Set([
   // Published, visible manual courses of a public class's subject (Admin → Manual Courses).
   'GET /api/content/classes/:id/subjects/:id/manual-courses',
   'GET /api/content/classes/:id/subjects/:id/manual-courses/:id',
+  // The Knowledge Hub (/history): published, enabled articles in enabled categories only.
+  'GET /api/content/knowledge',
+  'GET /api/content/knowledge/articles/:id',
   // The site's theme rules (light / dark allowed, default): no private data.
   'GET /api/settings/appearance',
 ]);

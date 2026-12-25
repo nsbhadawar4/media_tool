@@ -7,6 +7,8 @@ import { serveContentImage } from '../controllers/adminClassController';
 import { classChapterParamSchema, classSubjectParamSchema, contentImageParamSchema, slugParamSchema } from '../validators/classValidators';
 import { publicChapter, publicClassCurriculum, publicClassSchedule, publicClassSubject } from '../controllers/adminCurriculumController';
 import { publicManualCourse, publicManualCourses } from '../controllers/adminManualCourseController';
+import { publicArticle, publicKnowledge } from '../controllers/knowledgeController';
+import { publicArticleParamSchema, publicArticlesQuerySchema } from '../validators/knowledgeValidators';
 import { publicScheduleQuerySchema } from '../validators/scheduleValidators';
 import { publicManualCourseParamSchema, publicManualCoursesParamSchema } from '../validators/manualCourseValidators';
 
@@ -27,6 +29,10 @@ router.get('/classes/:slug/subjects/:subject/chapters/:chapter', validate({ para
 // Public: that subject's published, visible manual courses, and one of them (published chapters and lessons only).
 router.get('/classes/:slug/subjects/:subject/manual-courses', validate({ params: publicManualCoursesParamSchema }), publicManualCourses);
 router.get('/classes/:slug/subjects/:subject/manual-courses/:course', validate({ params: publicManualCourseParamSchema }), publicManualCourse);
+
+// Public: the Knowledge Hub (/history) — only published, enabled articles in enabled categories.
+router.get('/knowledge', validate({ query: publicArticlesQuerySchema }), publicKnowledge);
+router.get('/knowledge/articles/:slug', validate({ params: publicArticleParamSchema }), publicArticle);
 
 // Courses are for signed-in users.
 router.get('/courses', requireAuth, validate({ query: publicCoursesQuerySchema }), listPublishedCourses);

@@ -48,6 +48,42 @@ import {
   permanentDeleteManualCourseSchema,
   updateManualCourseSchema,
 } from '../validators/manualCourseValidators';
+import {
+  archiveArticle,
+  createArticle,
+  createCategory,
+  createSuggestedCategories,
+  deleteArticle,
+  deleteCategory,
+  getArticle,
+  imageSuggestions,
+  importKnowledgeImage,
+  knowledgeStats,
+  listArticles,
+  listCategories,
+  publishArticle,
+  restoreArticle,
+  setArticleEnabled,
+  setArticleFeatured,
+  unpublishArticle,
+  updateArticle,
+  updateCategory,
+  uploadKnowledgeImage,
+} from '../controllers/knowledgeController';
+import {
+  articleEnabledSchema,
+  articleFeaturedSchema,
+  articleIdParamSchema,
+  categoryIdParamSchema,
+  createArticleSchema,
+  createCategorySchema,
+  deleteArticleSchema,
+  imageSuggestionsQuerySchema,
+  importImageSchema,
+  listArticlesQuerySchema,
+  updateArticleSchema,
+  updateCategorySchema,
+} from '../validators/knowledgeValidators';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { getAdminAppearance, updateAppearance } from '../controllers/settingsController';
 import { updateAppearanceSchema } from '../validators/settingsValidators';
@@ -264,5 +300,30 @@ router.post('/manual-courses/:id/duplicate', validate(manualId), duplicateManual
 router.post('/manual-courses/:id/restore', validate(manualId), restoreManualCourse);
 router.delete('/manual-courses/:id/permanent', validate({ ...manualId, body: permanentDeleteManualCourseSchema }), deleteManualCourseForever);
 router.delete('/manual-courses/:id', validate(manualId), trashManualCourse);
+
+// Knowledge Hub: articles (History, General Knowledge, Science, Music, …) and their categories; public at /history.
+// Fixed paths come before /:id, so "stats" or "suggested" is never read as an id.
+const articleId = { params: articleIdParamSchema };
+const categoryId = { params: categoryIdParamSchema };
+router.get('/knowledge/stats', knowledgeStats);
+router.get('/knowledge/categories', listCategories);
+router.post('/knowledge/categories', validate({ body: createCategorySchema }), createCategory);
+router.post('/knowledge/categories/suggested', createSuggestedCategories);
+router.patch('/knowledge/categories/:id', validate({ ...categoryId, body: updateCategorySchema }), updateCategory);
+router.delete('/knowledge/categories/:id', validate(categoryId), deleteCategory);
+router.get('/knowledge/image-suggestions', validate({ query: imageSuggestionsQuerySchema }), imageSuggestions);
+router.post('/knowledge/images', uploadContentImageFile, uploadKnowledgeImage);
+router.post('/knowledge/images/import', validate({ body: importImageSchema }), importKnowledgeImage);
+router.get('/knowledge/articles', validate({ query: listArticlesQuerySchema }), listArticles);
+router.post('/knowledge/articles', validate({ body: createArticleSchema }), createArticle);
+router.get('/knowledge/articles/:id', validate(articleId), getArticle);
+router.patch('/knowledge/articles/:id', validate({ ...articleId, body: updateArticleSchema }), updateArticle);
+router.post('/knowledge/articles/:id/publish', validate(articleId), publishArticle);
+router.post('/knowledge/articles/:id/unpublish', validate(articleId), unpublishArticle);
+router.post('/knowledge/articles/:id/archive', validate(articleId), archiveArticle);
+router.post('/knowledge/articles/:id/restore', validate(articleId), restoreArticle);
+router.patch('/knowledge/articles/:id/enabled', validate({ ...articleId, body: articleEnabledSchema }), setArticleEnabled);
+router.patch('/knowledge/articles/:id/featured', validate({ ...articleId, body: articleFeaturedSchema }), setArticleFeatured);
+router.delete('/knowledge/articles/:id', validate({ ...articleId, body: deleteArticleSchema }), deleteArticle);
 
 export default router;
