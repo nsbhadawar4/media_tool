@@ -16,6 +16,8 @@ export interface ImageSuggestion {
   title: string;
   /** Small preview for the picker. */
   thumbnailUrl: string;
+  /** The same preview in several sizes (an <img srcset>), so it is sharp on every screen. May be empty. */
+  thumbnailSrcSet?: string;
   /** The picture to keep (a large rendition, downloaded and optimised by the server on selection). */
   imageUrl: string;
   width: number;
@@ -108,7 +110,7 @@ export function keywords(text: string): string[] {
 }
 
 /** The same word, or two forms of one ("india" / "indian", "bombing" / "bombings"). */
-function sameWord(a: string, b: string): boolean {
+export function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   return short.length >= 4 && long.length - short.length <= 4 && long.startsWith(short);
@@ -121,17 +123,36 @@ export function coverage(wanted: string[], text: string): number {
   return wanted.filter((w) => words.some((x) => sameWord(w, x))).length / wanted.length;
 }
 
+/** Words many subjects share: alone they don't say which battle, war or discovery is meant. */
+const COMMON_WORDS = new Set(
+  'ancient attack attacks battle battles bombing bombings civil discover discovered discoveries discovery dynasty emperor empire famous fight first freedom great historical independence invasion invent invented invention king kingdom massacre modern movement old partition queen rebellion revolt revolution rise second siege third treaty war wars world'.split(' '),
+);
+
+/** The words that single the subject out ("Battle of Panipat" → panipat); all of them when none does. */
+export function specificWords(words: string[]): string[] {
+  const specific = words.filter((w) => !COMMON_WORDS.has(w));
+  return specific.length ? specific : words;
+}
+
 /** Pictures that are about a page rather than its subject: icons, logos, maps of dialects, signatures… */
-const NOT_A_COVER = /\b(icon|logo|signature|symbol|wikiquote|wiktionary|commons|ambox|edit-clear|question book|padlock)\b/i;
+const NOT_A_COVER = /\b(icon|logo|signature|symbol|coat of arms|wikiquote|wiktionary|commons|ambox|edit-clear|question book|padlock)\b/i;
 /** Wartime propaganda with slurs in its name is never suggested. */
 const OFFENSIVE = /\b(japs?|nigg\w*|coons?)\b/i;
 /** About the subject, but seldom what a cover should show: ranked below photographs and paintings. */
-const DOCUMENT = /(map|atlas|chart|diagram|(?<!photo)graph|leaflet|letter|document|telegram|memorandum|newspaper|strike ?order|radius|casualties|renunciation|poster|animation|animated)(?![a-z])/i;
+const DOCUMENT = /(flag of|map|atlas|chart|diagram|(?<!photo)graph|leaflet|letter|document|telegram|memorandum|newspaper|strike ?order|radius|casualties|renunciation|poster|animation|animated)(?![a-z])/i;
 /** Pictures of injuries are part of the record, not of a list to pick a cover from. */
 const GRAPHIC = /\b(corpses?|burned|burns|incinerated|victims?|wounds)\b/i;
 /** What a picture shows is said first; a long caption may go on to compare it with something else. */
 const CAPTION_START = 110;
 const fileName = (title: string) => title.replace(/^File:/i, '').replace(/_/g, ' ').trim();
+
+/** Address, size, author and licence of a file. */
+const FILE_DETAILS = {
+  prop: 'imageinfo',
+  iiprop: 'url|size|mime|extmetadata',
+  iiurlwidth: '1600',
+  iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl|ObjectName',
+};
 
 /**
  * Pictures from Wikimedia Commons, chosen for relevance rather than by a file-name search alone:
@@ -183,10 +204,10 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
     return (body.items ?? []).filter((i) => i.type === 'image' && i.title).map((i) => ({ name: fileName(i.title!.replace(/^[^:]+:/, 'File:')), caption: (i.caption?.text ?? '').slice(0, CAPTION_START) }));
   }
 
-  /** Commons' own file search. No filetype: filter — popular titles make that query time out. */
-  private async files(query: string, signal?: AbortSignal): Promise<string[]> {
-    const body = await this.api<{ query?: { search?: Array<{ title: string }> } }>(this.commons, { list: 'search', srsearch: query, srnamespace: '6', srlimit: '20', srprop: '' }, signal);
-    return (body.query?.search ?? []).map((r) => fileName(r.title));
+  /** Commons' own file search, details included. No filetype: filter — popular titles make that query time out. */
+  private async files(query: string, signal?: AbortSignal): Promise<CommonsPage[]> {
+    const body = await this.api<{ query?: { pages?: CommonsPage[] } }>(this.commons, { generator: 'search', gsrsearch: query, gsrnamespace: '6', gsrlimit: '40', ...FILE_DETAILS }, signal);
+    return [...(body.query?.pages ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   }
 
   /** Address, size, author and licence of named files (at most 50 — the API's own limit). */
@@ -195,10 +216,7 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
       this.commons,
       {
         titles: names.map((n) => `File:${n}`).join('|'),
-        prop: 'imageinfo',
-        iiprop: 'url|size|mime|extmetadata',
-        iiurlwidth: '1600',
-        iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl|ObjectName',
+        ...FILE_DETAILS,
       },
       signal,
     );
@@ -207,70 +225,75 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
 
   async search(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
     const wanted = keywords(query);
+    const specific = specificWords(wanted);
+    const about = (text: string) => coverage(specific, text) > 0;
     const host = /\p{Script=Devanagari}/u.test(query) ? 'hi.wikipedia.org' : 'en.wikipedia.org';
     const scores = new Map<string, number>();
+    const details = new Map<string, CommonsPage>();
     const add = (name: string, score: number, caption = '') => {
       if (!name || NOT_A_COVER.test(name) || OFFENSIVE.test(name) || !/\.(jpe?g|png|webp|gif)$/i.test(name)) return;
+      if (GRAPHIC.test(`${name} ${caption}`) && !GRAPHIC.test(query)) return;
       // A recent event's snapshot (a 2024 flower show) is not what an article about the past is after.
       const recentYear = name.match(/\b20[0-3]\d\b/)?.[0];
-      const ranked = score - (GRAPHIC.test(`${name} ${caption}`) ? 90 : DOCUMENT.test(`${name} ${caption}`) ? 45 : 0) - (recentYear && !query.includes(recentYear) ? 25 : 0);
+      const ranked = score - (DOCUMENT.test(`${name} ${caption}`) ? 45 : 0) - (recentYear && !query.includes(recentYear) ? 25 : 0);
       if (ranked > (scores.get(name) ?? -Infinity)) scores.set(name, ranked);
     };
+    // Some candidates turn out too small or the wrong kind of file: gather a few to spare.
+    const enough = () => scores.size >= limit + 6;
 
     const fromArticles = async () => {
       const found = await this.articles(host, query, signal);
-      const related = found.map((a) => ({ ...a, match: coverage(wanted, a.title) }));
+      // Sharing only a common word ("Battle of Plassey" for "Battle of Panipat") is not a match.
+      const related = found.map((a) => ({ ...a, match: about(a.title) ? coverage(wanted, a.title) : 0 }));
       // The article the title is about: the best match among the first results.
       const best = related.slice(0, 4).reduce<(typeof related)[number] | null>((top, a) => (a.match >= 0.5 && a.match > (top?.match ?? 0) ? a : top), null);
       related.forEach((a, i) => a.pageimage && a.match >= 0.5 && add(fileName(a.pageimage), (a === best ? 100 : 45 - i * 3) + a.match * 20));
-      if (best) {
-        // A picture whose name or caption says everything the title does beats one that merely comes early
-        // (an article on a long struggle opens with its beginnings, not with the day it was won).
-        const says = (p: { name: string; caption: string }) => coverage(wanted, `${p.name} ${p.caption}`);
-        const pictures = await this.articlePictures(host, best.title, signal);
-        pictures.forEach((p, i) => add(p.name, 60 - Math.min(i, 10) * 2 + says(p) * 45 + (says(p) === 1 ? 10 : 0), p.caption));
-        // Too few of those: a second article wholly about the title may have them.
-        const second = related.find((a) => a !== best && a.match === 1 && a.pageimage);
-        if (second && pictures.filter((p) => says(p) === 1).length < limit - 1) {
-          const others = await this.articlePictures(host, second.title, signal).catch(() => []);
-          others.filter((p) => says(p) === 1).forEach((p, i) => add(p.name, 88 - i * 3, p.caption));
-        }
+      if (!best) return;
+      // A picture whose name or caption says everything the title does beats one that merely comes early
+      // (an article on a long struggle opens with its beginnings, not with the day it was won).
+      const says = (p: { name: string; caption: string }) => coverage(wanted, `${p.name} ${p.caption}`);
+      const pictures = await this.articlePictures(host, best.title, signal);
+      pictures.forEach((p, i) => add(p.name, 60 - Math.min(i, 10) * 2 + says(p) * 45 + (says(p) === 1 ? 10 : 0), p.caption));
+      // Too few that say it: other articles wholly about the title (the second and third Battle of Panipat).
+      const clear = pictures.filter((p) => says(p) === 1).length;
+      for (const [n, other] of related.filter((a) => a !== best && a.match >= best.match).slice(0, 2).entries()) {
+        if (enough() && (n > 0 || !other.pageimage || clear >= 3)) break;
+        const others = await this.articlePictures(host, other.title, signal).catch(() => []);
+        others.forEach((p, i) => add(p.name, says(p) === 1 ? 88 - i * 3 : 40 - n * 5 - Math.min(i, 10) + says(p) * 20, p.caption));
       }
     };
-    const fromFiles = async () => {
-      (await this.files(query, signal)).forEach((name, i) => {
+    /** Commons' files whose name says what the title does. */
+    const fromFiles = async (search: string, base: number, least: number) => {
+      (await this.files(search, signal)).forEach((page, i) => {
+        const name = fileName(page.title);
+        details.set(name.toLowerCase(), page);
         const match = coverage(wanted, name);
-        if (match >= 0.5) add(name, 40 - i + match * 25);
+        if (match >= least && about(name)) add(name, base - i / 2 + match * 25);
       });
     };
     let failure: unknown = null;
     await fromArticles().catch((err: unknown) => (failure = err));
-    let results = await this.pick(scores, limit, signal);
-    if (results.length < limit) {
+    if (!enough()) await fromFiles(query, 40, 0.5).catch((err: unknown) => (failure ??= err));
+    if (!scores.size && failure) throw failure;
+    let results = await this.pick(scores, details, limit, signal);
+    if (results.length < limit && specific.length < wanted.length) {
+      // A long or unusual title: look once more for just what it is about.
       const had = scores.size;
-      await fromFiles().catch((err: unknown) => (failure ??= err));
-      if (scores.size > had) results = await this.pick(scores, limit, signal);
-      if (!scores.size && failure) throw failure;
-    }
-    if (results.length < limit && wanted.length > 1) {
-      // A long or unusual title: look once more for its most distinctive words, any of them.
-      const main = [...wanted].sort((a, b) => b.length - a.length).slice(0, 3);
-      const more = await this.files(main.join(' OR '), signal).catch(() => []);
-      more.forEach((name, i) => coverage(main, name) > 0 && add(name, 10 - i / 2 + coverage(wanted, name) * 10));
-      if (more.length) results = await this.pick(scores, limit, signal);
+      await fromFiles(specific.join(' '), 10, 0).catch(() => undefined);
+      if (scores.size > had) results = await this.pick(scores, details, limit, signal);
     }
     return results;
   }
 
   /** The best-scored candidates that are usable covers, as suggestions. */
-  private async pick(scores: Map<string, number>, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
-    if (!scores.size) return [];
+  private async pick(scores: Map<string, number>, details: Map<string, CommonsPage>, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
     const ranked = [...scores].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, 50);
-    const pages = await this.describe(ranked, signal);
+    const unknown = ranked.filter((n) => !details.has(n.toLowerCase()));
+    if (unknown.length) (await this.describe(unknown, signal)).forEach((page, name) => details.set(name, page));
     const out: ImageSuggestion[] = [];
     const seen = new Set<string>();
     for (const name of ranked) {
-      const page = pages.get(name.toLowerCase());
+      const page = details.get(name.toLowerCase());
       const s = page && !seen.has(page.title) ? this.toSuggestion(page) : null;
       if (!s) continue;
       seen.add(page!.title);
@@ -288,11 +311,16 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
     // Tiny files (icons, flags at 20px) make poor covers.
     if ((info.width ?? 0) < 400 || (info.height ?? 0) < 250) return null;
     const meta = info.extmetadata ?? {};
+    // Commons only renders its standard thumbnail steps (250, 330, 500, 960…): any other width is a 400.
+    // For a file under 1600px the API answers with the original itself, far too heavy for a small preview.
+    const [, folder, file] = info.url?.match(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(\w\/\w\w)\/([^/?]{1,150}\.(?:jpe?g|png|gif))(?:\?|$)/i) ?? [];
+    const sized = (width: number) => `https://upload.wikimedia.org/wikipedia/commons/thumb/${folder}/${file}/${width}px-${file}`;
+    const sizes = file ? [330, 500, 960].filter((w) => w < (info.width ?? 0)) : [];
     return {
       id: `commons-${page.pageid}`,
       title: plain(meta.ObjectName?.value) || fileName(page.title).replace(/\.[a-z0-9]+$/i, ''),
-      // Commons only renders its standard thumbnail steps (250, 330, 500, 960…): any other width is a 400.
-      thumbnailUrl: imageUrl.replace(/\/(\d+)px-([^/]+)$/, (all, width: string, file: string) => (Number(width) > 500 ? `/500px-${file}` : all)),
+      thumbnailUrl: sizes.includes(500) ? sized(500) : imageUrl,
+      thumbnailSrcSet: sizes.map((w) => `${sized(w)} ${w}w`).join(', '),
       imageUrl,
       width: info.thumbwidth ?? info.width ?? 0,
       height: info.thumbheight ?? info.height ?? 0,

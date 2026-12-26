@@ -29,6 +29,10 @@ test('a saved article round-trips into the editor and its preview', () => {
     coverImage: '/api/content/images/' + 'a'.repeat(32) + '.webp',
     imageAlt: 'Flag',
     imageCredit: { provider: 'Wikimedia Commons', author: 'A', license: 'CC0', licenseUrl: '', sourceUrl: '' },
+    images: [
+      { url: '/api/content/images/' + 'a'.repeat(32) + '.webp', alt: 'Flag', credit: { provider: 'Wikimedia Commons', author: 'A', license: 'CC0', licenseUrl: '', sourceUrl: '' } },
+      { url: '/api/content/images/' + 'b'.repeat(32) + '.webp', alt: '', credit: null },
+    ],
     eventDate: '1947-08-15T00:00:00.000Z',
     endDate: null,
     eventDateLabel: '',
@@ -62,6 +66,9 @@ test('a saved article round-trips into the editor and its preview', () => {
   const p = previewOf({ ...d, timeline: [...d.timeline, { date: '', title: '', description: '' }] }, { name: 'History', slug: 'history' });
   assert.equal(p.timeline.length, 1, 'empty timeline rows are left out of the preview');
   assert.equal(p.eventDate, '1947-08-15T00:00:00.000Z');
+  assert.deepEqual(d.images, saved.images);
+  assert.deepEqual([p.coverImage, p.imageAlt, p.imageCredit?.author], [saved.images[0].url, 'Flag', 'A'], 'the first picture is the cover');
+  assert.equal(previewOf({ ...d, images: [] }, null).coverImage, '');
 });
 
 test('server field errors map by path', () => {

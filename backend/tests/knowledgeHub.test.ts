@@ -22,6 +22,7 @@ import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { coverage, downloadSuggestedImage, keywords, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
+import { matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
 import { publicContent } from '../src/services/publicContent';
 
 const PASSWORD = 'Strong-Passw0rd';
@@ -494,21 +495,22 @@ test('image relevance: the matching Wikipedia article leads, unrelated files are
   const info = (name: string, i: number) => ({
     pageid: i + 1,
     title: `File:${name}`,
-    imageinfo: [{ url: `https://upload.wikimedia.org/${i}.jpg`, thumburl: `https://upload.wikimedia.org/thumb/${i}.jpg/1600px-${i}.jpg`, width: 2000, height: 1500, mime: 'image/jpeg', descriptionurl: `https://commons.wikimedia.org/wiki/File:${i}`, extmetadata: { LicenseShortName: { value: 'CC0' } } }],
+    imageinfo: [{ url: `https://upload.wikimedia.org/wikipedia/commons/a/ab/${i}.jpg?utm_source=x`, thumburl: `https://upload.wikimedia.org/thumb/${i}.jpg/1600px-${i}.jpg`, width: 2000, height: 1500, mime: 'image/jpeg', descriptionurl: `https://commons.wikimedia.org/wiki/File:${i}`, extmetadata: { LicenseShortName: { value: 'CC0' } } }],
   });
   const fake = (async (input: string) => {
     const url = new URL(String(input));
     if (url.pathname.includes('/media-list/')) return json({ items: ['Lead.jpg', 'Red_Fort.jpg', 'Map.svg'].map((t) => ({ type: 'image', title: `File:${t}` })) });
+    if (url.host.startsWith('commons') && url.searchParams.get('generator') === 'search') return json({ query: { pages: ['India independence stamp.jpg', 'Red Dahlia flowers.jpg', 'Independence of India 1947.jpg'].map((t, i) => ({ ...info(t, i + 10), index: i })) } });
     if (url.searchParams.get('generator') === 'search') return json({ query: { pages: [{ title: 'Indian independence movement', index: 1, pageimage: 'Lead.jpg' }, { title: 'Dahlia', index: 2, pageimage: 'Dahlia.jpg' }] } });
-    if (url.searchParams.get('list') === 'search') return json({ query: { search: ['File:India independence stamp.jpg', 'File:Red Dahlia flowers.jpg', 'File:Independence of India 1947.jpg'].map((title) => ({ title })) } });
     return json({ query: { pages: url.searchParams.get('titles')!.split('|').map((t, i) => info(t.replace('File:', ''), i)) } });
   }) as unknown as typeof fetch;
   const found = await new WikimediaCommonsProvider(fake).search('India Independence', 4);
   assert.deepEqual(found.map((f) => f.title).sort(), ['Independence of India 1947', 'India independence stamp', 'Lead', 'Red Fort']);
   assert.equal(found[0].title, 'Lead');
   assert.match(found[0].thumbnailUrl, /\/500px-/);
+  assert.match(found[0].thumbnailSrcSet!, /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/a\/ab\/0\.jpg\/330px-0\.jpg 330w, .*500px-0\.jpg 500w, .*960px-0\.jpg 960w$/);
 
-  // A caption that only compares with the subject at its end, a map and an injury come after a photograph of it.
+  // A caption that only compares with the subject at its end, and a map, come after a photograph of it; injuries are not offered.
   const pictures = [
     ['Tokyo.jpg', `The firebombing of Tokyo on the night of 9 March 1945 was the single deadliest air raid in history, ${'x '.repeat(20)} more than Hiroshima or Nagasaki`],
     ['Victim burned.jpg', 'Hiroshima, Nagasaki'],
@@ -518,10 +520,12 @@ test('image relevance: the matching Wikipedia article leads, unrelated files are
   const war = (async (input: string) => {
     const url = new URL(String(input));
     if (url.pathname.includes('/media-list/')) return json({ items: pictures.map(([t, text]) => ({ type: 'image', title: `File:${t}`, caption: { text } })) });
+    if (url.host.startsWith('commons') && url.searchParams.get('generator') === 'search') return json({ query: { pages: [] } });
+    // Sharing only "battle" or "war" doesn't make an article a match.
     if (url.searchParams.get('generator') === 'search') return json({ query: { pages: [{ title: 'Hiroshima and Nagasaki', index: 1 }] } });
     return json({ query: { pages: url.searchParams.get('titles')!.split('|').map((t, i) => info(t.replace('File:', ''), i)) } });
   }) as unknown as typeof fetch;
-  assert.deepEqual((await new WikimediaCommonsProvider(war).search('Hiroshima and Nagasaki', 4)).map((f) => f.title), ['Photograph', 'Radius map', 'Tokyo', 'Victim burned']);
+  assert.deepEqual((await new WikimediaCommonsProvider(war).search('Hiroshima and Nagasaki', 4)).map((f) => f.title), ['Photograph', 'Radius map', 'Tokyo']);
 
   // MediaWiki says "too busy" with a 200.
   const busy = (async () => json({ error: { code: 'cirrussearch-too-busy-error' } })) as unknown as typeof fetch;
@@ -532,6 +536,66 @@ test('image relevance: the matching Wikipedia article leads, unrelated files are
   await assert.rejects(limited.search('World War II', 4), /429/);
   await assert.rejects(limited.search('Albert Einstein', 4), /slow down/);
   assert.equal(sent, 1);
+});
+
+test('an article keeps up to four pictures: the first is its cover, none twice, older articles and clients still work', async () => {
+  const pic = (c: string, page = '') => ({ url: `/api/content/images/${c.repeat(32)}.webp`, alt: `Picture ${c}`, credit: page ? { provider: 'Wikimedia Commons', author: 'A', license: 'CC0', licenseUrl: '', sourceUrl: page } : null });
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((x) => pic(x, `https://commons.wikimedia.org/wiki/File:${x}.jpg`));
+  const tooMany = await as.post('/api/admin/knowledge/articles', article(history, { images: [a, b, c, d, e] }));
+  assert.equal(tooMany.status, 400);
+  assert.match(JSON.stringify(tooMany.error?.details), /At most 4 images/);
+  assert.equal((await as.post('/api/admin/knowledge/articles', article(history, { images: [{ ...a, url: 'javascript:alert(1)' }] }))).status, 400);
+
+  const made = await as.post('/api/admin/knowledge/articles', article(history, { title: 'Four pictures', status: 'published', images: [a, b, c, d] }));
+  assert.equal(made.status, 201, JSON.stringify(made.error));
+  const path = `/api/admin/knowledge/articles/${made.data.id}`;
+  assert.deepEqual((await as.get(path)).data.images, [a, b, c, d]);
+  const shown = (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  assert.deepEqual([shown.coverImage, shown.imageAlt, shown.imageCredit.sourceUrl], [a.url, a.alt, a.credit!.sourceUrl]);
+  // Replaced, reordered, and one of them sent twice (another copy of the same Commons file).
+  const changed = await as.patch(path, article(history, { images: [d, e, { ...e, url: a.url }] }));
+  assert.deepEqual(changed.data.images, [d, e]);
+  assert.equal(changed.data.coverImage, d.url);
+  // A client that only knows of a cover changes the cover, not the others.
+  const cover = await as.patch(path, article(history, { coverImage: b.url, imageAlt: b.alt, imageCredit: b.credit }));
+  assert.deepEqual(cover.data.images, [b, e]);
+  const none = await as.patch(path, article(history, { images: [] }));
+  assert.deepEqual([none.data.images, none.data.coverImage, none.data.imageCredit], [[], '', null]);
+
+  // Saved before several could be chosen: its cover is its one picture.
+  await KnowledgeArticle.collection.updateOne({ slug: made.data.slug }, { $set: { coverImage: a.url, imageAlt: a.alt, imageCredit: a.credit }, $unset: { images: '' } });
+  assert.deepEqual((await as.get(path)).data.images, [a]);
+});
+
+test('title suggestions: real subjects by the words typed, well-known ones first, asked for as seldom as possible', async () => {
+  assert.ok(matchesTitle(['battle', 'pan'], 'Third Battle of Panipat'));
+  assert.ok(!matchesTitle(['battle', 'pan'], 'Panther tank'));
+  assert.ok(!matchesTitle(['india', 'ind'], 'India'), 'each word needs one of its own');
+
+  const asked: string[] = [];
+  const pages = [['Hiro', 'Topics referred to by the same term'], ['Hiroshima mon amour', '1959 film'], ['Atomic bombings of Hiroshima and Nagasaki', '1945 attacks in Japan'], ['Naruhito', 'Emperor of Japan'], ['Hiroshima', 'City in Japan'], ['Hirohito', 'Emperor'], ['Hiroshima Castle', 'Castle'], ['Hiroshima Bay', 'Bay'], ['List of Hiroshima topics', '']];
+  const wiki = (async (input: string) => {
+    const p = new URL(String(input)).searchParams;
+    asked.push(p.get('gsrsearch') ?? `prefix ${p.get('gpssearch')}`);
+    const found = p.get('gsrsearch')?.includes('intitle:electricity') && !p.get('gsrsearch')?.includes('discovered') ? [['Electricity', '']] : p.get('gsrsearch')?.includes('hiro') ? pages : [];
+    return new Response(JSON.stringify({ query: { pages: found.map(([title, description], index) => ({ title, description, index })) } }));
+  }) as unknown as typeof fetch;
+  try {
+    setTitleSearchProvider(new WikipediaTitleProvider(wiki));
+    const res = await as.get('/api/admin/knowledge/title-suggestions?q=hiro');
+    assert.deepEqual(res.data.results.map((t: any) => t.title), ['Atomic bombings of Hiroshima and Nagasaki', 'Hiroshima', 'Hirohito', 'Hiroshima Castle', 'Hiroshima Bay', 'Hiroshima mon amour']);
+    assert.deepEqual((await suggestTitles('hiros', 5)).map((t) => t.title).includes('Hirohito'), false);
+    assert.equal(asked.length, 1, 'the next letter narrowed the first answer');
+    assert.deepEqual((await suggestTitles('Who discovered electricity?', 5)).map((t) => t.title), ['Electricity']);
+    assert.deepEqual(await suggestTitles('qqqq', 5), []);
+    assert.equal((await as.get('/api/admin/knowledge/title-suggestions?q=h')).status, 400);
+    assert.equal((await call('GET', '/api/admin/knowledge/title-suggestions?q=hiro', undefined, member)).status, 403);
+    setTitleSearchProvider({ name: 'Down', search: async () => Promise.reject(new Error('offline')) });
+    const down = await as.get('/api/admin/knowledge/title-suggestions?q=hiro');
+    assert.deepEqual([down.status, down.error?.code], [503, 'TITLE_SEARCH_UNAVAILABLE']);
+  } finally {
+    setTitleSearchProvider(new WikipediaTitleProvider());
+  }
 });
 
 test('category options: the real categories first, then the ready-made ones that do not exist, never twice', async () => {

@@ -57,6 +57,14 @@ export interface IKnowledgeImageCredit {
   sourceUrl: string;
 }
 
+/** One of an article's pictures (at most MAX_ARTICLE_IMAGES). */
+export const MAX_ARTICLE_IMAGES = 4;
+export interface IKnowledgePicture {
+  url: string;
+  alt: string;
+  credit: IKnowledgeImageCredit | null;
+}
+
 /** Where `location` is, when it was chosen from the place search (typed text alone has no position). */
 export interface IKnowledgePlace {
   latitude: number;
@@ -81,6 +89,9 @@ export interface IKnowledgeArticle extends Document {
   content: IKnowledgeBlock[];
   category: Types.ObjectId;
   subCategory: string;
+  /** The chosen pictures, cover first. Empty in articles from before several could be chosen: see picturesOf. */
+  images: IKnowledgePicture[];
+  /** The cover (always the first of `images`), with its description and credit. */
   coverImage: string;
   imageAlt: string;
   imageCredit: IKnowledgeImageCredit | null;
@@ -155,6 +166,15 @@ const creditSchema = new Schema<IKnowledgeImageCredit>(
   { _id: false },
 );
 
+const pictureSchema = new Schema<IKnowledgePicture>(
+  {
+    url: { type: String, required: true, maxlength: 2000 },
+    alt: { type: String, default: '', maxlength: 300 },
+    credit: { type: creditSchema, default: null },
+  },
+  { _id: false },
+);
+
 const placeSchema = new Schema<IKnowledgePlace>(
   {
     latitude: { type: Number, required: true, min: -90, max: 90 },
@@ -175,6 +195,7 @@ const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
     content: { type: [blockSchema], default: [] },
     category: { type: Schema.Types.ObjectId, ref: 'KnowledgeCategory', required: true },
     subCategory: { type: String, default: '', maxlength: 80 },
+    images: { type: [pictureSchema], default: [] },
     coverImage: { type: String, default: '', maxlength: 2000 },
     imageAlt: { type: String, default: '', maxlength: 300 },
     imageCredit: { type: creditSchema, default: null },
@@ -205,6 +226,12 @@ const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
   },
   { timestamps: true },
 );
+
+/** An article's pictures, cover first — for one saved before several could be chosen, just its cover. */
+export function picturesOf(a: Pick<IKnowledgeArticle, 'images' | 'coverImage' | 'imageAlt' | 'imageCredit'>): IKnowledgePicture[] {
+  if (a.images?.length) return a.images;
+  return a.coverImage ? [{ url: a.coverImage, alt: a.imageAlt, credit: a.imageCredit }] : [];
+}
 
 /** Text without the inline markers: "**1945** [link](https://…)" → "1945 link"; "\\*" is a plain asterisk. */
 export function plainText(text: string): string {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { KNOWLEDGE_BLOCK_TYPES } from '../models/KnowledgeArticle';
+import { KNOWLEDGE_BLOCK_TYPES, MAX_ARTICLE_IMAGES } from '../models/KnowledgeArticle';
 
 /**
  * Admin → Knowledge Hub and its public pages. Everything an administrator sends is checked and cleaned
@@ -117,6 +117,13 @@ const credit = z
   .nullable()
   .default(null);
 
+/** The article's pictures, cover first; the same picture is kept once (by address, or by the page it came from). */
+const images = z
+  .array(z.object({ url: imageUrl.pipe(z.string().min(1, 'Choose an image')), alt: text(300), credit }).strict())
+  .max(MAX_ARTICLE_IMAGES, `At most ${MAX_ARTICLE_IMAGES} images`)
+  .transform((list) => list.filter((p, i) => i === list.findIndex((q) => q.url === p.url || Boolean(p.credit?.sourceUrl && p.credit.sourceUrl === q.credit?.sourceUrl))))
+  .optional();
+
 /** Coordinates and region of a location chosen from the place search. */
 const place = z
   .object({
@@ -150,6 +157,8 @@ const articleFields = {
   content: z.array(block).max(500, 'The description is too long (at most 500 paragraphs, headings and lists)').default([]),
   category: z.string({ message: 'Choose a category' }).regex(/^[a-f0-9]{24}$/, 'Choose a category'),
   subCategory: text(80),
+  /** With `images`, the cover is its first and the three fields below are ignored; without, they set just the cover. */
+  images,
   coverImage: imageUrl,
   imageAlt: text(300),
   imageCredit: credit,
@@ -252,6 +261,13 @@ export const imageSuggestionsQuerySchema = z
   .object({
     q: z.string().trim().min(2, 'Type at least two characters').max(120),
     limit: z.coerce.number().int().min(1).max(24).default(4),
+  })
+  .strict();
+
+export const titleSuggestionsQuerySchema = z
+  .object({
+    q: z.string().trim().min(2, 'Type at least two characters').max(120),
+    limit: z.coerce.number().int().min(1).max(12).default(8),
   })
   .strict();
 

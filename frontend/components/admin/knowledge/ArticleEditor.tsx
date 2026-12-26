@@ -25,16 +25,17 @@ import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
 import { CategorySelect, useKnowledgeCategories } from './CategorySelect';
 import { ChipsInput } from './ChipsInput';
-import { CoverImagePicker } from './CoverImagePicker';
 import { DateField } from './DateField';
 import { DescriptionEditor } from './DescriptionEditor';
+import { ImagePicker } from './ImagePicker';
 import { LocationField } from './LocationField';
 import { StatusBadge } from './StatusBadge';
+import { TitleField } from './TitleField';
 
 type Visibility = 'draft' | 'published';
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Something went wrong');
 /** Where a field's error takes the admin, in page order. */
-const FIELD_ID: Record<string, string> = { title: 'ka-title', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
+const FIELD_ID: Record<string, string> = { title: 'ka-title', images: 'ka-images', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
 
 /** /admin/knowledge/new and /admin/knowledge/<id>/edit. */
 export function ArticleEditor({ id }: { id?: string }) {
@@ -73,6 +74,11 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [preview, setPreview] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  /** The last title taken from the suggestions. */
+  const [chosenTitle, setChosenTitle] = useState('');
+  const [browsingTitles, setBrowsingTitles] = useState(false);
+  /** Pictures still being copied: a save now would leave them out. */
+  const [addingImages, setAddingImages] = useState(0);
   const now = snapshot(draft, visibility);
   const dirty = now !== baseline;
   const status = current?.status ?? 'draft';
@@ -186,7 +192,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
     onSuccess: ({ res, sent }) => (accept(res.data, res.message, sent), setArchiving(false)),
     onError: (err) => (setArchiving(false), fail(err)),
   });
-  const busy = save.isPending || lifecycle.isPending;
+  const busy = save.isPending || lifecycle.isPending || addingImages > 0;
   const saving = (as: Visibility) => save.isPending && save.variables === as;
 
   return (
@@ -235,9 +241,12 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
       <div className="space-y-5">
         <Section title="Basic information">
           <Field label="Title" required error={errors.title} htmlFor="ka-title">
-            <Input id="ka-title" value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Hiroshima and Nagasaki Atomic Bombings" maxLength={200} aria-invalid={Boolean(errors.title)} className="text-base font-medium" />
+            <TitleField id="ka-title" value={draft.title} onChange={(v) => set('title', v)} onChoose={(v) => (set('title', v), setChosenTitle(v))} onBrowsing={setBrowsingTitles} invalid={Boolean(errors.title)} />
           </Field>
-          <CoverImagePicker title={draft.title} value={draft} onChange={(cover) => setDraft((d) => ({ ...d, ...cover }))} notify={notify} />
+          <div>
+            <ImagePicker title={draft.title} settled={chosenTitle} browsing={browsingTitles} value={draft.images} onChange={(update) => setDraft((d) => ({ ...d, images: update(d.images) }))} onAdding={setAddingImages} notify={notify} />
+            <Hint error={errors.images} />
+          </div>
           <div>
             <p id="ka-description-label" className="mb-1.5 text-[13px] font-medium text-foreground-soft">
               Description <span className="text-danger">*</span>

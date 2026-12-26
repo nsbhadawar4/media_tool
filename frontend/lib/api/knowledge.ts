@@ -69,6 +69,18 @@ export interface KnowledgeImageCredit {
   sourceUrl: string;
 }
 
+/** One of an article's pictures (up to four, the cover first). */
+export interface KnowledgePicture {
+  url: string;
+  alt: string;
+  credit: KnowledgeImageCredit | null;
+}
+
+export interface TitleSuggestion {
+  title: string;
+  description: string;
+}
+
 export interface KnowledgeCategoryRef {
   id: string;
   name: string;
@@ -119,6 +131,8 @@ export interface KnowledgeArticleRow {
 export interface KnowledgeArticle extends KnowledgeArticleRow {
   content: KnowledgeBlock[];
   imageCredit: KnowledgeImageCredit | null;
+  /** Cover first. For an article from before several could be chosen: just its cover. */
+  images: KnowledgePicture[];
   location: string;
   /** Null for typed text, and for articles from before the place search. */
   place: KnowledgePlace | null;
@@ -138,9 +152,8 @@ export interface KnowledgeArticleDraft {
   content: KnowledgeBlock[];
   category: string;
   subCategory: string;
-  coverImage: string;
-  imageAlt: string;
-  imageCredit: KnowledgeImageCredit | null;
+  /** Up to four; the first is the cover. */
+  images: KnowledgePicture[];
   /** YYYY-MM-DD or empty. */
   eventDate: string;
   /** YYYY-MM-DD or empty (optional). */
@@ -188,6 +201,8 @@ export interface ImageSuggestion {
   id: string;
   title: string;
   thumbnailUrl: string;
+  /** The preview in several sizes, for <img srcset>. */
+  thumbnailSrcSet?: string;
   imageUrl: string;
   width: number;
   height: number;
@@ -249,7 +264,8 @@ export const knowledgeApi = {
   deleteCategory: (id: string) => api.delete<{ id: string }>(`/api/admin/knowledge/categories/${id}`),
 
   locations: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: LocationSuggestion[] }>('/api/admin/knowledge/locations', { q }, signal),
-  imageSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: ImageSuggestion[] }>('/api/admin/knowledge/image-suggestions', { q, limit: 4 }, signal),
+  imageSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: ImageSuggestion[] }>('/api/admin/knowledge/image-suggestions', { q, limit: 12 }, signal),
+  titleSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: TitleSuggestion[] }>('/api/admin/knowledge/title-suggestions', { q }, signal),
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append('image', file);

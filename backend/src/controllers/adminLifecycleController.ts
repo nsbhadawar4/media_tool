@@ -488,7 +488,7 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
   if (l.article) {
     const gone = await KnowledgeArticle.findOneAndDelete({ _id: l.article._id, ...TRASHED_FILTER }, s);
     if (gone) {
-      images.push(...[gone.coverImage, ...gone.content.map((b) => b.url)].filter((u) => IMAGE_URL.test(u)));
+      images.push(...[gone.coverImage, ...(gone.images ?? []).map((p) => p.url), ...gone.content.map((b) => b.url)].filter((u) => IMAGE_URL.test(u)));
       add('self', 1);
     }
     return { removed, images };
@@ -517,7 +517,7 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
 async function dropUnusedImages(urls: string[]) {
   for (const url of [...new Set(urls)]) {
     if (await ContentItem.exists({ thumbnailUrl: url })) continue;
-    if (await KnowledgeArticle.exists({ $or: [{ coverImage: url }, { 'content.url': url }] })) continue;
+    if (await KnowledgeArticle.exists({ $or: [{ coverImage: url }, { 'images.url': url }, { 'content.url': url }] })) continue;
     const name = IMAGE_URL.exec(url)![1];
     await getStorageProvider()
       .delete(`content/images/${name}`)

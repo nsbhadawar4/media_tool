@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { CategoryOption } from '../lib/api/knowledge';
 import { addDays, addMonths, displayDay, isDay, parseDay, weeksOf, withSlashes } from '../lib/knowledge/calendar';
 import { searchCategories } from '../lib/knowledge/categorySearch';
+import { addPicture, makeCover, pictureKey, removePicture } from '../lib/knowledge/pictures';
 
 test('historical dates: typed day first, shown the same way, impossible ones refused', () => {
   for (const [typed, day] of [['06/08/1945', '1945-08-06'], ['6-8-1945', '1945-08-06'], ['10051857', '1857-05-10'], ['21/04/1526', '1526-04-21'], ['12.10.1492', '1492-10-12'], ['01/07/0326', '0326-07-01'], ['29/02/2000', '2000-02-29']]) assert.equal(parseDay(typed), day, typed);
@@ -41,4 +42,15 @@ test('category search: any case, by word, stem or related word, best first, no d
   assert.deepEqual(found('ind'), ['Indian History', 'Independence & Freedom']);
   assert.deepEqual(found('ghati'), ['Haldighati']);
   assert.deepEqual(found('zzz'), []);
+});
+
+test('pictures: up to four, never the same one twice, the first is the cover', () => {
+  const picture = (n: number, page = `https://commons.wikimedia.org/${n}`) => ({ url: `/${n}.webp`, alt: '', credit: page ? { provider: '', author: '', license: '', licenseUrl: '', sourceUrl: page } : null });
+  let list = [1, 2, 3].map((n) => picture(n));
+  assert.equal(addPicture(list, { ...picture(9), credit: picture(2).credit }), list, 'copied again from the same page');
+  list = addPicture(list, picture(4, ''));
+  assert.equal(list.length, 4);
+  assert.equal(addPicture(list, picture(5)), list, 'no fifth');
+  assert.deepEqual(removePicture(list, pictureKey(list[1])).map((p) => p.url), ['/1.webp', '/3.webp', '/4.webp']);
+  assert.deepEqual(makeCover(list, '/4.webp').map((p) => p.url), ['/4.webp', '/1.webp', '/2.webp', '/3.webp']);
 });

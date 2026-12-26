@@ -69,6 +69,7 @@ import {
   unpublishArticle,
   updateArticle,
   updateCategory,
+  titleSuggestions,
   uploadKnowledgeImage,
 } from '../controllers/knowledgeController';
 import {
@@ -82,6 +83,7 @@ import {
   importImageSchema,
   listArticlesQuerySchema,
   locationSearchQuerySchema,
+  titleSuggestionsQuerySchema,
   updateArticleSchema,
   updateCategorySchema,
 } from '../validators/knowledgeValidators';
@@ -314,6 +316,7 @@ router.post('/knowledge/categories/suggested', createSuggestedCategories);
 router.patch('/knowledge/categories/:id', validate({ ...categoryId, body: updateCategorySchema }), updateCategory);
 router.delete('/knowledge/categories/:id', validate(categoryId), deleteCategory);
 router.get('/knowledge/locations', validate({ query: locationSearchQuerySchema }), locationSuggestions);
+router.get('/knowledge/title-suggestions', validate({ query: titleSuggestionsQuerySchema }), titleSuggestions);
 router.get('/knowledge/image-suggestions', validate({ query: imageSuggestionsQuerySchema }), imageSuggestions);
 router.post('/knowledge/images', uploadContentImageFile, uploadKnowledgeImage);
 router.post('/knowledge/images/import', validate({ body: importImageSchema }), importKnowledgeImage);

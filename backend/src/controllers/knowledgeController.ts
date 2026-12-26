@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types, type HydratedDocument, type PipelineStage, type QueryFilter, type SortOrder } from 'mongoose';
 
-import { KnowledgeArticle, type IKnowledgeArticle, type KnowledgeStatus } from '../models/KnowledgeArticle';
+import { KnowledgeArticle, picturesOf, type IKnowledgeArticle, type IKnowledgeImageCredit, type IKnowledgePicture, type KnowledgeStatus } from '../models/KnowledgeArticle';
 import { KnowledgeCategory, type IKnowledgeCategory } from '../models/KnowledgeCategory';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -12,6 +12,7 @@ import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
 import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
 import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
+import { suggestTitles, titleProviderName } from '../services/knowledge/titleSearch';
 import { NOT_TRASHED_FILTER } from '../services/archive';
 import { storeContentImage } from './adminClassController';
 import type {
@@ -160,9 +161,8 @@ function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | nul
     subCategory: a.subCategory,
     coverImage: a.coverImage,
     imageAlt: a.imageAlt,
-    imageCredit: a.imageCredit
-      ? { provider: a.imageCredit.provider, author: a.imageCredit.author, license: a.imageCredit.license, licenseUrl: a.imageCredit.licenseUrl, sourceUrl: a.imageCredit.sourceUrl }
-      : null,
+    imageCredit: creditOf(a.imageCredit),
+    images: picturesOf(a).map((p) => ({ url: p.url, alt: p.alt, credit: creditOf(p.credit) })),
     eventDate: a.eventDate,
     endDate: a.endDate,
     eventDateLabel: a.eventDateLabel,
@@ -184,6 +184,8 @@ function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | nul
     updatedAt: a.updatedAt,
   };
 }
+
+const creditOf = (c: IKnowledgeImageCredit | null | undefined) => (c ? { provider: c.provider, author: c.author, license: c.license, licenseUrl: c.licenseUrl, sourceUrl: c.sourceUrl } : null);
 
 async function respondArticle(res: Response, a: IKnowledgeArticle, status = 200, message?: string) {
   const category = await KnowledgeCategory.findById(a.category);
@@ -478,17 +480,28 @@ export const getArticle = asyncHandler(async (req: Request, res: Response) => {
   await respondArticle(res, await findArticle(String(req.params.id)));
 });
 
-function articleFields(body: UpdateArticleInput) {
+/** The pictures a save asks for. One that only knows of a cover (no `images`) changes the cover alone. */
+function picturesFrom(body: UpdateArticleInput, saved?: IKnowledgeArticle): IKnowledgePicture[] {
+  if (body.images) return body.images;
+  if (!body.coverImage) return [];
+  const cover = { url: body.coverImage, alt: body.imageAlt, credit: body.imageCredit };
+  const had = saved ? picturesOf(saved) : [];
+  return [cover, ...had.slice(1).filter((p) => p.url !== cover.url)];
+}
+
+function articleFields(body: UpdateArticleInput, saved?: IKnowledgeArticle) {
+  const images = picturesFrom(body, saved);
   return {
     title: body.title,
     shortDescription: body.shortDescription,
     content: body.content,
     category: new Types.ObjectId(body.category),
     subCategory: body.subCategory,
-    coverImage: body.coverImage,
-    imageAlt: body.imageAlt,
-    // A credit belongs to the picture it came with: none once the picture is gone.
-    imageCredit: body.coverImage ? body.imageCredit : null,
+    images,
+    // The first picture is the cover: what lists, cards and the public page show.
+    coverImage: images[0]?.url ?? '',
+    imageAlt: images[0]?.alt ?? '',
+    imageCredit: images[0]?.credit ?? null,
     eventDate: body.eventDate,
     endDate: body.endDate,
     eventDateLabel: body.eventDateLabel,
@@ -542,7 +555,7 @@ export const updateArticle = asyncHandler(async (req: Request, res: Response) =>
     if (article.status === 'archived') throw AppError.badRequest('An archived article cannot be featured. Restore it first.');
     await assertFeaturedRoom(article._id);
   }
-  article.set({ ...articleFields(body), status, featured: was === 'archived' ? false : body.featured, updatedBy: userId(req) });
+  article.set({ ...articleFields(body, article), status, featured: was === 'archived' ? false : body.featured, updatedBy: userId(req) });
   if (status === 'published' && was !== 'published') article.publishedAt = new Date();
   await article.save();
   const change = status === was ? null : status === 'published' ? TRANSITION_LOG.publish : TRANSITION_LOG.unpublish;
@@ -658,6 +671,24 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
   }
 });
 
+/** GET /admin/knowledge/title-suggestions?q= — names of real subjects matching what was typed. */
+export const titleSuggestions = asyncHandler(async (req: Request, res: Response) => {
+  const { q, limit } = req.query as unknown as { q: string; limit: number };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
+  // The admin kept typing and the browser dropped this request: stop asking the provider.
+  res.on('close', () => !res.writableEnded && controller.abort());
+  try {
+    sendSuccess(res, { provider: titleProviderName(), results: await suggestTitles(q, limit, controller.signal) });
+  } catch (err) {
+    if (res.destroyed) return;
+    logger.warn(`[knowledge] title suggestions failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw AppError.unavailable('Title suggestions are not available right now. You can still type your own title.', 'TITLE_SEARCH_UNAVAILABLE');
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 /** GET /admin/knowledge/locations?q= — places matching what was typed, with coordinates, region and country. */
 export const locationSuggestions = asyncHandler(async (req: Request, res: Response) => {
   const { q, limit } = req.query as unknown as { q: string; limit: number };
@@ -704,8 +735,8 @@ async function publicFilter(): Promise<QueryFilter<IKnowledgeArticle>> {
 }
 
 /** A list row: everything but the body (lists never load article bodies). */
-type ArticleSummary = Omit<IKnowledgeArticle, 'content' | 'timeline' | 'importantFacts'>;
-const LIST_PROJECTION = { content: 0, timeline: 0, importantFacts: 0 } as const;
+type ArticleSummary = Omit<IKnowledgeArticle, 'content' | 'images' | 'timeline' | 'importantFacts'>;
+const LIST_PROJECTION = { content: 0, images: 0, timeline: 0, importantFacts: 0 } as const;
 const summaries = (docs: unknown) => docs as ArticleSummary[];
 
 function publicCard(a: ArticleSummary, category: IKnowledgeCategory | undefined) {
@@ -795,7 +826,7 @@ export async function loadPublicArticle(slug: string) {
       tags: [...article.tags],
       importantFacts: [...article.importantFacts],
       timeline: article.timeline.map((t) => ({ date: t.date, title: t.title, description: t.description })),
-      imageCredit: article.imageCredit ? { provider: article.imageCredit.provider, author: article.imageCredit.author, license: article.imageCredit.license, licenseUrl: article.imageCredit.licenseUrl, sourceUrl: article.imageCredit.sourceUrl } : null,
+      imageCredit: creditOf(article.imageCredit),
       source: article.source,
       sourceUrl: article.sourceUrl,
       updatedAt: article.updatedAt,
