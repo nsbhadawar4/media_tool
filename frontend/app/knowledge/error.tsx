@@ -3,7 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 
 /**
- * /history/…: shown when the Knowledge Hub could not be read right now (the response carries a real
+ * /knowledge/…: shown when the Knowledge Hub could not be read right now (the response carries a real
  * error status — see lib/server/contentErrors.ts). A missing article is a 404 instead (not-found.tsx).
  */
 export default function HistoryError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {

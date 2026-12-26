@@ -1,15 +1,18 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 
 /**
- * An article of the Knowledge Hub (Admin → Knowledge Hub; public at /history). Stored as structured
+ * An article of the Knowledge Hub (Admin → Knowledge Hub; public at /knowledge). Stored as structured
  * blocks, never as HTML: the content is rendered by the site's own components, so nothing an article
  * holds can inject markup or script. Inline emphasis inside a block's text is a small marker syntax
  * (**bold**, *italic*, [text](https://…)) that the renderer turns into elements.
  *
  * Lifecycle: draft → published (visitors see it) → back to draft (unpublish); anything → archived;
- * archived → draft (restore); archived → gone (permanent delete). Independently of that, `isEnabled`
- * is a switch: a disabled article is never shown to visitors, whatever its status — and neither is one
- * whose category is switched off.
+ * archived → draft (restore). Independently of that, `isEnabled` is a switch: a disabled article is
+ * never shown to visitors, whatever its status — and neither is one whose category is switched off.
+ *
+ * Deleting moves an article to the admin panel's Trash (adminLifecycleController, services/archive):
+ * `trashedAt` is set, the status stays as it was, and every Knowledge Hub query leaves it out. Trash
+ * restores it (an archived one as a draft) or deletes it for good.
  */
 export const KNOWLEDGE_STATUSES = ['draft', 'published', 'archived'] as const;
 export type KnowledgeStatus = (typeof KNOWLEDGE_STATUSES)[number];
@@ -54,22 +57,42 @@ export interface IKnowledgeImageCredit {
   sourceUrl: string;
 }
 
+/** Where `location` is, when it was chosen from the place search (typed text alone has no position). */
+export interface IKnowledgePlace {
+  latitude: number;
+  longitude: number;
+  /** State, province or prefecture. */
+  region: string;
+  country: string;
+  /** [west, south, east, north], for fitting the map to it. Empty when unknown. */
+  bounds: number[];
+}
+
 export interface IKnowledgeArticle extends Document {
   _id: Types.ObjectId;
   title: string;
-  /** Public address: /history/<slug>. Unique; fixed once made so shared links keep working. */
+  /** Public address: /knowledge/<slug>. Unique; fixed once made so shared links keep working. */
   slug: string;
+  /** An optional hand-written summary for the card. Empty: the card shows `excerpt`. */
   shortDescription: string;
+  /** The opening of the description as plain text, worked out on every save (lists never load the body). */
+  excerpt: string;
+  /** The description: what the administrator writes, as blocks. */
   content: IKnowledgeBlock[];
   category: Types.ObjectId;
   subCategory: string;
   coverImage: string;
   imageAlt: string;
   imageCredit: IKnowledgeImageCredit | null;
-  /** When it happened, for sorting and filtering; `eventDateLabel` is how it reads ("1939 – 1945"). */
+  /** Start date: when it happened, or began. For sorting, filtering and display. */
   eventDate: Date | null;
+  /** End date, only for something that went on for days or years. Never before the start date. */
+  endDate: Date | null;
+  /** A date a calendar can't hold ("c. 300 BCE"); shown instead of the start date when there is no end date. */
   eventDateLabel: string;
+  /** The place's name as shown. Articles from before the place search have only this. */
   location: string;
+  place: IKnowledgePlace | null;
   people: string[];
   tags: string[];
   importantFacts: string[];
@@ -83,6 +106,12 @@ export interface IKnowledgeArticle extends Document {
   readingMinutes: number;
   publishedAt: Date | null;
   archivedAt: Date | null;
+  archivedBy: Types.ObjectId | null;
+  /** In Trash since (null: not in Trash). */
+  trashedAt: Date | null;
+  trashedBy: Types.ObjectId | null;
+  restoredAt: Date | null;
+  restoredBy: Types.ObjectId | null;
   /** Always the signed-in administrator, set on the server — never read from a request body. */
   createdBy: Types.ObjectId | null;
   updatedBy: Types.ObjectId | null;
@@ -96,7 +125,7 @@ const blockSchema = new Schema<IKnowledgeBlock>(
     text: { type: String, default: '', maxlength: 10000 },
     level: { type: Number, default: 2 },
     ordered: { type: Boolean, default: false },
-    items: { type: [{ type: String, maxlength: 1000 }], default: [] },
+    items: { type: [{ type: String, maxlength: 2000 }], default: [] },
     cite: { type: String, default: '', maxlength: 300 },
     url: { type: String, default: '', maxlength: 2000 },
     alt: { type: String, default: '', maxlength: 300 },
@@ -126,11 +155,23 @@ const creditSchema = new Schema<IKnowledgeImageCredit>(
   { _id: false },
 );
 
+const placeSchema = new Schema<IKnowledgePlace>(
+  {
+    latitude: { type: Number, required: true, min: -90, max: 90 },
+    longitude: { type: Number, required: true, min: -180, max: 180 },
+    region: { type: String, default: '', maxlength: 120 },
+    country: { type: String, default: '', maxlength: 120 },
+    bounds: { type: [Number], default: [] },
+  },
+  { _id: false },
+);
+
 const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     slug: { type: String, required: true },
     shortDescription: { type: String, default: '', maxlength: 500 },
+    excerpt: { type: String, default: '', maxlength: 300 },
     content: { type: [blockSchema], default: [] },
     category: { type: Schema.Types.ObjectId, ref: 'KnowledgeCategory', required: true },
     subCategory: { type: String, default: '', maxlength: 80 },
@@ -138,8 +179,10 @@ const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
     imageAlt: { type: String, default: '', maxlength: 300 },
     imageCredit: { type: creditSchema, default: null },
     eventDate: { type: Date, default: null },
+    endDate: { type: Date, default: null },
     eventDateLabel: { type: String, default: '', maxlength: 120 },
     location: { type: String, default: '', maxlength: 200 },
+    place: { type: placeSchema, default: null },
     people: { type: [{ type: String, maxlength: 120 }], default: [] },
     tags: { type: [{ type: String, maxlength: 40 }], default: [] },
     importantFacts: { type: [{ type: String, maxlength: 500 }], default: [] },
@@ -152,13 +195,45 @@ const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
     readingMinutes: { type: Number, default: 1 },
     publishedAt: { type: Date, default: null },
     archivedAt: { type: Date, default: null },
+    archivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    trashedAt: { type: Date, default: null },
+    trashedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    restoredAt: { type: Date, default: null },
+    restoredBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },
 );
 
+/** Text without the inline markers: "**1945** [link](https://…)" → "1945 link"; "\\*" is a plain asterisk. */
+export function plainText(text: string): string {
+  const escaped: string[] = [];
+  return text
+    .replace(/\\([*[\]\\])/g, (_all, c: string) => `\uE000${escaped.push(c) - 1}\uE001`)
+    .replace(/\[([^\]]+)\]\((?:[^()\s]|\([^()\s]*\))+\)/g, '$1')
+    .replace(/\*\*(\S.*?)\*\*/gs, '$1')
+    .replace(/\*(\S[^*]*)\*/g, '$1')
+    .replace(/\uE000(\d+)\uE001/g, (_all, i: string) => escaped[Number(i)] ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The first 240 characters or so of the description, cut at a word. */
+export function excerptOf(blocks: Array<Pick<IKnowledgeBlock, 'type' | 'text' | 'items'>>): string {
+  const text = blocks
+    .filter((b) => b.type === 'paragraph' || b.type === 'quote' || b.type === 'list')
+    .flatMap((b) => [b.text, ...b.items])
+    .map(plainText)
+    .filter(Boolean)
+    .join(' ');
+  if (text.length <= 240) return text;
+  const cut = text.slice(0, 240);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 160)).replace(/[\s,;:.–—-]+$/, '')}…`;
+}
+
 knowledgeArticleSchema.pre('validate', function () {
+  this.excerpt = excerptOf(this.content);
   const words = [
     this.shortDescription,
     ...this.content.flatMap((b) => [b.text, ...b.items, b.caption, ...b.rows.flat()]),
@@ -178,5 +253,6 @@ knowledgeArticleSchema.index({ status: 1, isEnabled: 1, category: 1, publishedAt
 knowledgeArticleSchema.index({ status: 1, isEnabled: 1, featured: 1, publishedAt: -1 });
 knowledgeArticleSchema.index({ eventDate: -1 });
 knowledgeArticleSchema.index({ tags: 1 });
+knowledgeArticleSchema.index({ trashedAt: 1 });
 
 export const KnowledgeArticle = model<IKnowledgeArticle>('KnowledgeArticle', knowledgeArticleSchema);

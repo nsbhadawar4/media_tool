@@ -42,7 +42,7 @@ export function MobileTabBar({ variant = 'user' }: { variant?: 'user' | 'admin' 
 
   // "More" reads as selected whenever the open page lives behind it, so the bar never shows
   // nothing selected.
-  const isMoreActive = overflow.some((item) => isNavItemActive(pathname, item.href, item.exact));
+  const isMoreActive = overflow.some((item) => isNavItemActive(pathname, item.href, item.exact, item.except));
 
   const { requestLogout } = useLogoutPrompt();
   const handleSignOut = () => {
@@ -63,7 +63,7 @@ export function MobileTabBar({ variant = 'user' }: { variant?: 'user' | 'admin' 
       >
         <div className="flex h-16 items-stretch">
           {tabs.map((item) => (
-            <TabLink key={item.href} item={item} isActive={isNavItemActive(pathname, item.href, item.exact)} />
+            <TabLink key={item.href} item={item} isActive={isNavItemActive(pathname, item.href, item.exact, item.except)} />
           ))}
 
           <button
@@ -92,7 +92,7 @@ export function MobileTabBar({ variant = 'user' }: { variant?: 'user' | 'admin' 
               key={item.href}
               icon={<item.icon className="h-5 w-5" />}
               label={item.label}
-              isActive={isNavItemActive(pathname, item.href, item.exact)}
+              isActive={isNavItemActive(pathname, item.href, item.exact, item.except)}
               onClick={() => go(item.href)}
             />
           ))}

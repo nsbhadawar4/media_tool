@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, BookOpen, Eye, GraduationCap, Layers, Library, Puzzle, SearchX, Trash2, X, type LucideIcon } from 'lucide-react';
 import { CONTENT_CATALOG_KEY } from '@/lib/content/useContentCatalog';
 import { ADMIN_CLASSES_KEY } from '@/lib/api/adminClasses';
+import { KNOWLEDGE_KEY } from '@/lib/api/knowledge';
 import {
   KIND_LABEL,
   LIFECYCLE_KEY,
@@ -46,6 +47,7 @@ const TYPE_OPTIONS: Array<{ label: string; value: LifecycleKind | 'all' }> = [
   { label: 'Kid Games', value: 'kid_game' },
   { label: 'Games', value: 'game' },
   { label: 'Sections', value: 'section' },
+  { label: 'Knowledge', value: 'knowledge' },
 ];
 
 /** A subtle tint per kind, so a mixed list reads at a glance. */
@@ -57,6 +59,7 @@ const KIND_TINT: Record<LifecycleKind, string> = {
   kid_game: 'border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#b45309] dark:text-[#fbbf24]',
   game: 'border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#b45309] dark:text-[#fbbf24]',
   section: 'border-border bg-surface-hover text-foreground-soft',
+  knowledge: 'border-violet-400/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
 };
 
 /** What differs between Archive and Trash / Deleted: words, columns, filters and actions. */
@@ -147,6 +150,7 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: LIFECYCLE_KEY });
     void queryClient.invalidateQueries({ queryKey: ADMIN_CLASSES_KEY });
+    void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'content'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
     void queryClient.invalidateQueries({ queryKey: CONTENT_CATALOG_KEY });
@@ -251,7 +255,7 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
             <StatCard index={2} icon={Library} label="Subjects" value={String(counts.subject)} hint="Content → Subjects" color="#266569" />
             <StatCard index={3} icon={Layers} label="Courses" value={String(counts.course)} hint="A subject in a class" color="#6BB3E2" />
             <StatCard index={4} icon={BookOpen} label="Chapters" value={String(counts.chapter)} hint="With their lessons" accent="warning" />
-            <StatCard index={5} icon={Puzzle} label="Games & sections" value={String(counts.kid_game + counts.game + counts.section)} hint="Kid Games, games, sections" color="#F59E0B" />
+            <StatCard index={5} icon={Puzzle} label="Games & more" value={String(counts.kid_game + counts.game + counts.section + counts.knowledge)} hint="Games, sections, knowledge" color="#F59E0B" />
           </>
         )}
       </div>

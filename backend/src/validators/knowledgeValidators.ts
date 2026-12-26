@@ -76,9 +76,9 @@ const block = z
     level: z.union([z.literal(2), z.literal(3)]).default(2),
     ordered: z.boolean().default(false),
     items: z
-      .array(z.string().max(2000))
-      .max(100, 'At most 100 list items')
-      .transform((items) => items.map((s) => cleanText(s).trim().slice(0, 1000)).filter(Boolean))
+      .array(z.string().max(2000, 'A list item can have at most 2000 characters'))
+      .max(200, 'At most 200 list items')
+      .transform((items) => items.map((s) => cleanText(s).trim()).filter(Boolean))
       .default([]),
     cite: text(300),
     url: imageUrl,
@@ -117,6 +117,19 @@ const credit = z
   .nullable()
   .default(null);
 
+/** Coordinates and region of a location chosen from the place search. */
+const place = z
+  .object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    region: text(120),
+    country: text(120),
+    bounds: z.union([z.tuple([z.number(), z.number(), z.number(), z.number()]), z.tuple([])]).default([]),
+  })
+  .strict()
+  .nullable()
+  .default(null);
+
 /** "2026-12-25" or a full ISO time; empty clears it. */
 const eventDate = z
   .union([z.string().trim().max(40), z.null()])
@@ -134,15 +147,17 @@ const eventDate = z
 const articleFields = {
   title: z.string({ message: 'Enter a title' }).transform((s) => cleanText(s).trim()).pipe(z.string().min(1, 'Enter a title').max(200, 'At most 200 characters')),
   shortDescription: text(500),
-  content: z.array(block).max(200, 'At most 200 content blocks').default([]),
+  content: z.array(block).max(500, 'The description is too long (at most 500 paragraphs, headings and lists)').default([]),
   category: z.string({ message: 'Choose a category' }).regex(/^[a-f0-9]{24}$/, 'Choose a category'),
   subCategory: text(80),
   coverImage: imageUrl,
   imageAlt: text(300),
   imageCredit: credit,
   eventDate,
+  endDate: eventDate,
   eventDateLabel: text(120),
   location: text(200),
+  place,
   people: list(50, 120, 'people'),
   tags: list(30, 40, 'tags').transform((tags) => [...new Set(tags.map((t) => t.toLowerCase()))]),
   importantFacts: list(50, 500, 'facts'),
@@ -157,19 +172,27 @@ const articleFields = {
   featured: z.boolean().default(false),
 };
 
+/** An end date needs a start date, and can't come before it. */
+function checkDates(a: { eventDate: Date | null; endDate: Date | null }, ctx: z.RefinementCtx) {
+  if (!a.endDate) return;
+  if (!a.eventDate) ctx.addIssue({ code: 'custom', path: ['eventDate'], message: 'Choose the start date too' });
+  else if (a.endDate < a.eventDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'The end date can’t be before the start date' });
+}
+
 /** A new article: saved as a draft, or published straight away when it qualifies. */
-export const createArticleSchema = z.object({ ...articleFields, status: z.enum(['draft', 'published']).default('draft') }).strict();
+export const createArticleSchema = z.object({ ...articleFields, status: z.enum(['draft', 'published']).default('draft') }).strict().superRefine(checkDates);
 export type CreateArticleInput = z.output<typeof createArticleSchema>;
 
-/** A save sends the whole article. Its status changes only through publish / unpublish / archive / restore. */
-export const updateArticleSchema = z.object(articleFields).strict();
+/**
+ * A save sends the whole article, and may set its visibility (draft or published) in the same step.
+ * Archiving, restoring and deleting have their own requests.
+ */
+export const updateArticleSchema = z.object({ ...articleFields, status: z.enum(['draft', 'published']).optional() }).strict().superRefine(checkDates);
 export type UpdateArticleInput = z.output<typeof updateArticleSchema>;
 
 export const articleIdParamSchema = z.object({ id: objectId }).strict();
 export const articleEnabledSchema = z.object({ isEnabled: z.boolean() }).strict();
 export const articleFeaturedSchema = z.object({ featured: z.boolean() }).strict();
-/** Permanent delete asks for the word itself, on the server too — not just a button. */
-export const deleteArticleSchema = z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }) }).strict();
 
 const day = z
   .string()
@@ -179,7 +202,10 @@ const day = z
 export const listArticlesQuerySchema = z
   .object({
     q: z.string().trim().max(120).default(''),
-    /** The tab: all (everything but archived) | published | draft | disabled | archived. */
+    /**
+     * The tab. Every article is in exactly one besides "all": archived, else disabled (switched off),
+     * else published or draft — so the counts add up to "all". Articles in Trash are in none.
+     */
     view: z.enum(['all', 'published', 'draft', 'disabled', 'archived']).default('all'),
     category: objectId.optional(),
     status: z.enum(['any', 'draft', 'published', 'archived']).default('any'),
@@ -225,7 +251,14 @@ export type UpdateCategoryInput = z.output<typeof updateCategorySchema>;
 export const imageSuggestionsQuerySchema = z
   .object({
     q: z.string().trim().min(2, 'Type at least two characters').max(120),
-    limit: z.coerce.number().int().min(1).max(24).default(12),
+    limit: z.coerce.number().int().min(1).max(24).default(4),
+  })
+  .strict();
+
+export const locationSearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(2, 'Type at least two characters').max(100),
+    limit: z.coerce.number().int().min(1).max(15).default(10),
   })
   .strict();
 

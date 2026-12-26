@@ -182,6 +182,7 @@ export const ACTIVITY_ACTIONS = [
   'knowledge_article_unfeatured',
   'knowledge_article_archived',
   'knowledge_article_restored',
+  'knowledge_article_trashed',
   'knowledge_article_deleted',
   'knowledge_category_created',
   'knowledge_category_updated',
@@ -214,7 +215,7 @@ export const ACTIVITY_CATEGORIES = {
     'course_created', 'course_updated', 'course_enabled', 'course_disabled', 'course_shown', 'course_hidden', 'course_reordered', 'course_archived', 'course_restored', 'course_trashed', 'course_permanently_deleted',
     'manual_course_created', 'manual_course_updated', 'manual_course_published', 'manual_course_unpublished', 'manual_course_duplicated', 'manual_course_trashed', 'manual_course_restored', 'manual_course_permanently_deleted',
     'knowledge_article_created', 'knowledge_article_updated', 'knowledge_article_published', 'knowledge_article_unpublished', 'knowledge_article_enabled', 'knowledge_article_disabled',
-    'knowledge_article_featured', 'knowledge_article_unfeatured', 'knowledge_article_archived', 'knowledge_article_restored', 'knowledge_article_deleted',
+    'knowledge_article_featured', 'knowledge_article_unfeatured', 'knowledge_article_archived', 'knowledge_article_restored', 'knowledge_article_trashed', 'knowledge_article_deleted',
     'knowledge_category_created', 'knowledge_category_updated', 'knowledge_category_deleted',
   ],
 } as const satisfies Record<string, readonly ActivityAction[]>;

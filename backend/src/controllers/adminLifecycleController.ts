@@ -4,6 +4,7 @@ import { Types, type ClientSession } from 'mongoose';
 import { ContentItem, type IContentItem } from '../models/ContentItem';
 import { Course, type ICourse } from '../models/Course';
 import { CourseProgress } from '../models/CourseProgress';
+import { KnowledgeArticle, type IKnowledgeArticle } from '../models/KnowledgeArticle';
 import { CourseGenerationJob } from '../models/CourseGenerationJob';
 import { KidGameRecord } from '../models/KidGameProgress';
 import { User } from '../models/User';
@@ -16,13 +17,14 @@ import { ARCHIVED_FILTER, TRASHED_FILTER, restoreFields, stateOf, transition, ty
 import { inTransaction } from '../services/transaction';
 import { getStorageProvider } from '../services/storage';
 import type { ActivityAction } from '../config/constants';
+import { logActivity } from '../services/activityService';
 import { auditCourse, auditItem } from './adminContentController';
 import { LIFECYCLE_KINDS, type LifecycleKind, type LifecycleListQuery, type LifecycleRef } from '../validators/lifecycleValidators';
 
 /**
  * Admin → Archive and Admin → Trash / Deleted (see services/archive for the states). One place for
  * every lifecycle move of classes, subjects, courses (a subject in a class), chapters, Kid Games,
- * games and sections, each checked against the entry's current state:
+ * games, sections and Knowledge Hub articles, each checked against the entry's current state:
  *
  *   archive  ACTIVE → ARCHIVED          trash    ACTIVE → TRASHED
  *   archive/restore  ARCHIVED → ACTIVE  archive/trash  ARCHIVED → TRASHED
@@ -34,7 +36,9 @@ import { LIFECYCLE_KINDS, type LifecycleKind, type LifecycleListQuery, type Life
  */
 
 type Kind = LifecycleKind;
-const CONTENT_TYPE: Record<Exclude<Kind, 'chapter'>, IContentItem['type']> = {
+/** Kinds kept in the catalog (ContentItem); chapters and Knowledge Hub articles have their own collections. */
+type ItemKind = Exclude<Kind, 'chapter' | 'knowledge'>;
+const CONTENT_TYPE: Record<ItemKind, IContentItem['type']> = {
   class: 'class',
   subject: 'subject',
   course: 'class_subject',
@@ -43,7 +47,7 @@ const CONTENT_TYPE: Record<Exclude<Kind, 'chapter'>, IContentItem['type']> = {
   section: 'section',
 };
 const KIND_OF_TYPE = Object.fromEntries(Object.entries(CONTENT_TYPE).map(([k, t]) => [t, k])) as Record<string, Kind>;
-export const KIND_LABEL: Record<Kind, string> = { class: 'Class', subject: 'Subject', course: 'Course', chapter: 'Chapter', kid_game: 'Kid Game', game: 'Game', section: 'Section' };
+export const KIND_LABEL: Record<Kind, string> = { class: 'Class', subject: 'Subject', course: 'Course', chapter: 'Chapter', kid_game: 'Kid Game', game: 'Game', section: 'Section', knowledge: 'Knowledge article' };
 const PLACE: Record<LifecycleState, string> = { active: 'active', archived: 'in Archive', trashed: 'in Trash' };
 
 const uid = (req: Request) => new Types.ObjectId(req.user!.id);
@@ -56,6 +60,7 @@ interface Loaded {
   kind: Kind;
   item?: IContentItem;
   chapter?: ICourse;
+  article?: IKnowledgeArticle;
 }
 
 /** The entry an id names — only if it really is of that kind (an id can't be passed off as another kind). */
@@ -65,20 +70,34 @@ async function load(ref: LifecycleRef, session: ClientSession | null = null): Pr
     if (!chapter) throw AppError.notFound('This chapter no longer exists');
     return { kind: 'chapter', chapter };
   }
+  if (ref.kind === 'knowledge') {
+    const article = await KnowledgeArticle.findById(ref.id, { content: 0, timeline: 0 }).session(session);
+    if (!article) throw AppError.notFound('This knowledge article no longer exists');
+    return { kind: 'knowledge', article };
+  }
   const item = await ContentItem.findOne({ _id: ref.id, type: CONTENT_TYPE[ref.kind] }).session(session);
   if (!item) throw AppError.notFound(`This ${KIND_LABEL[ref.kind].toLowerCase()} no longer exists`);
   return { kind: ref.kind, item };
 }
 
-const docOf = (l: Loaded) => (l.item ?? l.chapter)!;
+const docOf = (l: Loaded) => (l.item ?? l.chapter ?? l.article)!;
 const titleOf = (l: Loaded) => docOf(l).title;
 const stateOfLoaded = (l: Loaded) => stateOf(docOf(l));
-const modelOf = (l: Loaded) => (l.item ? ContentItem : Course) as unknown as typeof ContentItem;
+const modelOf = (l: Loaded) => (l.item ? ContentItem : l.article ? KnowledgeArticle : Course) as unknown as typeof ContentItem;
 
 /** The audit trail: catalog entries as content_*, chapters as course_*. */
 async function audit(req: Request, l: Loaded, what: 'archived' | 'trashed' | 'restored' | 'permanently_deleted', verb: string, metadata: Record<string, unknown>) {
   const meta = { kind: l.kind, ...metadata };
-  if (l.item) await auditItem(req, `content_${what}` as ActivityAction, l.item, verb, meta);
+  if (l.article) {
+    await logActivity(req, {
+      action: what === 'permanently_deleted' ? 'knowledge_article_deleted' : `knowledge_article_${what}`,
+      targetType: 'content',
+      targetId: l.article._id,
+      targetName: l.article.title,
+      message: `${verb} knowledge article “${l.article.title}”`,
+      metadata: { module: 'knowledge', ...meta },
+    });
+  } else if (l.item) await auditItem(req, `content_${what}` as ActivityAction, l.item, verb, meta);
   else await auditCourse(req, `course_${what}` as ActivityAction, l.chapter!, verb, meta);
 }
 
@@ -107,12 +126,13 @@ async function parentsOf(kind: Kind, classLevel: number | null, subject: string 
   return out;
 }
 
-const parentsOfLoaded = (l: Loaded) => (l.chapter ? parentsOf('chapter', l.chapter.classLevel, l.chapter.subject) : parentsOf(l.kind, l.item!.classLevel, l.item!.subject));
+const parentsOfLoaded = (l: Loaded) => (l.article ? Promise.resolve([] as Blocker[]) : l.chapter ? parentsOf('chapter', l.chapter.classLevel, l.chapter.subject) : parentsOf(l.kind, l.item!.classLevel, l.item!.subject));
 
 // ------------------------------------------------------------------------------------ what an entry holds
 
 /** Plain counts of what depends on an entry — shown before restoring or deleting it. */
 async function contentsOf(l: Loaded): Promise<string[]> {
+  if (l.article) return [];
   const n = (count: number, one: string, many = `${one}s`) => (count ? [`${count} ${count === 1 ? one : many}`] : []);
   if (l.chapter) {
     const [r] = await Course.aggregate<{ lessons: number; quiz: number }>([{ $match: { _id: l.chapter._id } }, { $project: { lessons: { $size: '$lessons' }, quiz: { $size: '$quiz' } } }]);
@@ -181,6 +201,8 @@ function placeOf(kind: Kind, classLevel: number | null, subjectTitle: string | n
       return { parent: null, location: 'Content → Games' };
     case 'section':
       return { parent: null, location: 'Content → Landing page' };
+    case 'knowledge':
+      return { parent: null, location: 'Knowledge Hub' };
   }
 }
 
@@ -189,13 +211,15 @@ type Counts = Record<Kind | 'all', number>;
 /** How many entries are in one state, by kind (the stat cards and the sidebar badges). */
 async function countsIn(state: 'archived' | 'trashed'): Promise<Counts> {
   const filter = state === 'archived' ? ARCHIVED_FILTER : TRASHED_FILTER;
-  const [byType, chapters] = await Promise.all([
+  const [byType, chapters, articles] = await Promise.all([
     ContentItem.aggregate<{ _id: string; n: number }>([{ $match: { ...filter, type: { $in: Object.values(CONTENT_TYPE) } } }, { $group: { _id: '$type', n: { $sum: 1 } } }]),
     Course.countDocuments(filter),
+    KnowledgeArticle.countDocuments(filter),
   ]);
   const counts = Object.fromEntries(LIFECYCLE_KINDS.map((k) => [k, 0])) as Counts;
   for (const t of byType) counts[KIND_OF_TYPE[t._id]!] = t.n;
   counts.chapter = chapters;
+  counts.knowledge = articles;
   counts.all = LIFECYCLE_KINDS.reduce((sum, k) => sum + counts[k], 0);
   return counts;
 }
@@ -213,11 +237,11 @@ async function listIn(state: 'archived' | 'trashed', q: LifecycleListQuery) {
   const textFilter = text ? { $or: [{ title: { $regex: escapeRegex(text), $options: 'i' } }, ...(Types.ObjectId.isValid(text) && text.length === 24 ? [{ _id: new Types.ObjectId(text) }] : [])] } : {};
   const byFilter = state === 'trashed' && q.by ? { trashedBy: new Types.ObjectId(q.by) } : {};
   const wanted: readonly Kind[] = q.type === 'all' ? LIFECYCLE_KINDS : [q.type];
-  const contentKinds = wanted.filter((k): k is Exclude<Kind, 'chapter'> => k !== 'chapter');
+  const contentKinds = wanted.filter((k): k is ItemKind => k !== 'chapter' && k !== 'knowledge');
   const wantChapters = wanted.includes('chapter');
   const fields = { title: 1, classLevel: 1, subject: 1, archivedAt: 1, archivedBy: 1, trashedAt: 1, trashedBy: 1, updatedBy: 1 };
 
-  const [items, chapters, subjects] = await Promise.all([
+  const [items, chapters, articles, subjects] = await Promise.all([
     contentKinds.length
       ? ContentItem.find({ $and: [{ type: { $in: contentKinds.map((k) => CONTENT_TYPE[k]) } }, stateFilter, textFilter, byFilter] }, { ...fields, type: 1, source: 1 })
           .limit(5000)
@@ -228,15 +252,20 @@ async function listIn(state: 'archived' | 'trashed', q: LifecycleListQuery) {
           .limit(5000)
           .lean<ICourse[]>()
       : Promise.resolve([] as ICourse[]),
+    wanted.includes('knowledge')
+      ? KnowledgeArticle.find({ $and: [stateFilter, textFilter, byFilter] }, fields)
+          .limit(5000)
+          .lean<IKnowledgeArticle[]>()
+      : Promise.resolve([] as IKnowledgeArticle[]),
     ContentItem.find({ type: 'subject' }, { key: 1, title: 1 }).lean<Array<{ key: string; title: string }>>(),
   ]);
   const subjectTitle = new Map(subjects.map((s) => [s.key, s.title]));
-  const toRow = (kind: Kind, d: IContentItem | ICourse, builtIn: boolean): Row => ({
+  const toRow = (kind: Kind, d: IContentItem | ICourse | IKnowledgeArticle, builtIn: boolean): Row => ({
     kind,
     id: String(d._id),
     title: d.title,
-    classLevel: d.classLevel,
-    subject: d.subject,
+    classLevel: 'classLevel' in d ? d.classLevel : null,
+    subject: 'subject' in d ? d.subject : null,
     at: (state === 'trashed' ? d.trashedAt : d.archivedAt)!,
     // Entries archived before "archived by" was kept: whoever last changed them is who archived them.
     by: state === 'trashed' ? (d.trashedBy ?? null) : (d.archivedBy ?? d.updatedBy ?? null),
@@ -244,7 +273,7 @@ async function listIn(state: 'archived' | 'trashed', q: LifecycleListQuery) {
     archivedBy: state === 'trashed' ? (d.archivedBy ?? null) : null,
     builtIn,
   });
-  let rows: Row[] = [...items.map((it) => toRow(KIND_OF_TYPE[it.type]!, it, it.source === 'code')), ...chapters.map((c) => toRow('chapter', c, false))];
+  let rows: Row[] = [...items.map((it) => toRow(KIND_OF_TYPE[it.type]!, it, it.source === 'code')), ...chapters.map((c) => toRow('chapter', c, false)), ...articles.map((a) => toRow('knowledge', a, false))];
   if (q.from) rows = rows.filter((r) => r.at >= new Date(q.from!));
   if (q.to) rows = rows.filter((r) => r.at <= new Date(q.to!));
   const byName = (a: Row, b: Row) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
@@ -254,7 +283,7 @@ async function listIn(state: 'archived' | 'trashed', q: LifecycleListQuery) {
   const page = rows.slice((q.page - 1) * q.limit, q.page * q.limit);
   // Trash's "Deleted by" filter: everyone who deleted something now in Trash.
   const deleterIds =
-    state === 'trashed' ? [...new Set([...(await ContentItem.distinct('trashedBy', TRASHED_FILTER)), ...(await Course.distinct('trashedBy', TRASHED_FILTER))].filter(Boolean).map(String))] : [];
+    state === 'trashed' ? [...new Set([...(await ContentItem.distinct('trashedBy', TRASHED_FILTER)), ...(await Course.distinct('trashedBy', TRASHED_FILTER)), ...(await KnowledgeArticle.distinct('trashedBy', TRASHED_FILTER))].filter(Boolean).map(String))] : [];
   const people = await User.find({ _id: { $in: [...page.flatMap((r) => [r.by, r.archivedBy]).filter(Boolean), ...deleterIds] } }, { name: 1, email: 1 }).lean();
   const who = new Map(people.map((p) => [String(p._id), p.name || p.email || 'Administrator']));
   const nameOf = (id: Types.ObjectId | null) => (id ? (who.get(String(id)) ?? 'Former administrator') : null);
@@ -350,7 +379,9 @@ async function removeFromActive(req: Request, ref: LifecycleRef, to: 'archived' 
   const at = new Date();
   const set =
     to === 'archived' ? { archivedAt: at, archivedBy: by, trashedAt: null, trashedBy: null, updatedBy: by } : { archivedAt: at, archivedBy: null, trashedAt: at, trashedBy: by, updatedBy: by };
-  const done = await modelOf(l).updateOne({ _id: docOf(l)._id, archivedAt: null }, { $set: set });
+  // An archived article is also "archived" in its own list, and no longer featured.
+  const own = l.article && to === 'archived' ? { status: 'archived', featured: false } : {};
+  const done = await modelOf(l).updateOne({ _id: docOf(l)._id, archivedAt: null }, { $set: { ...set, ...own } });
   if (!done.modifiedCount) return fail(ref, title, 'WRONG_STATE', `${title} was just changed by someone else — refresh and try again.`);
   await audit(req, l, to, to === 'archived' ? 'Archived' : 'Moved to Trash', transition('active', to));
   return { kind: ref.kind, id: ref.id, title, ok: true, code: to === 'archived' ? 'ARCHIVED' : 'TRASHED', message: to === 'archived' ? `${title} archived.` : `${title} moved to Trash.` };
@@ -412,10 +443,13 @@ async function restoreOne(req: Request, ref: LifecycleRef, from: LifecycleState 
   const by = uid(req);
   const stateFilter = state === 'trashed' ? TRASHED_FILTER : ARCHIVED_FILTER;
   // Back at the end of its siblings, so it never collides with what was reordered meanwhile.
-  const order = l.item
+  // An article has no order; it comes back as it was — one that had been archived, as a draft.
+  const order = l.article
+    ? null
+    : l.item
     ? await nextOrder({ ...siblingFilter(l.item), archivedAt: null })
     : ((await Course.findOne({ archivedAt: null }, { order: 1 }).sort({ order: -1 }).lean<{ order: number } | null>())?.order ?? 0) + 1;
-  const done = await modelOf(l).updateOne({ _id: docOf(l)._id, ...stateFilter }, { $set: { ...restoreFields(by), order } });
+  const done = await modelOf(l).updateOne({ _id: docOf(l)._id, ...stateFilter }, { $set: { ...restoreFields(by), ...(l.article ? (l.article.status === 'archived' ? { status: 'draft' } : {}) : { order }) } });
   if (!done.modifiedCount) return fail(ref, title, 'WRONG_STATE', `${title} was already restored.`);
   await audit(req, l, 'restored', state === 'trashed' ? 'Restored from Trash' : 'Restored from Archive', { ...transition(state, 'active'), from: state === 'trashed' ? 'trash' : 'archive' });
   return { kind: ref.kind, id: ref.id, title, ok: true, code: 'RESTORED', message: 'Item restored successfully.' };
@@ -451,6 +485,14 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
     await dropChapters({ _id: l.chapter._id, ...TRASHED_FILTER });
     return { removed, images };
   }
+  if (l.article) {
+    const gone = await KnowledgeArticle.findOneAndDelete({ _id: l.article._id, ...TRASHED_FILTER }, s);
+    if (gone) {
+      images.push(...[gone.coverImage, ...gone.content.map((b) => b.url)].filter((u) => IMAGE_URL.test(u)));
+      add('self', 1);
+    }
+    return { removed, images };
+  }
   const it = l.item!;
   if (l.kind === 'class') {
     await dropChapters({ classLevel: it.classLevel });
@@ -475,6 +517,7 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
 async function dropUnusedImages(urls: string[]) {
   for (const url of [...new Set(urls)]) {
     if (await ContentItem.exists({ thumbnailUrl: url })) continue;
+    if (await KnowledgeArticle.exists({ $or: [{ coverImage: url }, { 'content.url': url }] })) continue;
     const name = IMAGE_URL.exec(url)![1];
     await getStorageProvider()
       .delete(`content/images/${name}`)
@@ -513,7 +556,7 @@ async function foreverDelete(req: Request, ref: LifecycleRef): Promise<Outcome> 
       err instanceof AppError ? err.message : 'The database refused the deletion; nothing was removed.',
     );
   }
-  if (l.item && !result.removed.self) return fail(ref, title, 'NOT_FOUND', `${title} was already deleted.`);
+  if (!l.chapter && !result.removed.self) return fail(ref, title, 'NOT_FOUND', `${title} was already deleted.`);
   if (l.chapter && !result.removed.chapters) return fail(ref, title, 'NOT_FOUND', `${title} was already deleted.`);
   await dropUnusedImages(result.images);
   const { self: _self, ...dependents } = result.removed;

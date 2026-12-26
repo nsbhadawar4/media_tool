@@ -101,9 +101,18 @@ const CONTENT_SECURITY_POLICY = Object.entries(isProduction ? PRODUCTION_CSP : D
   .join('; ');
 
 const nextConfig: NextConfig = {
-  // Classes are managed in Manage Courses; the old list's address still works.
   async redirects() {
-    return [{ source: '/admin/content/classes', destination: '/admin/courses', permanent: false }];
+    return [
+      // Classes are managed in Manage Courses; the old list's address still works.
+      { source: '/admin/content/classes', destination: '/admin/courses', permanent: false },
+      // The Knowledge Hub moved from /history; its admin tabs became ?view= on one list.
+      { source: '/history/:slug*', destination: '/knowledge/:slug*', permanent: true },
+      { source: '/admin/knowledge/published', destination: '/admin/knowledge?view=published', permanent: false },
+      { source: '/admin/knowledge/drafts', destination: '/admin/knowledge?view=draft', permanent: false },
+      { source: '/admin/knowledge/disabled', destination: '/admin/knowledge?view=disabled', permanent: false },
+      { source: '/admin/knowledge/archived', destination: '/admin/knowledge?view=archived', permanent: false },
+      { source: '/admin/knowledge/featured', destination: '/admin/knowledge', permanent: false },
+    ];
   },
   async headers() {
     return [

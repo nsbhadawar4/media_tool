@@ -5,7 +5,7 @@ import { api } from './client';
  * states: archived (intentionally put away) and trashed (deleted, still restorable). Allowed moves:
  * active → archive / trash, archive → active / trash, trash → active / gone (typed DELETE).
  */
-export type LifecycleKind = 'class' | 'subject' | 'course' | 'chapter' | 'kid_game' | 'game' | 'section';
+export type LifecycleKind = 'class' | 'subject' | 'course' | 'chapter' | 'kid_game' | 'game' | 'section' | 'knowledge';
 export type LifecycleBin = 'archive' | 'trash';
 export type LifecycleSort = 'recent' | 'oldest' | 'name' | 'name_desc';
 
@@ -17,6 +17,7 @@ export const KIND_LABEL: Record<LifecycleKind, string> = {
   kid_game: 'Kid Game',
   game: 'Game',
   section: 'Section',
+  knowledge: 'Knowledge article',
 };
 
 export interface LifecycleRef {

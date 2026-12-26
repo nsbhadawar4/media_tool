@@ -1,21 +1,25 @@
 import Link from 'next/link';
 import { BookOpenText, CalendarDays, ChevronRight, Clock3, ExternalLink, Lightbulb, MapPin, Milestone, Tag, Users } from 'lucide-react';
 import type { PublicKnowledgeArticle, PublicKnowledgeCard } from '@/lib/api/knowledge';
+import { eventWhen, timelineOf } from '@/lib/knowledge/dates';
 import { safeHref } from '@/lib/knowledge/inline';
+import { cn } from '@/utils/cn';
 import { ArticleBody, KnowledgeTimeline } from './ArticleBody';
-import { CoverImage, KnowledgeCard, eventWhen } from './KnowledgeCard';
+import { CoverImage, KnowledgeCard } from './KnowledgeCard';
 
 type Article = PublicKnowledgeArticle['article'];
 
 /**
- * One Knowledge Hub article as a reading page: cover, category, title, date and place, summary, the
- * body, its timeline, important facts, people and source — then related articles. The public page
+ * One Knowledge Hub article as a reading page: category, title, date, cover, description, key
+ * figures, location, timeline and reference — then related articles (the short cards sit beside the text on wide screens). The public page
  * and the admin preview both render this, so what an administrator previews is what visitors get.
  */
-export function ArticleView({ article: a, related = [], hrefBase = '/history', preview }: { article: Article; related?: PublicKnowledgeCard[]; hrefBase?: string; preview?: boolean }) {
+export function ArticleView({ article: a, related = [], hrefBase = '/knowledge', preview }: { article: Article; related?: PublicKnowledgeCard[]; hrefBase?: string; preview?: boolean }) {
   const when = eventWhen(a);
   const source = a.sourceUrl ? safeHref(a.sourceUrl) : null;
   const credit = a.imageCredit;
+  const timeline = timelineOf(a);
+  const hasAside = Boolean(a.importantFacts.length || a.people.length || a.location || a.tags.length || a.source || source);
   return (
     <article className="relative">
       <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1 text-sm text-muted">
@@ -99,25 +103,31 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
       </figure>
       )}
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-12">
-          {a.content.length > 0 && <ArticleBody blocks={a.content} />}
+      {/* On a phone both columns dissolve into one, in reading order (the order-* classes). */}
+      <div className={cn('mt-10 flex flex-col gap-8 lg:gap-10', hasAside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_320px]' : 'max-w-3xl')}>
+        <div className="max-lg:contents min-w-0 lg:space-y-12">
+          {a.content.length > 0 && (
+            <div className="min-w-0">
+              <ArticleBody blocks={a.content} />
+            </div>
+          )}
 
-          {a.timeline.length > 0 && (
-            <section aria-labelledby="timeline-heading">
+          {timeline.length > 0 && (
+            <section className="max-lg:order-3" aria-labelledby="timeline-heading">
               <SectionTitle id="timeline-heading" icon={Milestone}>
                 Timeline
               </SectionTitle>
               <div className="mt-6">
-                <KnowledgeTimeline entries={a.timeline} />
+                <KnowledgeTimeline entries={timeline} />
               </div>
             </section>
           )}
         </div>
 
-        <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+        {hasAside && (
+        <aside className="max-lg:contents lg:sticky lg:top-24 lg:space-y-5 lg:self-start">
           {a.importantFacts.length > 0 && (
-            <div className="mk-card rounded-2xl p-5">
+            <div className="mk-card rounded-2xl p-5 max-lg:order-1">
               <SectionTitle icon={Lightbulb} small>
                 Important facts
               </SectionTitle>
@@ -135,9 +145,9 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
           )}
 
           {a.people.length > 0 && (
-            <div className="mk-card rounded-2xl p-5">
+            <div className="mk-card rounded-2xl p-5 max-lg:order-1">
               <SectionTitle icon={Users} small>
-                People involved
+                Key Figures
               </SectionTitle>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {a.people.map((p) => (
@@ -149,8 +159,17 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
             </div>
           )}
 
+          {a.location && (
+            <div className="mk-card rounded-2xl p-5 max-lg:order-2">
+              <SectionTitle icon={MapPin} small>
+                Location
+              </SectionTitle>
+              <p className="mt-3 text-sm text-foreground-soft">{a.location}</p>
+            </div>
+          )}
+
           {a.tags.length > 0 && (
-            <div className="mk-card rounded-2xl p-5">
+            <div className="mk-card rounded-2xl p-5 max-lg:order-5">
               <SectionTitle icon={Tag} small>
                 Tags
               </SectionTitle>
@@ -173,9 +192,9 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
           )}
 
           {(a.source || source) && (
-            <div className="mk-card rounded-2xl p-5">
+            <div className="mk-card rounded-2xl p-5 max-lg:order-4">
               <SectionTitle icon={BookOpenText} small>
-                Source
+                Reference
               </SectionTitle>
               <p className="mt-3 text-sm text-foreground-soft">
                 {source ? (
@@ -190,6 +209,7 @@ export function ArticleView({ article: a, related = [], hrefBase = '/history', p
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {related.length > 0 && (

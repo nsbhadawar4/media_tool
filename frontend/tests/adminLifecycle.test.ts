@@ -45,5 +45,5 @@ test('breadcrumbs: Admin › Archive and Admin › Trash / Deleted', () => {
 });
 
 test('every kind the server lists has a label (and only those)', () => {
-  assert.deepEqual(Object.keys(KIND_LABEL).sort(), ['chapter', 'class', 'course', 'game', 'kid_game', 'section', 'subject']);
+  assert.deepEqual(Object.keys(KIND_LABEL).sort(), ['chapter', 'class', 'course', 'game', 'kid_game', 'knowledge', 'section', 'subject']);
 });

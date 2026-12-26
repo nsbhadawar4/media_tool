@@ -2,53 +2,39 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArchiveRestore,
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  CalendarDays,
-  CheckCircle2,
-  ExternalLink,
-  Eye,
-  FileText,
-  ImageIcon,
-  Info,
-  Lightbulb,
-  Link2,
-  Milestone,
-  Plus,
-  Save,
-  Send,
-  Settings2,
-  Star,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
-import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft, type KnowledgeBlock } from '@/lib/api/knowledge';
+import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, ChevronDown, ExternalLink, Eye, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft } from '@/lib/api/knowledge';
+import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError } from '@/lib/api/client';
-import { draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, type FieldErrors } from '@/lib/knowledge/editor';
+import { eventWhen } from '@/lib/knowledge/dates';
+import { isDay } from '@/lib/knowledge/calendar';
+import { dateErrors, draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, type FieldErrors } from '@/lib/knowledge/editor';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Input, Label, Textarea } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
 import { Toggle } from '@/components/ui/Toggle';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { ArticleView } from '@/components/knowledge/ArticleView';
 import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
-import { BlockEditor } from './BlockEditor';
+import { CategorySelect, useKnowledgeCategories } from './CategorySelect';
 import { ChipsInput } from './ChipsInput';
 import { CoverImagePicker } from './CoverImagePicker';
-import { StatusBadge } from './KnowledgeList';
+import { DateField } from './DateField';
+import { DescriptionEditor } from './DescriptionEditor';
+import { LocationField } from './LocationField';
+import { StatusBadge } from './StatusBadge';
 
+type Visibility = 'draft' | 'published';
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Something went wrong');
+/** Where a field's error takes the admin, in page order. */
+const FIELD_ID: Record<string, string> = { title: 'ka-title', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
 
 /** /admin/knowledge/new and /admin/knowledge/<id>/edit. */
 export function ArticleEditor({ id }: { id?: string }) {
@@ -57,66 +43,60 @@ export function ArticleEditor({ id }: { id?: string }) {
     queryFn: async ({ signal }) => (await knowledgeApi.get(id!, signal)).data,
     enabled: Boolean(id),
   });
-  const categories = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'categories'], queryFn: async ({ signal }) => (await knowledgeApi.categories(signal)).data });
 
   if (id && article.isError) return <ErrorState error={article.error} onRetry={() => void article.refetch()} subject="this article" />;
-  if ((id && !article.data) || !categories.data) {
+  if (id && !article.data) {
     return (
-      <div className="space-y-4" aria-busy="true" aria-label="Loading">
+      <div className="mx-auto max-w-4xl space-y-4" aria-busy="true" aria-label="Loading">
         <Skeleton className="h-10 w-64 rounded-xl" />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="space-y-4">
-            <Skeleton className="h-72 w-full rounded-2xl" />
-            <Skeleton className="h-96 w-full rounded-2xl" />
-          </div>
-          <Skeleton className="h-80 w-full rounded-2xl" />
-        </div>
+        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
       </div>
     );
   }
-  // Keyed by the saved version, so a reload after saving elsewhere starts from what is stored.
-  return <EditorForm key={article.data?.id ?? 'new'} saved={article.data ?? null} categories={categories.data} />;
+  return <EditorForm key={article.data?.id ?? 'new'} saved={article.data ?? null} />;
 }
 
-function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; categories: Array<{ id: string; name: string; slug: string; isEnabled: boolean }> }) {
+const snapshot = (draft: KnowledgeArticleDraft, visibility: Visibility) => JSON.stringify([draft, visibility]);
+const visibilityOf = (a: KnowledgeArticle | null): Visibility => (a?.status === 'published' ? 'published' : 'draft');
+
+function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const initial = useMemo(() => (saved ? draftFrom(saved) : emptyDraft(categories.length === 1 ? categories[0].id : '')), [saved, categories]);
+  const categories = useKnowledgeCategories();
+  const initial = useMemo(() => (saved ? draftFrom(saved) : emptyDraft()), [saved]);
   const [draft, setDraft] = useState<KnowledgeArticleDraft>(initial);
-  const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+  const [visibility, setVisibility] = useState<Visibility>(visibilityOf(saved));
+  const [baseline, setBaseline] = useState(() => snapshot(initial, visibilityOf(saved)));
   const [current, setCurrent] = useState<KnowledgeArticle | null>(saved);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [preview, setPreview] = useState(false);
-  const dirty = JSON.stringify(draft) !== baseline;
+  const [archiving, setArchiving] = useState(false);
+  const now = snapshot(draft, visibility);
+  const dirty = now !== baseline;
   const status = current?.status ?? 'draft';
-  const category = categories.find((c) => c.id === draft.category) ?? null;
+  const archived = status === 'archived';
+  const category = categories.data?.find((c) => c.id === draft.category) ?? null;
+  // Two complete dates in the wrong order are pointed out at once; an unfinished one when it is left.
+  const dates = isDay(draft.eventDate) && isDay(draft.endDate) ? dateErrors(draft) : {};
+  const checkDates = () => setErrors((e) => ({ ...e, ...dateErrors(draft) }));
+  const when = isDay(draft.endDate) && isDay(draft.eventDate) && !dates.endDate ? eventWhen({ eventDate: draft.eventDate, endDate: draft.endDate, eventDateLabel: '' }) : '';
+  // Seldom used extras: shown only for an article that already has them, so nothing it holds is out of reach.
+  const extras = Boolean(initial.timeline.length || initial.eventDateLabel || initial.featured);
 
   const set = <K extends keyof KnowledgeArticleDraft>(key: K, value: KnowledgeArticleDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
-    if (errors[key as string]) {
-      setErrors((e) => {
-        const next = { ...e };
-        delete next[key as string];
-        return next;
-      });
-    }
-  };
-  /** Content changes apply to the latest draft (an image upload may finish after other edits). */
-  const setBlocks = (update: (current: KnowledgeBlock[]) => KnowledgeBlock[]) => {
-    setDraft((d) => ({ ...d, content: update(d.content) }));
-    if (errors.content) {
-      setErrors((e) => {
-        const next = { ...e };
-        delete next.content;
-        return next;
-      });
-    }
+    setErrors((e) => {
+      // The two dates are checked against each other.
+      const keys = key === 'eventDate' || key === 'endDate' || key === 'eventDateLabel' ? ['eventDate', 'endDate'] : [key as string];
+      return keys.some((k) => e[k]) ? Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) : e;
+    });
   };
   const notify = (message: string, kind?: 'error') => (kind === 'error' ? toast.error(message) : toast.success(message));
 
   // Leaving with unsaved changes asks first: closing the tab or reloading, and following an in-app
-  // link (the sidebar, breadcrumbs, "All articles"), which the browser's own prompt does not cover.
+  // link (the sidebar, breadcrumbs, Cancel), which the browser's own prompt does not cover.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -139,300 +119,244 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
     };
   }, [dirty]);
 
-  // The latest draft, for answers that arrive after the admin kept typing.
-  const latest = useRef(draft);
+  // The latest state, for answers that arrive after the admin kept typing.
+  const latest = useRef(now);
   useEffect(() => {
-    latest.current = draft;
-  }, [draft]);
+    latest.current = now;
+  }, [now]);
+
+  const showErrors = (fields: FieldErrors) => {
+    setErrors(fields);
+    const first = Object.keys(FIELD_ID).find((k) => fields[k]);
+    if (!first) return;
+    const el = document.getElementById(FIELD_ID[first]);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.focus({ preventScroll: true });
+  };
 
   /**
    * Takes the server's copy of the article. If the admin edited while the request was in flight
-   * (`sent` no longer matches the screen), their newer edits stay and remain "unsaved"; otherwise the
-   * stored version replaces the draft. Block keys carry over so nothing on screen re-mounts.
+   * (`sent` no longer matches the screen), their newer edits stay and remain "unsaved".
    */
-  const accept = (a: KnowledgeArticle, message?: string, sent?: string) => {
-    const now = latest.current;
+  const accept = (a: KnowledgeArticle, message: string | undefined, sent: string) => {
     const stored = draftFrom(a);
-    if (stored.content.length === now.content.length) stored.content = stored.content.map((b, i) => ({ ...b, key: now.content[i].key ?? b.key }));
     setCurrent(a);
-    setBaseline(JSON.stringify(stored));
-    if (sent === undefined || JSON.stringify(now) === sent) {
+    setBaseline(snapshot(stored, visibilityOf(a)));
+    if (latest.current === sent) {
       setDraft(stored);
+      setVisibility(visibilityOf(a));
       setErrors({});
     }
     queryClient.setQueryData([...KNOWLEDGE_KEY, 'article', a.id], a);
     void queryClient.invalidateQueries({ queryKey: KNOWLEDGE_KEY, predicate: (q) => q.queryKey[2] !== 'article' && q.queryKey[2] !== 'image-suggestions' });
+    void queryClient.invalidateQueries({ queryKey: LIFECYCLE_KEY });
     if (message) toast.success(message);
   };
   const fail = (err: unknown) => {
-    if (err instanceof ApiError) {
-      const fields = serverErrors(err.details);
-      const first = Object.values(fields)[0];
-      if (first) {
-        setErrors(fields);
-        // Not every field has a place for its message on screen (timeline, facts…): name the first one.
-        return toast.error(`${errorText(err)} — ${first}`);
-      }
-    }
-    toast.error(errorText(err));
+    const fields = err instanceof ApiError ? serverErrors(err.details) : {};
+    const first = Object.values(fields)[0];
+    if (first) showErrors(fields);
+    toast.error(first ? `${errorText(err)} — ${first}` : errorText(err));
   };
 
   const save = useMutation({
-    mutationFn: async (intent: 'draft' | 'publish' | 'save') => {
-      const problems = intent === 'publish' || (intent === 'save' && status === 'published') ? publishErrors(draft) : saveErrors(draft);
-      if (Object.keys(problems).length) {
-        setErrors(problems);
-        throw new Error(intent === 'publish' ? 'Finish the highlighted fields before publishing' : 'Fix the highlighted fields');
-      }
-      const sent = JSON.stringify(draft);
-      if (!current) {
-        const res = await knowledgeApi.create(draft, intent === 'publish' ? 'published' : 'draft');
-        return { article: res.data, message: res.message, created: true, sent };
-      }
-      // Publishing saves pending edits first, so what goes live is what is on screen.
-      const saved = dirty || intent !== 'publish' ? await knowledgeApi.update(current.id, draft) : null;
-      if (intent !== 'publish') return { article: saved!.data, message: saved!.message, created: false, sent };
-      try {
-        const res = await knowledgeApi.publish(current.id);
-        return { article: res.data, message: res.message, created: false, sent };
-      } catch (err) {
-        // The edits were saved even though publishing was refused: show them as saved.
-        if (saved) accept(saved.data, undefined, sent);
-        throw err;
-      }
+    mutationFn: async (as: Visibility) => {
+      const sent = snapshot(draft, visibility);
+      if (!current) return { res: await knowledgeApi.create(draft, as), created: true, sent };
+      return { res: await knowledgeApi.update(current.id, draft, archived ? undefined : as), created: false, sent };
     },
-    onSuccess: ({ article, message, created, sent }) => {
-      accept(article, message, sent);
-      if (created) router.replace(`/admin/knowledge/${article.id}/edit`);
+    onSuccess: ({ res, created, sent }) => {
+      accept(res.data, res.message, sent);
+      if (created) router.replace(`/admin/knowledge/${res.data.id}/edit`);
     },
     onError: fail,
   });
+  /** Checked here first, so what is missing is pointed out at once (the server checks the same). */
+  const submit = (as: Visibility) => {
+    const problems = as === 'published' ? publishErrors(draft) : saveErrors(draft);
+    if (Object.keys(problems).length) {
+      showErrors(problems);
+      toast.error(as === 'published' ? 'Finish the highlighted fields before publishing' : 'Fix the highlighted fields');
+      return;
+    }
+    save.mutate(as);
+  };
   const lifecycle = useMutation({
-    mutationFn: async (kind: 'unpublish' | 'restore') => {
-      const sent = JSON.stringify(draft);
-      if (kind === 'restore') return { res: await knowledgeApi.restore(current!.id), sent };
-      if (!dirty) return { res: await knowledgeApi.unpublish(current!.id), sent };
-      // Unpublishing keeps what is on screen. It goes back to draft first, so the pending edits are
-      // saved under draft rules (an unfinished description no longer blocks taking it offline).
-      const problems = saveErrors(draft);
-      if (Object.keys(problems).length) {
-        setErrors(problems);
-        throw new Error('Fix the highlighted fields');
-      }
-      const down = await knowledgeApi.unpublish(current!.id);
-      try {
-        return { res: await knowledgeApi.update(current!.id, draft), sent, message: down.message };
-      } catch (err) {
-        accept(down.data);
-        setDraft(JSON.parse(sent) as KnowledgeArticleDraft);
-        throw err;
-      }
-    },
-    onSuccess: ({ res, sent, message }: { res: { data: KnowledgeArticle; message?: string }; sent: string; message?: string }) => accept(res.data, message ?? res.message, sent),
-    onError: fail,
+    mutationFn: async (kind: 'archive' | 'restore') => ({ res: await (kind === 'archive' ? knowledgeApi.archive(current!.id) : knowledgeApi.restore(current!.id)), sent: now }),
+    onSuccess: ({ res, sent }) => (accept(res.data, res.message, sent), setArchiving(false)),
+    onError: (err) => (setArchiving(false), fail(err)),
   });
   const busy = save.isPending || lifecycle.isPending;
-  const publishable = Object.keys(publishErrors(draft)).length === 0;
-
-  const actions = (
-    <>
-      {status === 'published' ? (
-        <>
-          <Button className="w-full" onClick={() => save.mutate('save')} isLoading={save.isPending} disabled={busy || !dirty}>
-            <Save className="h-4 w-4" />
-            {dirty ? 'Save changes' : 'Saved'}
-          </Button>
-          <Button variant="secondary" className="w-full" onClick={() => lifecycle.mutate('unpublish')} disabled={busy}>
-            <Undo2 className="h-4 w-4" /> Unpublish
-          </Button>
-        </>
-      ) : status === 'archived' ? (
-        <>
-          <Button className="w-full" onClick={() => lifecycle.mutate('restore')} isLoading={lifecycle.isPending} disabled={busy || dirty}>
-            <ArchiveRestore className="h-4 w-4" /> Restore as draft
-          </Button>
-          <Button variant="secondary" className="w-full" onClick={() => save.mutate('save')} disabled={busy || !dirty}>
-            <Save className="h-4 w-4" /> Save changes
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button className="w-full" onClick={() => save.mutate('publish')} isLoading={save.isPending && save.variables === 'publish'} disabled={busy}>
-            <Send className="h-4 w-4" /> Publish
-          </Button>
-          <Button variant="secondary" className="w-full" onClick={() => save.mutate('draft')} isLoading={save.isPending && save.variables === 'draft'} disabled={busy || (!dirty && Boolean(current))}>
-            <Save className="h-4 w-4" /> {current && !dirty ? 'Draft saved' : 'Save draft'}
-          </Button>
-        </>
-      )}
-    </>
-  );
+  const saving = (as: Visibility) => save.isPending && save.variables === as;
 
   return (
-    <div className="pb-28 xl:pb-0">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link href="/admin/knowledge" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> All articles
+            <ArrowLeft aria-hidden className="h-4 w-4" /> Knowledge Articles
           </Link>
-          <h1 className="brand-title truncate text-[26px] leading-tight text-foreground sm:text-[32px]">{current ? draft.title || 'Untitled article' : 'Add Article'}</h1>
+          <h1 className="brand-title truncate text-[26px] leading-tight text-foreground sm:text-[32px]">{current ? 'Edit Knowledge' : 'Add New Knowledge'}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <StatusBadge status={status} />
-            {current && !current.isEnabled && <span className="rounded-md bg-surface-hover px-1.5 py-0.5 font-medium">Disabled</span>}
-            {dirty ? (
+            {current && <StatusBadge status={status} isEnabled={current.isEnabled} />}
+            {current && dirty ? (
               <span className="inline-flex items-center gap-1 text-warning">
-                <AlertTriangle className="h-3.5 w-3.5" /> Unsaved changes
+                <AlertTriangle aria-hidden className="h-3.5 w-3.5" /> Unsaved changes
               </span>
             ) : current ? (
               <span className="inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-success" /> Saved {formatRelativeTime(current.updatedAt)}
+                <CheckCircle2 aria-hidden className="h-3.5 w-3.5 text-success" /> Saved {formatRelativeTime(current.updatedAt)}
               </span>
-            ) : null}
+            ) : (
+              'A past event, a person, a discovery — anything worth knowing.'
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setPreview(true)}>
-            <Eye className="h-4 w-4" /> Preview
+          <Button variant="secondary" size="sm" className="h-9" onClick={() => setPreview(true)}>
+            <Eye aria-hidden className="h-4 w-4" /> Preview
           </Button>
-          {current?.status === 'published' && current.isEnabled && category?.isEnabled && (
-            <a href={`/history/${current.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground hover:bg-surface-hover">
-              <ExternalLink className="h-4 w-4" /> View live
+          {current?.status === 'published' && current.isEnabled && current.category?.isEnabled && (
+            <a href={`/knowledge/${current.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground hover:bg-surface-hover">
+              <ExternalLink aria-hidden className="h-4 w-4" /> View live
             </a>
           )}
-        </div>
-      </div>
-
-      {status === 'archived' && (
-        <Notice tone="warning">This article is archived — visitors can&apos;t see it. Restore it as a draft to publish it again.</Notice>
-      )}
-      {status === 'published' && (!draft.isEnabled || (category && !category.isEnabled)) && (
-        <Notice tone="warning">{!draft.isEnabled ? 'Published but disabled — visitors don’t see it until you enable it.' : `Published, but the “${category?.name}” category is disabled — its articles are hidden.`}</Notice>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-6">
-          <Section icon={Info} title="Basic information" description="What the article is about and when it happened.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Title" required error={errors.title} className="sm:col-span-2" htmlFor="ka-title">
-                <Input id="ka-title" value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. World War II" maxLength={200} aria-invalid={Boolean(errors.title)} className="text-base font-medium" />
-              </Field>
-              <Field label="Short description" error={errors.shortDescription} className="sm:col-span-2" htmlFor="ka-short" hint={`${draft.shortDescription.length}/500 · shown on the article card and at the top of the page`}>
-                <Textarea id="ka-short" value={draft.shortDescription} onChange={(e) => set('shortDescription', e.target.value)} rows={3} maxLength={500} placeholder="One or two sentences that sum it up" aria-invalid={Boolean(errors.shortDescription)} />
-              </Field>
-              <Field label="Category" required error={errors.category} htmlFor="ka-category">
-                {categories.length ? (
-                  <Select
-                    id="ka-category"
-                    aria-label="Category"
-                    value={draft.category}
-                    onChange={(e) => set('category', e.target.value)}
-                    options={[{ label: 'Choose a category', value: '' }, ...categories.map((c) => ({ label: c.isEnabled ? c.name : `${c.name} (disabled)`, value: c.id }))]}
-                    className="h-11 w-full text-sm"
-                    aria-invalid={Boolean(errors.category)}
-                  />
-                ) : (
-                  <Link href="/admin/knowledge/categories" className="flex h-11 items-center gap-2 rounded-xl border border-dashed border-border-strong px-3 text-sm font-medium text-accent-2 hover:bg-accent/5">
-                    <Plus className="h-4 w-4" /> Create a category first
-                  </Link>
-                )}
-              </Field>
-              <Field label="Sub-category" htmlFor="ka-sub" hint="Optional, e.g. World Wars, Freedom Struggle, Bollywood">
-                <Input id="ka-sub" value={draft.subCategory} onChange={(e) => set('subCategory', e.target.value)} maxLength={80} placeholder="Optional" />
-              </Field>
-              <Field label="Event / history date" htmlFor="ka-date" hint="Used for sorting and filtering" error={errors.eventDate}>
-                <div className="relative">
-                  <CalendarDays aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                  <Input id="ka-date" type="date" value={draft.eventDate} onChange={(e) => set('eventDate', e.target.value)} className="pl-9" />
-                </div>
-              </Field>
-              <Field label="Date as shown" htmlFor="ka-datelabel" hint="Optional, e.g. 1939 – 1945 or 6 & 9 August 1945">
-                <Input id="ka-datelabel" value={draft.eventDateLabel} onChange={(e) => set('eventDateLabel', e.target.value)} maxLength={120} placeholder="Leave empty to show the date" />
-              </Field>
-              <Field label="Location" htmlFor="ka-location" className="sm:col-span-2">
-                <Input id="ka-location" value={draft.location} onChange={(e) => set('location', e.target.value)} maxLength={200} placeholder="e.g. Hiroshima and Nagasaki, Japan" />
-              </Field>
-            </div>
-          </Section>
-
-          <Section icon={ImageIcon} title="Cover image" description="Upload your own, or choose a suggested picture that matches the title.">
-            <CoverImagePicker
-              title={draft.title}
-              value={{ coverImage: draft.coverImage, imageAlt: draft.imageAlt, imageCredit: draft.imageCredit }}
-              onChange={(update) => setDraft((d) => ({ ...d, ...update({ coverImage: d.coverImage, imageAlt: d.imageAlt, imageCredit: d.imageCredit }) }))}
-              notify={notify}
-            />
-          </Section>
-
-          <Section icon={FileText} title="Main content" description="The full article. Add paragraphs, headings, lists, quotes, images and tables.">
-            <BlockEditor blocks={draft.content} onChange={(update) => setBlocks(update)} error={errors.content} notify={notify} />
-          </Section>
-
-          <Section icon={Lightbulb} title="People & important facts" description="Shown beside the article.">
-            <div className="space-y-5">
-              <Field label="People involved" htmlFor="ka-people" hint="Press Enter after each name">
-                <ChipsInput id="ka-people" values={draft.people} onChange={(v) => set('people', v)} placeholder="e.g. Mahatma Gandhi" max={50} maxLength={120} />
-              </Field>
-              <div>
-                <Label>Important facts</Label>
-                <ListEditor items={draft.importantFacts} onChange={(v) => set('importantFacts', v)} placeholder="A key fact worth remembering" max={50} />
-              </div>
-              <Field label="Tags" htmlFor="ka-tags" hint="Help visitors find related articles">
-                <ChipsInput id="ka-tags" values={draft.tags} onChange={(v) => set('tags', v.map((t) => t.toLowerCase()))} placeholder="e.g. war, india, 1945" max={30} maxLength={40} prefix="#" />
-              </Field>
-            </div>
-          </Section>
-
-          <Section icon={Milestone} title="Timeline" description="Optional: key moments in order — shown as a visual timeline.">
-            <TimelineEditor entries={draft.timeline} onChange={(v) => set('timeline', v)} />
-          </Section>
-
-          <Section icon={Link2} title="Source" description="Where the information comes from.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Source name" htmlFor="ka-source">
-                <Input id="ka-source" value={draft.source} onChange={(e) => set('source', e.target.value)} maxLength={300} placeholder="e.g. National Archives of India" />
-              </Field>
-              <Field label="Source link" htmlFor="ka-sourceurl" error={errors.sourceUrl}>
-                <Input id="ka-sourceurl" type="url" value={draft.sourceUrl} onChange={(e) => set('sourceUrl', e.target.value)} maxLength={2000} placeholder="https://…" aria-invalid={Boolean(errors.sourceUrl)} />
-              </Field>
-            </div>
-          </Section>
-        </div>
-
-        <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-card">
-            <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Settings2 className="h-4 w-4 text-accent-2" /> Publishing
-            </p>
-            <div className="mt-4 space-y-4">
-              <SwitchRow label="Enabled" description={draft.isEnabled ? 'Visible to visitors once published' : 'Hidden from visitors, whatever its status'} checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />
-              <SwitchRow
-                label="Featured"
-                icon={<Star className={cn('h-3.5 w-3.5', draft.featured ? 'fill-warning text-warning' : 'text-muted')} />}
-                description={status === 'archived' ? 'Archived articles cannot be featured' : 'Highlighted at the top of /history'}
-                checked={draft.featured}
-                onChange={(v) => set('featured', v)}
-                disabled={status === 'archived'}
-              />
-            </div>
-            <div className="mt-5 hidden space-y-2 xl:block">{actions}</div>
-            {status !== 'published' && status !== 'archived' && !publishable && (
-              <p className="mt-3 hidden text-xs text-muted xl:block">To publish: a title, category, short description and some content.</p>
-            )}
-          </div>
-          {current && (
-            <dl className="hidden space-y-2 rounded-2xl border border-border bg-surface p-4 text-xs xl:block">
-              <Meta label="Address" value={`/history/${current.slug}`} />
-              <Meta label="Created" value={new Date(current.createdAt).toLocaleString()} />
-              {current.publishedAt && <Meta label="Published" value={new Date(current.publishedAt).toLocaleString()} />}
-              <Meta label="Reading time" value={`${current.readingMinutes} min`} />
-            </dl>
+          {current && !archived && (
+            <Button variant="ghost" size="sm" className="h-9" onClick={() => (dirty ? toast.error('Save your changes before archiving') : setArchiving(true))} disabled={busy}>
+              <Archive aria-hidden className="h-4 w-4" /> Archive
+            </Button>
           )}
-        </aside>
+        </div>
       </div>
 
-      {/* Phones and tablets: the actions stay in reach at the bottom. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 p-3 backdrop-blur xl:hidden" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
-        <div className="mx-auto flex max-w-3xl gap-2 [&>button]:flex-1">{actions}</div>
+      {archived && <Notice>This article is archived, so visitors can&apos;t see it. Restore it as a draft to publish it again.</Notice>}
+      {status === 'published' && category && !category.isEnabled && <Notice>The “{category.name}” category is disabled, so visitors can&apos;t see this article.</Notice>}
+
+      <div className="space-y-5">
+        <Section title="Basic information">
+          <Field label="Title" required error={errors.title} htmlFor="ka-title">
+            <Input id="ka-title" value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Hiroshima and Nagasaki Atomic Bombings" maxLength={200} aria-invalid={Boolean(errors.title)} className="text-base font-medium" />
+          </Field>
+          <CoverImagePicker title={draft.title} value={draft} onChange={(cover) => setDraft((d) => ({ ...d, ...cover }))} notify={notify} />
+          <div>
+            <p id="ka-description-label" className="mb-1.5 text-[13px] font-medium text-foreground-soft">
+              Description <span className="text-danger">*</span>
+            </p>
+            <DescriptionEditor id="ka-description" labelledBy="ka-description-label" initial={initial.content} onChange={(content) => set('content', content)} invalid={Boolean(errors.content)} />
+            <Hint error={errors.content}>Write what happened, in as much detail as you like.</Hint>
+          </div>
+        </Section>
+
+        <Section title="Details">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Category" required error={errors.category} htmlFor="ka-category" className="sm:col-span-2">
+              <CategorySelect id="ka-category" value={draft.category} onChange={(v) => set('category', v)} creatable invalid={Boolean(errors.category)} />
+            </Field>
+            <Field label="Start Date" required error={errors.eventDate ?? dates.eventDate} htmlFor="ka-date" hint="When it happened, or began.">
+              <DateField id="ka-date" label="Start Date" value={draft.eventDate} onChange={(v) => set('eventDate', v)} onLeave={checkDates} invalid={Boolean(errors.eventDate ?? dates.eventDate)} describedBy="ka-date-hint" />
+            </Field>
+            <Field label="End Date" error={errors.endDate ?? dates.endDate} htmlFor="ka-enddate" hint="Optional — use this when the event continued for multiple days/years.">
+              <DateField
+                id="ka-enddate"
+                label="End Date"
+                value={draft.endDate}
+                onChange={(v) => set('endDate', v)}
+                onLeave={checkDates}
+                min={isDay(draft.eventDate) ? draft.eventDate : undefined}
+                openAt={draft.eventDate}
+                invalid={Boolean(errors.endDate ?? dates.endDate)}
+                describedBy="ka-enddate-hint"
+              />
+            </Field>
+            {when && <p className="-mt-2 text-sm font-medium text-foreground sm:col-span-2">{when}</p>}
+            <Field label="Location" error={errors.location} htmlFor="ka-location" className="sm:col-span-2">
+              <LocationField id="ka-location" value={draft} onChange={({ location, place }) => (set('location', location), set('place', place))} invalid={Boolean(errors.location)} />
+            </Field>
+            <Field label="People / Key Figures" error={errors.people} htmlFor="ka-people" hint="Optional — press Enter after each name.">
+              <ChipsInput id="ka-people" values={draft.people} onChange={(v) => set('people', v)} placeholder="e.g. Albert Einstein" max={50} maxLength={120} />
+            </Field>
+            <Field label="Tags" error={errors.tags} htmlFor="ka-tags" hint="Optional — help readers find related articles.">
+              <ChipsInput id="ka-tags" values={draft.tags} onChange={(v) => set('tags', v.map((t) => t.toLowerCase()))} placeholder="e.g. world war ii, japan, 1945" max={30} maxLength={40} />
+            </Field>
+          </div>
+        </Section>
+
+        <Section title="Reference" description="Optional. Add the reference used to verify this information.">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Source Name" error={errors.source} htmlFor="ka-source">
+              <Input id="ka-source" value={draft.source} onChange={(e) => set('source', e.target.value)} maxLength={300} placeholder="e.g. Encyclopaedia Britannica" />
+            </Field>
+            <Field label="Source Link" error={errors.sourceUrl} htmlFor="ka-sourceurl">
+              <Input id="ka-sourceurl" type="url" value={draft.sourceUrl} onChange={(e) => set('sourceUrl', e.target.value.trim())} maxLength={2000} placeholder="https://…" aria-invalid={Boolean(errors.sourceUrl)} />
+            </Field>
+          </div>
+        </Section>
+
+        {extras && (
+        <MoreOptions startOpen={Boolean(errors.timeline || errors.eventDateLabel)}>
+          <div>
+            <Label>Timeline events</Label>
+            <p className="mb-3 text-xs text-subtle">Key moments in order. Without any, an article with a start and an end date shows when it began and ended.</p>
+            <TimelineEditor entries={draft.timeline} onChange={(v) => set('timeline', v)} />
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Date in words" error={errors.eventDateLabel} htmlFor="ka-datelabel" hint="Only for dates the calendar can’t hold, e.g. c. 300 BCE. Shown instead of the start date.">
+              <Input id="ka-datelabel" value={draft.eventDateLabel} onChange={(e) => set('eventDateLabel', e.target.value)} maxLength={120} placeholder="c. 300 BCE" />
+            </Field>
+          </div>
+          <SwitchRow label="Featured" description="Highlighted at the top of the public Knowledge page." checked={draft.featured} onChange={(v) => set('featured', v)} disabled={archived} />
+        </MoreOptions>
+        )}
+
+        <Section title="Publish settings">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <fieldset disabled={archived} className="disabled:opacity-50">
+              <legend className="mb-1.5 text-[13px] font-medium text-foreground-soft">Visibility</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(['draft', 'published'] as const).map((v) => (
+                  <label key={v} className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-medium transition-colors', visibility === v ? 'border-accent/60! bg-accent/10 text-foreground' : 'border-border text-foreground-soft hover:border-border-strong')}>
+                    <input type="radio" name="visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} className="accent-[var(--accent)]" />
+                    {v === 'draft' ? 'Draft' : 'Published'}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-subtle">{visibility === 'draft' ? 'Only administrators can see a draft.' : 'Visitors can read it on the Knowledge page.'}</p>
+            </fieldset>
+            <SwitchRow label="Enabled" description="Disabled articles are hidden from users." checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />
+          </div>
+        </Section>
+      </div>
+
+      {/* Always in reach. The offset undoes the page's bottom padding (.app-main-pad), which sticky counts from. */}
+      <div className="sticky -bottom-6 z-20 -mx-4 mt-5 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-t-2xl sm:border-x">
+        <div className="flex gap-2 sm:justify-end [&>*]:flex-1 sm:[&>*]:flex-none">
+          <Link href="/admin/knowledge" className="inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground sm:order-none sm:px-5">
+            Cancel
+          </Link>
+          {archived ? (
+            <>
+              <Button variant="secondary" size="lg" className="px-3 sm:px-5" onClick={() => submit('draft')} isLoading={save.isPending} disabled={busy || !dirty}>
+                Save Changes
+              </Button>
+              <Button size="lg" className="h-11 px-3 text-sm sm:px-5" onClick={() => lifecycle.mutate('restore')} isLoading={lifecycle.isPending} disabled={busy || dirty}>
+                <ArchiveRestore aria-hidden className="hidden h-4 w-4 sm:block" /> Restore
+              </Button>
+            </>
+          ) : status === 'published' ? (
+            <Button size="lg" className="h-11 px-3 text-sm sm:px-5" onClick={() => submit(visibility)} isLoading={save.isPending} disabled={busy || !dirty}>
+              <Save aria-hidden className="hidden h-4 w-4 sm:block" /> Save Changes
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" size="lg" className="px-3 sm:px-5" onClick={() => submit(current ? visibility : 'draft')} isLoading={current ? save.isPending && save.variables === visibility : saving('draft')} disabled={busy || (Boolean(current) && !dirty)}>
+                <Save aria-hidden className="hidden h-4 w-4 sm:block" /> {current ? 'Save Changes' : 'Save Draft'}
+              </Button>
+              <Button size="lg" className="h-11 px-3 text-sm sm:px-5" onClick={() => submit('published')} isLoading={saving('published')} disabled={busy}>
+                <Send aria-hidden className="hidden h-4 w-4 sm:block" /> <span>Publish<span className="max-sm:hidden"> Article</span></span>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       <Modal isOpen={preview} onClose={() => setPreview(false)} size="xl" title="Preview">
@@ -440,25 +364,62 @@ function EditorForm({ saved, categories }: { saved: KnowledgeArticle | null; cat
           <ArticleView article={previewOf(draft, category ? { name: category.name, slug: category.slug } : null)} preview />
         </div>
       </Modal>
+      <ConfirmDialog
+        isOpen={archiving}
+        onClose={() => setArchiving(false)}
+        onConfirm={() => lifecycle.mutate('archive')}
+        title="Archive this knowledge article?"
+        description="It will be hidden from visitors and kept under Archived. You can restore it as a draft at any time."
+        confirmLabel="Archive"
+        isDangerous={false}
+        isLoading={lifecycle.isPending}
+      />
     </div>
   );
 }
 
-function Section({ icon: Icon, title, description, children }: { icon: typeof Info; title: string; description?: string; children: ReactNode }) {
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-6">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent-2">
-          <Icon className="h-4.5 w-4.5" />
-        </span>
-        <div>
-          <h2 className="text-base font-semibold text-foreground">{title}</h2>
-          {description && <p className="text-sm text-muted">{description}</p>}
-        </div>
-      </div>
-      {children}
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+      <div className="mt-5 space-y-5">{children}</div>
     </section>
   );
+}
+
+/** Seldom needed, so closed until asked for (or until one of its fields needs fixing). */
+function MoreOptions({ startOpen, children }: { startOpen: boolean; children: ReactNode }) {
+  const [chosen, setChosen] = useState(false);
+  const open = chosen || startOpen;
+  const id = useId();
+  return (
+    <section className="rounded-2xl border border-border bg-surface shadow-card">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)} className="flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left sm:px-6">
+        <span>
+          <span className="block text-base font-semibold text-foreground">More options</span>
+          <span className="block text-sm text-muted">Optional: timeline events, a date in words, featured</span>
+        </span>
+        <ChevronDown aria-hidden className={cn('h-5 w-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div id={id} className="space-y-6 border-t border-border p-4 sm:p-6">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Hint({ id, error, children }: { id?: string; error?: string; children?: ReactNode }) {
+  if (error) {
+    return (
+      <p id={id} role="alert" className="mt-1.5 text-xs font-medium text-danger">
+        {error}
+      </p>
+    );
+  }
+  return children ? <p id={id} className="mt-1.5 text-xs text-subtle">{children}</p> : null;
 }
 
 function Field({ label, required, error, hint, className, htmlFor, children }: { label: string; required?: boolean; error?: string; hint?: string; className?: string; htmlFor?: string; children: ReactNode }) {
@@ -469,67 +430,28 @@ function Field({ label, required, error, hint, className, htmlFor, children }: {
         {required && <span className="ml-0.5 text-danger">*</span>}
       </Label>
       {children}
-      {error ? (
-        <p role="alert" className="mt-1 text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="mt-1 text-xs text-subtle">{hint}</p>
-      )}
+      <Hint id={htmlFor && `${htmlFor}-hint`} error={error}>{hint}</Hint>
     </div>
   );
 }
 
-function Notice({ tone, children }: { tone: 'warning'; children: ReactNode }) {
+function Notice({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className={cn('mb-5 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm', tone === 'warning' && 'border-warning/30 bg-warning/5 text-foreground')}>
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-      {children}
+    <div role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-warning/30! bg-warning/5 px-4 py-3 text-sm text-foreground">
+      <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <p>{children}</p>
     </div>
   );
 }
 
-function SwitchRow({ label, description, checked, onChange, disabled, icon }: { label: string; description: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; icon?: ReactNode }) {
+function SwitchRow({ label, description, checked, onChange, disabled }: { label: string; description: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          {icon}
-          {label}
-        </p>
-        <p className="text-xs text-muted">{description}</p>
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className="mt-0.5 text-xs text-muted">{description}</p>
       </div>
       <Toggle checked={checked} onChange={onChange} label={label} disabled={disabled} />
-    </div>
-  );
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className="truncate text-right font-medium text-foreground-soft" title={value}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function ListEditor({ items, onChange, placeholder, max }: { items: string[]; onChange: (v: string[]) => void; placeholder: string; max: number }) {
-  return (
-    <div className="space-y-2">
-      {items.map((item, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[11px] font-bold text-accent-2">{i + 1}</span>
-          <Input value={item} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} placeholder={placeholder} maxLength={500} aria-label={`Fact ${i + 1}`} className="py-2" />
-          <IconButton label={`Remove fact ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
-            <Trash2 className="h-4 w-4" />
-          </IconButton>
-        </div>
-      ))}
-      <button type="button" onClick={() => onChange([...items, ''])} disabled={items.length >= max} className="inline-flex items-center gap-1 text-sm font-medium text-accent-2 hover:underline disabled:opacity-40">
-        <Plus className="h-4 w-4" /> Add a fact
-      </button>
     </div>
   );
 }

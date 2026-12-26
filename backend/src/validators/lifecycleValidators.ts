@@ -5,7 +5,7 @@ import { z } from 'zod';
  * is checked against what the id really is (adminLifecycleController.load), so an id can't be passed
  * off as another kind; the entry's current state is checked against the move asked for.
  */
-export const LIFECYCLE_KINDS = ['class', 'subject', 'course', 'chapter', 'kid_game', 'game', 'section'] as const;
+export const LIFECYCLE_KINDS = ['class', 'subject', 'course', 'chapter', 'kid_game', 'game', 'section', 'knowledge'] as const;
 export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
 
 const objectId = z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id');

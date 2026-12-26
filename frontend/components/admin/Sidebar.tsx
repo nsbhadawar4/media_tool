@@ -115,7 +115,7 @@ export function SidebarContent({
           </div>
         );
       }
-      const isActive = isNavItemActive(pathname, item.href, item.exact);
+      const isActive = isNavItemActive(pathname, item.href, item.exact, item.except);
       return (
         <Link
           key={item.href}

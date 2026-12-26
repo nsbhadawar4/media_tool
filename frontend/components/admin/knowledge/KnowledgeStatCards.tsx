@@ -2,29 +2,34 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Archive, EyeOff, FileClock, Landmark, Send, Star } from 'lucide-react';
-import { KNOWLEDGE_KEY, knowledgeApi } from '@/lib/api/knowledge';
-import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
+import { Archive, EyeOff, FileClock, Library, Send } from 'lucide-react';
+import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeView } from '@/lib/api/knowledge';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { cn } from '@/utils/cn';
+
+/** The list, on one of its tabs. */
+export const viewHref = (view: KnowledgeView) => (view === 'all' ? '/admin/knowledge' : `/admin/knowledge?view=${view}`);
+
+export function useKnowledgeStats() {
+  return useQuery({ queryKey: [...KNOWLEDGE_KEY, 'stats'], queryFn: async ({ signal }) => (await knowledgeApi.stats(signal)).data });
+}
 
 /**
- * Knowledge Hub figures (total, published, drafts, disabled, archived, featured), live from the
- * database. Each card opens the list on its tab — on the Knowledge Hub page and the admin dashboard.
+ * Knowledge Hub figures, live from the database. Each one opens the list on its tab — on the Knowledge
+ * Articles page (where `active` marks the open tab) and on the admin dashboard (with a `title`).
  */
-export function KnowledgeStatCards({ title }: { title?: string }) {
-  const stats = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'stats'], queryFn: async ({ signal }) => (await knowledgeApi.stats(signal)).data });
+export function KnowledgeStatCards({ title, active }: { title?: string; active?: KnowledgeView }) {
+  const stats = useKnowledgeStats();
   const s = stats.data;
-  const cards = s
-    ? [
-        { href: '/admin/knowledge', icon: Landmark, label: 'Total articles', value: s.total, hint: 'Not archived', accent: 'accent' as const },
-        { href: '/admin/knowledge/published', icon: Send, label: 'Published', value: s.published, hint: 'Live when enabled', accent: 'success' as const },
-        { href: '/admin/knowledge/drafts', icon: FileClock, label: 'Drafts', value: s.drafts, hint: 'Not shown to visitors', accent: 'warning' as const },
-        { href: '/admin/knowledge/disabled', icon: EyeOff, label: 'Disabled', value: s.disabled, hint: 'Switched off', color: '#A8B1B8' },
-        { href: '/admin/knowledge/archived', icon: Archive, label: 'Archived', value: s.archived, hint: 'Restorable', color: '#8E9AAF' },
-        { href: '/admin/knowledge/featured', icon: Star, label: 'Featured', value: s.featured, hint: `Highlighted on /history`, color: '#F59E0B' },
-      ]
-    : [];
-
   if (stats.isError) return null;
+  const cards = [
+    { view: 'all', icon: Library, label: 'Total', value: s?.total, color: 'text-accent-2' },
+    { view: 'published', icon: Send, label: 'Published', value: s?.published, color: 'text-success' },
+    { view: 'draft', icon: FileClock, label: 'Drafts', value: s?.drafts, color: 'text-warning' },
+    { view: 'disabled', icon: EyeOff, label: 'Disabled', value: s?.disabled, color: 'text-muted' },
+    { view: 'archived', icon: Archive, label: 'Archived', value: s?.archived, color: 'text-muted' },
+  ] as const;
+
   return (
     <section aria-label={title ?? 'Knowledge Hub statistics'} className="space-y-3">
       {title && (
@@ -35,14 +40,20 @@ export function KnowledgeStatCards({ title }: { title?: string }) {
           </Link>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-        {!s
-          ? Array.from({ length: 6 }, (_, i) => <StatCardSkeleton key={i} />)
-          : cards.map((c, i) => (
-              <Link key={c.label} href={c.href} aria-label={`${c.label}: ${c.value} — open`} className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
-                <StatCard index={i} icon={c.icon} label={c.label} value={String(c.value)} hint={c.hint} accent={'accent' in c ? c.accent : undefined} color={'color' in c ? c.color : undefined} />
-              </Link>
-            ))}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+        {cards.map(({ view, icon: Icon, label, value, color }) => (
+          <Link
+            key={view}
+            href={viewHref(view)}
+            aria-label={`${label}: ${value ?? 'loading'}`}
+            aria-current={active === view ? 'true' : undefined}
+            className={cn('flex items-center gap-3 rounded-xl border bg-surface px-3.5 py-2.5 transition-colors hover:border-border-strong hover:bg-surface-hover/50 max-sm:first:col-span-2', active === view ? 'border-accent/50!' : 'border-border')}
+          >
+            <Icon aria-hidden className={cn('h-4 w-4 shrink-0', color)} />
+            <span className="flex-1 text-[13px] font-medium text-muted">{label}</span>
+            {value === undefined ? <Skeleton className="h-5 w-6 rounded" /> : <span className="text-lg font-semibold tabular-nums text-foreground">{value}</span>}
+          </Link>
+        ))}
       </div>
     </section>
   );

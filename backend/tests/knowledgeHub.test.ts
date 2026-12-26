@@ -1,6 +1,6 @@
 /**
- * Knowledge Hub (Admin → Knowledge Hub, public at /history): administrators manage categories and
- * articles through draft → published → draft / archived → draft → deleted, switch articles and
+ * Knowledge Hub (Admin → Knowledge Hub, public at /knowledge): administrators manage categories and
+ * articles through draft → published → draft / archived → draft → Trash → restored or deleted, switch articles and
  * categories on and off, feature them, and get picture suggestions. Visitors only ever see articles
  * that are published, enabled and in an enabled category — by list, featured row, related list and
  * direct address alike. Normal accounts can reach none of the admin API.
@@ -17,10 +17,11 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 import { createApp } from '../src/app';
 import { User } from '../src/models/User';
-import { KnowledgeArticle } from '../src/models/KnowledgeArticle';
+import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeArticle';
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
-import { downloadSuggestedImage, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
+import { coverage, downloadSuggestedImage, keywords, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
+import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
 import { publicContent } from '../src/services/publicContent';
 
 const PASSWORD = 'Strong-Passw0rd';
@@ -123,9 +124,12 @@ test('normal accounts and visitors cannot reach any Knowledge Hub admin endpoint
 test('categories: suggested set, create, duplicate names refused, list with counts', async () => {
   const suggested = await as.post('/api/admin/knowledge/categories/suggested');
   assert.equal(suggested.status, 201);
-  assert.deepEqual(suggested.data.created, ['History', 'General Knowledge', 'Science', 'Music', 'Culture']);
+  assert.ok(suggested.data.created.includes('Wars & Battles') && suggested.data.created.includes('Scientists'));
+  const suggestedCount = suggested.data.created.length;
   assert.deepEqual((await as.post('/api/admin/knowledge/categories/suggested')).data.created, [], 'running it again adds nothing');
 
+  await as.post('/api/admin/knowledge/categories', { name: 'History' });
+  await as.post('/api/admin/knowledge/categories', { name: 'Music' });
   assert.equal((await as.post('/api/admin/knowledge/categories', { name: 'history' })).status, 409, 'names are unique, case ignored');
   const created = await as.post('/api/admin/knowledge/categories', { name: 'Sports', description: 'Games and records' });
   assert.equal(created.status, 201);
@@ -133,7 +137,7 @@ test('categories: suggested set, create, duplicate names refused, list with coun
 
   const list = await as.get('/api/admin/knowledge/categories');
   assert.equal(list.status, 200);
-  assert.equal(list.data.length, 6);
+  assert.equal(list.data.length, suggestedCount + 3);
   history = list.data.find((c: any) => c.name === 'History').id;
   music = list.data.find((c: any) => c.name === 'Music').id;
   assert.equal(list.data[0].articles, 0);
@@ -172,7 +176,7 @@ let ww2: string;
 let independence: string;
 
 test('publishing checks completeness; unpublish, archive, restore and delete follow the lifecycle', async () => {
-  const draft = await as.post('/api/admin/knowledge/articles', { ...article(history), shortDescription: '', content: [] });
+  const draft = await as.post('/api/admin/knowledge/articles', { ...article(history), content: [], eventDate: null, eventDateLabel: '' });
   assert.equal(draft.status, 201);
   ww2 = draft.data.id;
 
@@ -181,7 +185,7 @@ test('publishing checks completeness; unpublish, archive, restore and delete fol
   assert.equal(refused.error?.code, 'ARTICLE_INCOMPLETE');
   assert.deepEqual(
     refused.error?.details.map((d: any) => d.path),
-    ['shortDescription', 'content'],
+    ['content', 'eventDate'],
   );
 
   const saved = await as.patch(`/api/admin/knowledge/articles/${ww2}`, article(history));
@@ -198,8 +202,9 @@ test('publishing checks completeness; unpublish, archive, restore and delete fol
   assert.equal(unpublished.data.status, 'draft');
   assert.equal((await as.post(`/api/admin/knowledge/articles/${ww2}/unpublish`)).status, 409, 'a draft cannot be unpublished');
 
-  // Delete only from the archive, with DELETE typed.
-  assert.equal((await as.delete(`/api/admin/knowledge/articles/${ww2}`, { confirm: 'DELETE' })).status, 409, 'not archived yet');
+  // Nothing deletes an article directly: it goes to Trash first.
+  assert.equal((await as.delete(`/api/admin/knowledge/articles/${ww2}`, { confirm: 'DELETE' })).status, 404, 'no direct delete');
+  assert.equal((await as.post('/api/admin/trash/delete', { items: [{ kind: 'knowledge', id: ww2 }], confirm: 'DELETE' })).data.done, 0, 'not in Trash yet');
   const archived = await as.post(`/api/admin/knowledge/articles/${ww2}/archive`);
   assert.equal(archived.data.status, 'archived');
   assert.equal((await as.post(`/api/admin/knowledge/articles/${ww2}/publish`)).status, 409, 'restore before publishing');
@@ -217,13 +222,14 @@ test('publishing checks completeness; unpublish, archive, restore and delete fol
 
   // A third to delete for good.
   const doomed = await as.post('/api/admin/knowledge/articles', article(music, { title: 'Temporary' }));
-  await as.post(`/api/admin/knowledge/articles/${doomed.data.id}/archive`);
-  assert.equal((await as.delete(`/api/admin/knowledge/articles/${doomed.data.id}`, { confirm: 'yes' })).status, 400, 'DELETE must be typed');
-  assert.equal((await as.delete(`/api/admin/knowledge/articles/${doomed.data.id}`, { confirm: 'DELETE' })).status, 200);
+  const ref = { kind: 'knowledge', id: doomed.data.id };
+  assert.equal((await as.post('/api/admin/trash', ref)).status, 200);
+  assert.equal((await as.post('/api/admin/trash/delete', { items: [ref], confirm: 'yes' })).status, 400, 'DELETE must be typed');
+  assert.equal((await as.post('/api/admin/trash/delete', { items: [ref], confirm: 'DELETE' })).data.done, 1);
   assert.equal(await KnowledgeArticle.countDocuments({ _id: doomed.data.id }), 0);
 
   const actions = (await ActivityLog.find({ action: /^knowledge_article_/ })).map((l) => l.action);
-  for (const a of ['knowledge_article_created', 'knowledge_article_published', 'knowledge_article_unpublished', 'knowledge_article_archived', 'knowledge_article_restored', 'knowledge_article_deleted']) {
+  for (const a of ['knowledge_article_created', 'knowledge_article_published', 'knowledge_article_unpublished', 'knowledge_article_archived', 'knowledge_article_restored', 'knowledge_article_trashed', 'knowledge_article_deleted']) {
     assert.ok(actions.includes(a as never), `${a} is audited`);
   }
 });
@@ -298,7 +304,7 @@ test('admin list: tabs, counts, filters, search, sort and paging come from the d
   const tab = async (view: string, extra = '') => (await as.get(`/api/admin/knowledge/articles?view=${view}${extra}`)).data.map((a: any) => a.title).sort();
   assert.deepEqual(await tab('all'), ['Hiroshima and Nagasaki', 'Indian Independence', 'World War II']);
   assert.deepEqual(await tab('published'), ['World War II']);
-  assert.deepEqual(await tab('draft'), ['Hiroshima and Nagasaki', 'Indian Independence']);
+  assert.deepEqual(await tab('draft'), ['Hiroshima and Nagasaki'], 'a disabled draft is under Disabled only, so the tabs add up to All');
   assert.deepEqual(await tab('disabled'), ['Indian Independence']);
   assert.deepEqual(await tab('archived'), []);
   assert.deepEqual(await tab('all', `&category=${music}`), []);
@@ -394,4 +400,199 @@ test('undated articles sort last, a blank table header keeps its place, archived
   const local = await as.get(`/api/admin/knowledge/articles?category=${cat}&dateField=updatedAt&from=${day}&to=${day}&tz=-840`);
   assert.ok(local.data.some((a: { title: string }) => a.title === 'Dated'), 'an article edited just now is in the admin’s today');
   assert.equal((await as.get(`/api/admin/knowledge/articles?tz=9999`)).status, 400, 'an impossible offset is refused');
+});
+
+test('Trash: a deleted article leaves every list and its address, keeps its data, and comes back as it was', async () => {
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Trash check' })).data.id as string;
+  const made = await as.post('/api/admin/knowledge/articles', article(cat, { title: 'Trash me', status: 'published' }));
+  const id = made.data.id as string;
+  const ref = { kind: 'knowledge', id };
+  const open = () => call('GET', `/api/content/knowledge/articles/${made.data.slug}`);
+  const listed = async (view: string) => (await as.get(`/api/admin/knowledge/articles?view=${view}&category=${cat}`)).data.length;
+  const before = (await as.get('/api/admin/knowledge/stats')).data;
+  assert.equal((await open()).status, 200);
+
+  assert.equal((await call('POST', '/api/admin/trash', ref, member)).status, 403, 'a normal account cannot delete');
+  assert.equal((await as.post('/api/admin/trash', ref)).data.code, 'TRASHED');
+  assert.equal((await open()).status, 404);
+  for (const view of ['all', 'published', 'archived']) assert.equal(await listed(view), 0, `not under ${view}`);
+  assert.equal((await as.get('/api/admin/knowledge/stats')).data.total, before.total - 1);
+  assert.equal((await as.get(`/api/admin/knowledge/articles/${id}`)).status, 404, 'not editable while in Trash');
+  assert.equal((await as.patch(`/api/admin/knowledge/articles/${id}`, article(cat))).status, 404);
+  assert.equal((await as.delete(`/api/admin/knowledge/categories/${cat}`)).status, 409, 'its category is kept for it');
+  const trash = await as.get('/api/admin/trash?type=knowledge');
+  assert.deepEqual(trash.data.items.map((i: any) => [i.title, i.location, i.by]), [['Trash me', 'Knowledge Hub', 'Root']]);
+  assert.equal(trash.data.counts.knowledge, 1);
+
+  assert.equal((await as.post('/api/admin/trash/restore', { items: [ref] })).data.done, 1);
+  const back = (await as.get(`/api/admin/knowledge/articles/${id}`)).data;
+  assert.equal(back.status, 'published');
+  assert.equal(back.archivedAt, null);
+  assert.equal(back.timeline.length, 2, 'nothing was lost');
+  assert.equal((await open()).status, 200);
+
+  // The admin panel's Archive holds archived articles too; from there → Trash → back as a draft.
+  await as.post(`/api/admin/knowledge/articles/${id}/archive`);
+  assert.ok((await as.get('/api/admin/archive?type=knowledge')).data.items.some((i: any) => i.id === id));
+  assert.equal((await as.post('/api/admin/archive/trash', { items: [ref] })).data.done, 1);
+  assert.equal(await listed('archived'), 0);
+  await as.post('/api/admin/trash/restore', { items: [ref] });
+  assert.equal((await as.get(`/api/admin/knowledge/articles/${id}`)).data.status, 'draft');
+  // Archive → restore through the global page keeps the article's own status in step.
+  await as.post('/api/admin/archive', ref);
+  assert.equal((await as.get(`/api/admin/knowledge/articles/${id}`)).data.status, 'archived');
+  await as.post('/api/admin/archive/restore', { items: [ref] });
+  assert.equal((await as.get(`/api/admin/knowledge/articles/${id}`)).data.status, 'draft');
+});
+
+test('dates: the end date is optional, never before the start, and a long event is found by any of its years', async () => {
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Date check' })).data.id as string;
+  const make = (extra: Record<string, unknown>) => as.post('/api/admin/knowledge/articles', article(cat, { eventDateLabel: '', ...extra }));
+  assert.equal((await make({ eventDate: '1945-09-02', endDate: '1939-09-01' })).error?.details[0].path, 'endDate');
+  assert.equal((await make({ eventDate: null, endDate: '1939-09-01' })).status, 400, 'an end needs a start');
+  const war = await make({ title: 'Long', eventDate: '1939-09-01', endDate: '1945-09-02', status: 'published' });
+  const dayOnly = await make({ title: 'One day', eventDate: '1945-08-06', status: 'published' });
+  assert.equal(war.data.endDate.slice(0, 10), '1945-09-02');
+  assert.equal(dayOnly.data.endDate, null);
+  const pub = (await call('GET', `/api/content/knowledge/articles/${war.data.slug}`)).data.article;
+  assert.deepEqual([pub.eventDate.slice(0, 10), pub.endDate.slice(0, 10)], ['1939-09-01', '1945-09-02']);
+  const between = async (from: string, to: string) =>
+    (await as.get(`/api/admin/knowledge/articles?category=${cat}&dateField=eventDate&from=${from}&to=${to}`)).data.map((a: any) => a.title).sort();
+  assert.deepEqual(await between('1941-01-01', '1941-12-31'), ['Long']);
+  assert.deepEqual(await between('1945-01-01', '1945-12-31'), ['Long', 'One day']);
+  assert.deepEqual(await between('1950-01-01', '1950-12-31'), []);
+});
+
+test('one save edits the article and its visibility; the card text follows the description', async () => {
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Save check' })).data.id as string;
+  const plain = (extra = {}) => article(cat, { title: 'Card text', shortDescription: '', ...extra });
+  const made = await as.post('/api/admin/knowledge/articles', plain());
+  const id = made.data.id as string;
+  assert.equal(made.data.excerpt, 'The war began on 1 September 1939.', 'headings and markers are left out');
+  const up = await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain({ content: [paragraph('A new *opening*.')] }), status: 'published' });
+  assert.equal(up.data.status, 'published');
+  assert.ok(up.data.publishedAt);
+  const cards = (await call('GET', '/api/content/knowledge?category=save-check')).data.articles;
+  assert.equal(cards[0].shortDescription, 'A new opening.');
+  const down = await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain(), status: 'draft' });
+  assert.equal(down.data.status, 'draft');
+  assert.equal((await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain({ content: [] }), status: 'published' })).status, 400);
+  await as.post(`/api/admin/knowledge/articles/${id}/archive`);
+  assert.equal((await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain(), status: 'published' })).status, 409, 'restore first');
+
+  assert.equal(plainText('***Both*** **a *b* c** [x](https://y.z) 2 \\* 3'), 'Both a b c x 2 * 3');
+  const long = excerptOf([{ type: 'paragraph', text: 'word '.repeat(100), items: [] }]);
+  assert.ok(long.length <= 241 && long.endsWith('word…'));
+});
+
+test('image relevance: the matching Wikipedia article leads, unrelated files are never offered, failures are not "no results"', async () => {
+  assert.deepEqual(keywords('Hiroshima and Nagasaki'), ['hiroshima', 'nagasaki']);
+  assert.equal(coverage(['india', 'independence'], 'Indian independence movement'), 1);
+  assert.equal(coverage(['india'], 'Red Dahlia flowers'), 0);
+
+  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+  const info = (name: string, i: number) => ({
+    pageid: i + 1,
+    title: `File:${name}`,
+    imageinfo: [{ url: `https://upload.wikimedia.org/${i}.jpg`, thumburl: `https://upload.wikimedia.org/thumb/${i}.jpg/1600px-${i}.jpg`, width: 2000, height: 1500, mime: 'image/jpeg', descriptionurl: `https://commons.wikimedia.org/wiki/File:${i}`, extmetadata: { LicenseShortName: { value: 'CC0' } } }],
+  });
+  const fake = (async (input: string) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes('/media-list/')) return json({ items: ['Lead.jpg', 'Red_Fort.jpg', 'Map.svg'].map((t) => ({ type: 'image', title: `File:${t}` })) });
+    if (url.searchParams.get('generator') === 'search') return json({ query: { pages: [{ title: 'Indian independence movement', index: 1, pageimage: 'Lead.jpg' }, { title: 'Dahlia', index: 2, pageimage: 'Dahlia.jpg' }] } });
+    if (url.searchParams.get('list') === 'search') return json({ query: { search: ['File:India independence stamp.jpg', 'File:Red Dahlia flowers.jpg', 'File:Independence of India 1947.jpg'].map((title) => ({ title })) } });
+    return json({ query: { pages: url.searchParams.get('titles')!.split('|').map((t, i) => info(t.replace('File:', ''), i)) } });
+  }) as unknown as typeof fetch;
+  const found = await new WikimediaCommonsProvider(fake).search('India Independence', 4);
+  assert.deepEqual(found.map((f) => f.title).sort(), ['Independence of India 1947', 'India independence stamp', 'Lead', 'Red Fort']);
+  assert.equal(found[0].title, 'Lead');
+  assert.match(found[0].thumbnailUrl, /\/500px-/);
+
+  // A caption that only compares with the subject at its end, a map and an injury come after a photograph of it.
+  const pictures = [
+    ['Tokyo.jpg', `The firebombing of Tokyo on the night of 9 March 1945 was the single deadliest air raid in history, ${'x '.repeat(20)} more than Hiroshima or Nagasaki`],
+    ['Victim burned.jpg', 'Hiroshima, Nagasaki'],
+    ['Radius map.jpg', 'Hiroshima, Nagasaki'],
+    ['Photograph.jpg', 'Hiroshima and Nagasaki after the bombs'],
+  ];
+  const war = (async (input: string) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes('/media-list/')) return json({ items: pictures.map(([t, text]) => ({ type: 'image', title: `File:${t}`, caption: { text } })) });
+    if (url.searchParams.get('generator') === 'search') return json({ query: { pages: [{ title: 'Hiroshima and Nagasaki', index: 1 }] } });
+    return json({ query: { pages: url.searchParams.get('titles')!.split('|').map((t, i) => info(t.replace('File:', ''), i)) } });
+  }) as unknown as typeof fetch;
+  assert.deepEqual((await new WikimediaCommonsProvider(war).search('Hiroshima and Nagasaki', 4)).map((f) => f.title), ['Photograph', 'Radius map', 'Tokyo', 'Victim burned']);
+
+  // MediaWiki says "too busy" with a 200.
+  const busy = (async () => json({ error: { code: 'cirrussearch-too-busy-error' } })) as unknown as typeof fetch;
+  await assert.rejects(new WikimediaCommonsProvider(busy).search('World War II', 4), /too-busy/);
+  // "Too many requests" is respected: nothing more is sent until the pause it asked for is over.
+  let sent = 0;
+  const limited = new WikimediaCommonsProvider((async () => (sent++, new Response('slow down', { status: 429, headers: { 'retry-after': '30' } }))) as unknown as typeof fetch);
+  await assert.rejects(limited.search('World War II', 4), /429/);
+  await assert.rejects(limited.search('Albert Einstein', 4), /slow down/);
+  assert.equal(sent, 1);
+});
+
+test('category options: the real categories first, then the ready-made ones that do not exist, never twice', async () => {
+  const options = (await as.get('/api/admin/knowledge/categories/options')).data as Array<{ id: string | null; name: string }>;
+  const names = options.map((o) => o.name.toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  const wars = options.find((o) => o.name === 'Wars & Battles')!;
+  assert.ok(wars.id, 'created earlier, so it is a real one');
+  await as.delete(`/api/admin/knowledge/categories/${options.find((o) => o.name === 'Technology')!.id}`);
+  assert.equal(((await as.get('/api/admin/knowledge/categories/options')).data as typeof options).find((o) => o.name === 'Technology')!.id, null, 'offered again once deleted');
+  assert.equal((await call('GET', '/api/admin/knowledge/categories/options', undefined, member)).status, 403);
+});
+
+test('a chosen location keeps its coordinates; typed text and older articles have none', async () => {
+  const place = { latitude: 34.3853, longitude: 132.4553, region: 'Hiroshima Prefecture', country: 'Japan', bounds: [] };
+  const made = await as.post('/api/admin/knowledge/articles', article(history, { title: 'Located', location: 'Hiroshima, Japan', place }));
+  assert.equal(made.status, 201, JSON.stringify(made.error));
+  const path = `/api/admin/knowledge/articles/${made.data.id}`;
+  assert.deepEqual((await as.get(path)).data.place, place);
+  const cleared = await as.patch(path, article(history, { title: 'Located', location: '', place }));
+  assert.equal(cleared.data.place, null, 'no location, no position');
+  assert.equal((await as.patch(path, article(history, { location: 'X', place: { ...place, latitude: 91 } }))).status, 400);
+  // An article saved before places had positions: only the text, and still editable.
+  await KnowledgeArticle.collection.updateOne({ slug: made.data.slug }, { $set: { location: 'Old Delhi' }, $unset: { place: '' } });
+  const old = (await as.get(path)).data;
+  assert.deepEqual([old.location, old.place], ['Old Delhi', null]);
+  assert.equal((await as.patch(path, article(history, { location: 'Old Delhi' }))).data.location, 'Old Delhi');
+});
+
+test('location search: relevant places from the built-in index; the online search only fills gaps and may fail', async () => {
+  const index = new GazetteerProvider();
+  const labels = async (q: string) => (await index.search(q, 8)).map((r) => r.label);
+  const raj = await labels('Raj');
+  assert.equal(raj[0], 'Rajasthan, India');
+  assert.ok(raj.includes('Rajkot, Gujarat, India') && raj.length === 8, raj.join(' | '));
+  assert.equal((await labels('japan'))[0], 'Japan');
+  assert.equal((await labels('Hiroshima'))[0], 'Hiroshima, Japan');
+  assert.equal((await labels('hiroshima, japan'))[0], 'Hiroshima, Japan');
+  assert.equal((await labels('London'))[0], 'London, England, United Kingdom');
+  for (const [q, label] of [['Haldighati', 'Haldighati, Rajasthan, India'], ['jallianwala', 'Jallianwala Bagh, Punjab, India'], ['Mesopotamia', 'Mesopotamia, Iraq']]) assert.equal((await index.search(q, 3))[0].label, label);
+  const istanbul = (await index.search('Constantinople', 3))[0];
+  assert.deepEqual([istanbul.label, istanbul.alias], ['Istanbul, Turkey', 'Constantinople']);
+
+  let asked = 0;
+  const feature = (name: string, osm_key: string, osm_value: string) => ({ geometry: { coordinates: [73.7, 24.9] }, properties: { osm_id: asked, name, osm_key, osm_value, state: 'Rajasthan', country: 'India' } });
+  const photon = (respond: () => Response) => new PhotonProvider((async () => (asked++, respond())) as unknown as typeof fetch, undefined, [1]);
+  const good = photon(() => new Response(JSON.stringify({ features: [feature('Khanwa', 'historic', 'battlefield'), feature('Khanwa Restaurant', 'amenity', 'restaurant')] })));
+  const both = new CombinedProvider(index, good);
+  await both.search('Raj', 8);
+  assert.equal(asked, 0, 'the index knew enough');
+  assert.deepEqual((await both.search('Khanwa', 8)).map((r) => r.label), ['Khanwa, Rajasthan, India']);
+  assert.equal(asked, 1);
+
+  setLocationSearchProvider(new CombinedProvider(index, photon(() => new Response('', { status: 503 }))));
+  assert.equal((await as.get('/api/admin/knowledge/locations?q=Khanwa')).status, 503);
+  assert.equal(asked, 3, 'asked again once, politely');
+  assert.equal((await as.get('/api/admin/knowledge/locations?q=Zzyzxq')).status, 503);
+  assert.equal(asked, 3, 'and then left alone for a while');
+  const ok = await as.get('/api/admin/knowledge/locations?q=Rajasthan');
+  assert.deepEqual([ok.status, ok.data.results[0].label, ok.data.results[0].country], [200, 'Rajasthan, India', 'India']);
+  assert.equal((await as.get('/api/admin/knowledge/locations?q=R')).status, 400);
+  assert.equal((await call('GET', '/api/admin/knowledge/locations?q=Raj', undefined, member)).status, 403);
+  setLocationSearchProvider(new CombinedProvider());
 });

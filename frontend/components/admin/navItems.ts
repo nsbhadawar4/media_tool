@@ -10,11 +10,7 @@ import {
   GraduationCap,
   HardDrive,
   Image as ImageIcon,
-  Archive as ArchiveIcon,
   FilePlus2,
-  FilePen,
-  Landmark,
-  Send,
   LayoutDashboard,
   LayoutTemplate,
   Library,
@@ -44,6 +40,8 @@ export interface NavItem {
   section?: string;
   /** Lit only on this exact path, not below it (an overview whose sub-pages have their own entries). */
   exact?: boolean;
+  /** Pages below this path that have their own entry, so this one doesn't light up with them. */
+  except?: readonly string[];
   /**
    * Makes this entry an expandable parent (e.g. Storage Management). The parent is itself a link to
    * its own `href` (its overview page, which is also its first child) plus a chevron that opens or
@@ -138,15 +136,11 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     // Knowledge Hub: articles (history, general knowledge, science, music…) shown to visitors at
-    // /history, and their categories. Each tab of the list is its own page, so these light up alone.
+    // /knowledge. Status tabs and categories live on the list page itself.
     label: 'Knowledge Hub',
     items: [
-      { href: '/admin/knowledge', label: 'All Articles', icon: Landmark, exact: true },
-      { href: '/admin/knowledge/new', label: 'Add Article', icon: FilePlus2 },
-      { href: '/admin/knowledge/published', label: 'Published', icon: Send },
-      { href: '/admin/knowledge/drafts', label: 'Drafts', icon: FilePen },
-      { href: '/admin/knowledge/archived', label: 'Archived', icon: ArchiveIcon },
-      { href: '/admin/knowledge/categories', label: 'Categories', icon: FolderTree },
+      { href: '/admin/knowledge', label: 'Knowledge Articles', icon: Library, except: ['/admin/knowledge/new'] },
+      { href: '/admin/knowledge/new', label: 'Add New', icon: FilePlus2 },
     ],
   },
   {
@@ -185,7 +179,7 @@ export function liveNavItems(groups: readonly NavGroup[]): NavItem[] {
 
 /** A parent is "active" while any of its pages is open (the sidebar then keeps it expanded). */
 export function isNavParentActive(pathname: string, item: NavItem): boolean {
-  return (item.children ?? []).some((child) => !child.planned && isNavItemActive(pathname, child.href, child.exact));
+  return (item.children ?? []).some((child) => !child.planned && isNavItemActive(pathname, child.href, child.exact, child.except));
 }
 
 /**
@@ -195,6 +189,7 @@ export function isNavParentActive(pathname: string, item: NavItem): boolean {
 export const TAB_SLOTS = 4;
 
 /** `/folders` must not light up for `/foldersomething`, hence the trailing slash. */
-export function isNavItemActive(pathname: string, href: string, exact = false): boolean {
+export function isNavItemActive(pathname: string, href: string, exact = false, except: readonly string[] = []): boolean {
+  if (except.includes(pathname)) return false;
   return pathname === href || (!exact && pathname.startsWith(`${href}/`));
 }

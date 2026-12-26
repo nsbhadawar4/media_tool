@@ -1,17 +1,11 @@
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, Clock3, Landmark, MapPin } from 'lucide-react';
 import type { PublicKnowledgeCard } from '@/lib/api/knowledge';
+import { eventWhen } from '@/lib/knowledge/dates';
 import { imageSrc } from './ArticleBody';
 import { cn } from '@/utils/cn';
 
-/** When it happened, as the article states it ("1939 – 1945"), or the date itself. */
-export function eventWhen(a: Pick<PublicKnowledgeCard, 'eventDate' | 'eventDateLabel'>): string {
-  if (a.eventDateLabel) return a.eventDateLabel;
-  if (!a.eventDate) return '';
-  return new Date(a.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-}
-
-export const articlePath = (slug: string) => `/history/${encodeURIComponent(slug)}`;
+export const articlePath = (slug: string) => `/knowledge/${encodeURIComponent(slug)}`;
 
 /** A cover picture, or a calm placeholder when the article has none. */
 export function CoverImage({ src, alt, className, eager }: { src: string; alt: string; className?: string; eager?: boolean }) {

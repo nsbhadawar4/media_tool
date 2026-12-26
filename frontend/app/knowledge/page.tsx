@@ -9,7 +9,7 @@ import { siteMetadataBase } from '@/lib/site';
 import { cn } from '@/utils/cn';
 
 /**
- * /history — the Knowledge Hub: history, general knowledge, science, music and more, all written in
+ * /knowledge — the Knowledge Hub: history, general knowledge, science, music and more, all written in
  * Admin → Knowledge Hub. Only published, enabled articles in enabled categories are ever read here
  * (the backend's publicFilter). Search, category and sort live in the address, so every view is a link.
  */
@@ -34,7 +34,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title: 'Knowledge Hub — History, events and stories — media_tool',
     description: 'Wars, independence, discoveries, songs and the stories behind them — with dates, places, people and timelines.',
-    alternates: { canonical: category ? `/history?category=${encodeURIComponent(category)}` : '/history' },
+    alternates: { canonical: category ? `/knowledge?category=${encodeURIComponent(category)}` : '/knowledge' },
     metadataBase: await siteMetadataBase(),
   };
 }
@@ -59,7 +59,7 @@ export default async function HistoryPage({ searchParams }: Props) {
     }
     if (!('page' in patch)) params.delete('page');
     const qs = params.toString();
-    return `/history${qs ? `?${qs}` : ''}`;
+    return `/knowledge${qs ? `?${qs}` : ''}`;
   };
 
   return (
@@ -144,7 +144,7 @@ export default async function HistoryPage({ searchParams }: Props) {
               <h3 className="mt-5 text-lg font-semibold text-foreground">{filtered ? 'Nothing matches that search' : 'Articles are on their way'}</h3>
               <p className="mt-1.5 max-w-sm text-sm text-muted">{filtered ? 'Try another word, or browse all categories.' : 'New stories are being written. Check back soon.'}</p>
               {filtered && (
-                <Link href="/history" className="mk-btn-ghost mt-6 inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold text-foreground">
+                <Link href="/knowledge" className="mk-btn-ghost mt-6 inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold text-foreground">
                   Clear filters
                 </Link>
               )}

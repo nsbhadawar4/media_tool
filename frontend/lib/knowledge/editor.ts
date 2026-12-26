@@ -1,5 +1,5 @@
 import type { KnowledgeArticle, KnowledgeArticleDraft, KnowledgeBlock, PublicKnowledgeArticle } from '@/lib/api/knowledge';
-import { newBlockKey } from './blockKey';
+import { isDay } from './calendar';
 
 /**
  * The Knowledge Hub editor's rules, without React: an empty draft, a draft from a saved article,
@@ -8,18 +8,22 @@ import { newBlockKey } from './blockKey';
  */
 export type FieldErrors = Record<string, string>;
 
+const NOT_A_DATE = 'Enter a real date as DD/MM/YYYY, for example 06/08/1945';
+
 export const emptyDraft = (category = ''): KnowledgeArticleDraft => ({
   title: '',
   shortDescription: '',
-  content: [{ key: newBlockKey(), type: 'paragraph', text: '', level: 2, ordered: false, items: [], cite: '', url: '', alt: '', caption: '', rows: [] }],
+  content: [],
   category,
   subCategory: '',
   coverImage: '',
   imageAlt: '',
   imageCredit: null,
   eventDate: '',
+  endDate: '',
   eventDateLabel: '',
   location: '',
+  place: null,
   people: [],
   tags: [],
   importantFacts: [],
@@ -34,15 +38,17 @@ export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
   return {
     title: a.title,
     shortDescription: a.shortDescription,
-    content: a.content.map((b) => ({ ...b, key: newBlockKey(), items: [...b.items], rows: b.rows.map((r) => [...r]) })),
+    content: a.content.map((b) => ({ ...b, items: [...b.items], rows: b.rows.map((r) => [...r]) })),
     category: a.category?.id ?? '',
     subCategory: a.subCategory,
     coverImage: a.coverImage,
     imageAlt: a.imageAlt,
     imageCredit: a.imageCredit ? { ...a.imageCredit } : null,
     eventDate: a.eventDate ? a.eventDate.slice(0, 10) : '',
+    endDate: a.endDate ? a.endDate.slice(0, 10) : '',
     eventDateLabel: a.eventDateLabel,
     location: a.location,
+    place: a.place ? { ...a.place, bounds: [...a.place.bounds] } : null,
     people: [...a.people],
     tags: [...a.tags],
     importantFacts: [...a.importantFacts],
@@ -56,25 +62,30 @@ export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
 
 const blockHasContent = (b: KnowledgeBlock) => Boolean(b.text.trim() || b.items.some((i) => i.trim()) || b.url || b.rows.some((r) => r.some((c) => c.trim())));
 
-/** A picture address the server accepts: one of our uploads, or a full http(s) link. */
-export const validImageUrl = (url: string) => !url || /^\/api\/content\/images\/[a-f0-9]{32}\.webp$/.test(url) || /^https?:\/\/\S+$/i.test(url);
-
 /** What every save needs. */
 export function saveErrors(d: KnowledgeArticleDraft): FieldErrors {
   const e: FieldErrors = {};
   if (!d.title.trim()) e.title = 'Enter a title';
   if (!d.category) e.category = 'Choose a category';
   if (d.sourceUrl && !/^https?:\/\/\S+$/i.test(d.sourceUrl.trim())) e.sourceUrl = 'Enter a full link starting with https://';
-  const badImage = d.content.findIndex((b) => b.type === 'image' && !validImageUrl(b.url));
-  if (badImage >= 0) e.content = `Block ${badImage + 1}: use an uploaded image or a full https:// address`;
+  return { ...e, ...dateErrors(d) };
+}
+
+/** What is wrong with the dates as they stand (an unfinished one is kept as typed, and reported here). */
+export function dateErrors(d: Pick<KnowledgeArticleDraft, 'eventDate' | 'endDate'>): FieldErrors {
+  const e: FieldErrors = {};
+  if (d.eventDate && !isDay(d.eventDate)) e.eventDate = NOT_A_DATE;
+  if (d.endDate && !isDay(d.endDate)) e.endDate = NOT_A_DATE;
+  else if (d.endDate && !d.eventDate) e.eventDate = 'Choose the start date too';
+  else if (d.endDate && !e.eventDate && d.endDate < d.eventDate) e.endDate = 'The end date can’t be before the start date';
   return e;
 }
 
 /** What publishing needs on top (mirrors the server). */
 export function publishErrors(d: KnowledgeArticleDraft): FieldErrors {
   const e = saveErrors(d);
-  if (!d.shortDescription.trim()) e.shortDescription = 'Add a short description — it shows on the article card';
-  if (!d.content.some(blockHasContent)) e.content = 'Write the article — add at least one paragraph';
+  if (!d.content.some(blockHasContent)) e.content = 'Write the description';
+  if (!d.eventDate && !d.eventDateLabel.trim()) e.eventDate = 'Choose the start date';
   return e;
 }
 
@@ -84,11 +95,9 @@ export function serverErrors(details: unknown): FieldErrors {
   if (Array.isArray(details)) {
     for (const d of details as Array<{ path?: unknown; message?: unknown }>) {
       if (typeof d?.path !== 'string' || typeof d?.message !== 'string') continue;
-      // Nested paths (content.3.text, timeline.0.title) belong to their section; a block names its number.
-      const [top, index] = d.path.split('.');
-      const n = Number(index);
-      const message = top === 'content' && index !== undefined && Number.isInteger(n) ? `Block ${n + 1}: ${d.message}` : d.message;
-      if (!e[top]) e[top] = message;
+      // Nested paths (content.3.text, timeline.0.title) belong to their section.
+      const top = d.path.split('.')[0];
+      if (!e[top]) e[top] = d.message;
     }
   }
   return e;
@@ -104,11 +113,13 @@ export function previewOf(d: KnowledgeArticleDraft, category: { name: string; sl
     slug: 'preview',
     title: d.title || 'Untitled article',
     shortDescription: d.shortDescription,
+    excerpt: d.shortDescription,
     coverImage: d.coverImage,
     imageAlt: d.imageAlt || d.title,
     category,
     subCategory: d.subCategory,
-    eventDate: d.eventDate ? `${d.eventDate}T00:00:00.000Z` : null,
+    eventDate: isDay(d.eventDate) ? `${d.eventDate}T00:00:00.000Z` : null,
+    endDate: isDay(d.endDate) ? `${d.endDate}T00:00:00.000Z` : null,
     eventDateLabel: d.eventDateLabel,
     location: d.location,
     featured: d.featured,
@@ -124,11 +135,4 @@ export function previewOf(d: KnowledgeArticleDraft, category: { name: string; sl
     sourceUrl: d.sourceUrl,
     updatedAt: new Date().toISOString(),
   };
-}
-
-/** Wraps the selected text of a field in markers (or inserts them around a placeholder). */
-export function wrapSelection(value: string, start: number, end: number, before: string, after: string, placeholder: string): { value: string; start: number; end: number } {
-  const selected = value.slice(start, end) || placeholder;
-  const next = value.slice(0, start) + before + selected + after + value.slice(end);
-  return { value: next, start: start + before.length, end: start + before.length + selected.length };
 }

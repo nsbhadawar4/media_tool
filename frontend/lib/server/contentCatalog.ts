@@ -137,7 +137,7 @@ export const getPublicManualCourse = cache((slug: string, subject: string, cours
   readPublic<import('@/lib/api/manualCourses').PublicManualCourse>(`manual course ${course} of ${subject} in ${slug}`, (c) => c.manualCourse(slug, subject, course)),
 );
 
-/** The Knowledge Hub page (/history): enabled categories, the featured row and one page of articles. */
+/** The Knowledge Hub page (/knowledge): enabled categories, the featured row and one page of articles. */
 export const getPublicKnowledge = cache((search = '') =>
   readPublic<import('@/lib/api/knowledge').PublicKnowledgeHub>(`knowledge hub${search ? ` (${search})` : ''}`, (c) => c.knowledge(queryOf(search))),
 );

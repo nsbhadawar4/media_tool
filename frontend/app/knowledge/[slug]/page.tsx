@@ -8,7 +8,7 @@ import { resolveAssetUrl } from '@/lib/api/client';
 import { siteMetadataBase } from '@/lib/site';
 
 /**
- * /history/<slug> — one Knowledge Hub article as a reading page. A draft, archived or disabled article,
+ * /knowledge/<slug> — one Knowledge Hub article as a reading page. A draft, archived or disabled article,
  * or one in a disabled category, is a 404 here (the backend refuses it), even to someone with the link.
  */
 export const dynamic = 'force-dynamic';
@@ -22,10 +22,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const image = a?.coverImage && !a.coverImage.startsWith('/api/') ? a.coverImage : undefined;
   return {
     title: a ? `${a.title} — Knowledge Hub — media_tool` : 'Article — Knowledge Hub — media_tool',
-    description: a?.shortDescription || 'History, events and the stories behind them.',
+    description: a?.excerpt || 'History, events and the stories behind them.',
     alternates: { canonical: articlePath(slug) },
     metadataBase: await siteMetadataBase(),
-    ...(a ? { openGraph: { type: 'article', title: a.title, description: a.shortDescription, ...(image ? { images: [resolveAssetUrl(image)] } : {}) } } : {}),
+    ...(a ? { openGraph: { type: 'article', title: a.title, description: a.excerpt, ...(image ? { images: [resolveAssetUrl(image)] } : {}) } } : {}),
   };
 }
 

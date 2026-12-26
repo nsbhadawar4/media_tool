@@ -5,11 +5,14 @@ import { KnowledgeArticle, type IKnowledgeArticle, type KnowledgeStatus } from '
 import { KnowledgeCategory, type IKnowledgeCategory } from '../models/KnowledgeCategory';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
+import { logger } from '../utils/logger';
 import { sendSuccess } from '../utils/apiResponse';
 import { logActivity } from '../services/activityService';
 import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
-import { downloadSuggestedImage, getImageSearchProvider, ImageImportError } from '../services/knowledge/imageSearch';
+import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
+import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
+import { NOT_TRASHED_FILTER } from '../services/archive';
 import { storeContentImage } from './adminClassController';
 import type {
   CreateArticleInput,
@@ -22,9 +25,12 @@ import type {
 } from '../validators/knowledgeValidators';
 
 /**
- * Admin → Knowledge Hub: articles (History, General Knowledge, Science, Music, Culture, …) and their
- * categories, and the public reads behind /history. Everything is in the database; nothing here holds
+ * Admin → Knowledge Hub: articles (past events, people, discoveries, music and culture…) and their
+ * categories, and the public reads behind /knowledge. Everything is in the database; nothing here holds
  * an article of its own.
+ *
+ * Deleting an article moves it to the admin panel's Trash (adminLifecycleController, kind "knowledge"),
+ * which restores it or deletes it for good; nothing here shows or changes an article in Trash.
  *
  * Visitors see an article only when it is published, enabled and its category is enabled — checked in
  * one place (publicFilter), for lists, the featured row, related articles and a direct address alike.
@@ -37,14 +43,32 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The most articles that can be featured at once — the public featured row stays a highlight. */
 export const MAX_FEATURED = 12;
 
-/** Suggested starting categories; created only when an administrator asks for them. */
-export const SUGGESTED_CATEGORIES = [
-  { name: 'History', description: 'Wars, independence movements and the events that shaped the world.' },
-  { name: 'General Knowledge', description: 'Facts, firsts and records worth knowing.' },
-  { name: 'Science', description: 'Discoveries, inventions and the people behind them.' },
-  { name: 'Music', description: 'Songs, lyrics, composers and their stories.' },
-  { name: 'Culture', description: 'Art, festivals, traditions and heritage.' },
-] as const;
+/**
+ * Ready-made categories. The article form offers those that don't exist yet next to the real ones, and
+ * makes one real when it is chosen; "Add suggested categories" creates them all. `keywords` are further
+ * words they are found by ("science" finds Inventions & Discoveries).
+ */
+export const SUGGESTED_CATEGORIES: ReadonlyArray<{ name: string; description: string; keywords?: string }> = [
+  { name: 'Wars & Battles', description: 'Wars, battles and the events around them.', keywords: 'military conflict army fight' },
+  { name: 'Indian History', description: 'The people and events that shaped India.', keywords: 'bharat mughal maratha rajput' },
+  { name: 'World History', description: 'Events that shaped the world.', keywords: 'international global' },
+  { name: 'Scientists', description: 'The people behind great discoveries.', keywords: 'physicist chemist' },
+  { name: 'Inventions & Discoveries', description: 'Who invented or discovered what, and when.', keywords: 'science scientific inventor' },
+  { name: 'Important People', description: 'Leaders, thinkers and pioneers.', keywords: 'leaders biography personalities famous' },
+  { name: 'Independence & Freedom', description: 'How nations won their freedom.', keywords: 'liberation' },
+  { name: 'Ancient History', description: 'The earliest civilisations and empires.', keywords: 'civilisation civilization' },
+  { name: 'Medieval History', description: 'Kingdoms and events of the Middle Ages.', keywords: 'middle ages kingdoms' },
+  { name: 'Modern History', description: 'From the age of revolutions to today.', keywords: 'revolution' },
+  { name: 'Science', description: 'How science moved forward.', keywords: 'physics chemistry biology' },
+  { name: 'Technology', description: 'Machines, computers and the ideas behind them.', keywords: 'computers engineering' },
+  { name: 'Music & Culture', description: 'Songs, composers, festivals and traditions.', keywords: 'art songs dance festivals' },
+  { name: 'Geography', description: 'Places, countries and explorations.', keywords: 'places maps explorers' },
+  { name: 'Historical Events', description: 'Days that changed history.' },
+  { name: 'World Wars', description: 'The First and Second World Wars.', keywords: 'ww1 ww2 wwi wwii' },
+  { name: 'Indian Wars', description: 'Wars and battles fought in or by India.', keywords: 'battles' },
+  { name: 'War History', description: 'How wars began, were fought and ended.', keywords: 'battles military' },
+  { name: 'Scientific Discoveries', description: 'Breakthroughs and how they were made.' },
+];
 
 // ------------------------------------------------------------------------------------ helpers
 
@@ -61,6 +85,7 @@ async function uniqueSlug(model: 'article' | 'category', title: string): Promise
 async function findArticle(id: string) {
   const article = await KnowledgeArticle.findById(id);
   if (!article) throw AppError.notFound('Article not found');
+  if (article.trashedAt) throw AppError.notFound('This article is in Trash. Restore it from Trash / Deleted first.');
   return article;
 }
 
@@ -85,11 +110,17 @@ interface Problem {
 }
 
 /** What stops an article from being published. A draft may be anything; a published article is complete. */
-export function publishProblems(a: { title: string; shortDescription: string; content: Array<Pick<KnowledgeBlockInput, 'text' | 'items' | 'url' | 'rows'>> }): Problem[] {
+export function publishProblems(a: {
+  title: string;
+  content: Array<Pick<KnowledgeBlockInput, 'text' | 'items' | 'url' | 'rows'>>;
+  eventDate: Date | null;
+  eventDateLabel: string;
+}): Problem[] {
   const problems: Problem[] = [];
   if (!a.title.trim()) problems.push({ path: 'title', message: 'Enter a title' });
-  if (!a.shortDescription.trim()) problems.push({ path: 'shortDescription', message: 'Add a short description — it shows on the article card' });
-  if (!a.content.some(blockHasContent)) problems.push({ path: 'content', message: 'Write the article — add at least one paragraph' });
+  if (!a.content.some(blockHasContent)) problems.push({ path: 'content', message: 'Write the description' });
+  // A date in words ("c. 300 BCE") stands in for one the calendar can't hold.
+  if (!a.eventDate && !a.eventDateLabel.trim()) problems.push({ path: 'eventDate', message: 'Choose the start date' });
   return problems;
 }
 
@@ -99,7 +130,7 @@ function assertPublishable(a: Parameters<typeof publishProblems>[0]) {
 }
 
 async function assertFeaturedRoom(exceptId?: Types.ObjectId) {
-  const count = await KnowledgeArticle.countDocuments({ featured: true, status: { $ne: 'archived' }, ...(exceptId ? { _id: { $ne: exceptId } } : {}) });
+  const count = await KnowledgeArticle.countDocuments({ ...NOT_TRASHED_FILTER, featured: true, status: { $ne: 'archived' }, ...(exceptId ? { _id: { $ne: exceptId } } : {}) });
   if (count >= MAX_FEATURED) throw AppError.conflict(`At most ${MAX_FEATURED} articles can be featured. Unfeature one first.`);
 }
 
@@ -112,6 +143,7 @@ function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | nul
     title: a.title,
     slug: a.slug,
     shortDescription: a.shortDescription,
+    excerpt: a.excerpt,
     content: a.content.map((b) => ({
       type: b.type,
       text: b.text,
@@ -132,8 +164,10 @@ function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | nul
       ? { provider: a.imageCredit.provider, author: a.imageCredit.author, license: a.imageCredit.license, licenseUrl: a.imageCredit.licenseUrl, sourceUrl: a.imageCredit.sourceUrl }
       : null,
     eventDate: a.eventDate,
+    endDate: a.endDate,
     eventDateLabel: a.eventDateLabel,
     location: a.location,
+    place: a.place ? { latitude: a.place.latitude, longitude: a.place.longitude, region: a.place.region, country: a.place.country, bounds: [...a.place.bounds] } : null,
     people: [...a.people],
     tags: [...a.tags],
     importantFacts: [...a.importantFacts],
@@ -176,12 +210,13 @@ export const listCategories = asyncHandler(async (_req: Request, res: Response) 
   const [categories, counts] = await Promise.all([
     KnowledgeCategory.find().sort({ order: 1, name: 1 }),
     KnowledgeArticle.aggregate<{ _id: Types.ObjectId; total: number; archived: number; published: number }>([
+      { $addFields: { inTrash: { $gt: ['$trashedAt', null] } } },
       {
         $group: {
           _id: '$category',
-          total: { $sum: { $cond: [{ $ne: ['$status', 'archived'] }, 1, 0] } },
-          archived: { $sum: { $cond: [{ $eq: ['$status', 'archived'] }, 1, 0] } },
-          published: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'published'] }, '$isEnabled'] }, 1, 0] } },
+          total: { $sum: { $cond: [{ $or: [{ $eq: ['$status', 'archived'] }, '$inTrash'] }, 0, 1] } },
+          archived: { $sum: { $cond: [{ $or: [{ $eq: ['$status', 'archived'] }, '$inTrash'] }, 1, 0] } },
+          published: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'published'] }, '$isEnabled', { $not: ['$inTrash'] }] }, 1, 0] } },
         },
       },
     ]),
@@ -197,13 +232,28 @@ export const listCategories = asyncHandler(async (_req: Request, res: Response) 
       order: c.order,
       isEnabled: c.isEnabled,
       articles: byId.get(String(c._id))?.total ?? 0,
-      /** Archived articles still belong to the category: it can be deleted only when this is 0 too. */
+      /** Archived articles, and those in Trash, still belong to the category: it can be deleted only when this is 0 too. */
       archived: byId.get(String(c._id))?.archived ?? 0,
       live: byId.get(String(c._id))?.published ?? 0,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     })),
   );
+});
+
+/**
+ * GET /admin/knowledge/categories/options — what the article form's picker offers: every category, then
+ * the ready-made ones that don't exist yet (id null: choosing one creates it).
+ */
+export const categoryOptions = asyncHandler(async (_req: Request, res: Response) => {
+  const categories = await KnowledgeCategory.find().sort({ order: 1, name: 1 });
+  const readyMade = new Map(SUGGESTED_CATEGORIES.map((s) => [s.name.toLowerCase(), s]));
+  const own = categories.map((c) => {
+    const known = readyMade.get(c.name.toLowerCase());
+    readyMade.delete(c.name.toLowerCase());
+    return { id: String(c._id), name: c.name, description: c.description, isEnabled: c.isEnabled, keywords: known?.keywords ?? '' };
+  });
+  sendSuccess(res, [...own, ...[...readyMade.values()].map((s) => ({ id: null, name: s.name, description: s.description, isEnabled: true, keywords: s.keywords ?? '' }))]);
 });
 
 /** POST /admin/knowledge/categories */
@@ -278,7 +328,7 @@ export const updateCategory = asyncHandler(async (req: Request, res: Response) =
 export const deleteCategory = asyncHandler(async (req: Request, res: Response) => {
   const category = await findCategory(String(req.params.id));
   const used = await KnowledgeArticle.countDocuments({ category: category._id });
-  if (used) throw AppError.conflict(`“${category.name}” still has ${used} article${used === 1 ? '' : 's'} (archived ones included). Move or delete them first.`);
+  if (used) throw AppError.conflict(`“${category.name}” still has ${used} article${used === 1 ? '' : 's'} (archived ones and those in Trash included). Move or delete them first.`);
   await KnowledgeCategory.deleteOne({ _id: category._id });
   await audit(req, 'knowledge_category_deleted', category, 'Deleted');
   sendSuccess(res, { id: String(category._id) }, 200, undefined, 'Category deleted');
@@ -286,20 +336,28 @@ export const deleteCategory = asyncHandler(async (req: Request, res: Response) =
 
 // ------------------------------------------------------------------------------------ admin: articles
 
+/** The list's tabs. Besides "all", every article is in exactly one, so the counts add up; Trash is in none. */
+const VIEW_FILTER: Record<ListArticlesQuery['view'], QueryFilter<IKnowledgeArticle>> = {
+  all: { ...NOT_TRASHED_FILTER },
+  published: { ...NOT_TRASHED_FILTER, status: 'published', isEnabled: true },
+  draft: { ...NOT_TRASHED_FILTER, status: 'draft', isEnabled: true },
+  disabled: { ...NOT_TRASHED_FILTER, status: { $ne: 'archived' }, isEnabled: false },
+  archived: { ...NOT_TRASHED_FILTER, status: 'archived' },
+};
+
 /** GET /admin/knowledge/stats — the tab and dashboard counts, straight from the database. */
 export const knowledgeStats = asyncHandler(async (_req: Request, res: Response) => {
   sendSuccess(res, await loadKnowledgeStats());
 });
 
 export async function loadKnowledgeStats() {
-  const notArchived = { status: { $ne: 'archived' as const } };
   const [total, published, drafts, disabled, archived, featured, categories] = await Promise.all([
-    KnowledgeArticle.countDocuments(notArchived),
-    KnowledgeArticle.countDocuments({ status: 'published' }),
-    KnowledgeArticle.countDocuments({ status: 'draft' }),
-    KnowledgeArticle.countDocuments({ ...notArchived, isEnabled: false }),
-    KnowledgeArticle.countDocuments({ status: 'archived' }),
-    KnowledgeArticle.countDocuments({ ...notArchived, featured: true }),
+    KnowledgeArticle.countDocuments(VIEW_FILTER.all),
+    KnowledgeArticle.countDocuments(VIEW_FILTER.published),
+    KnowledgeArticle.countDocuments(VIEW_FILTER.draft),
+    KnowledgeArticle.countDocuments(VIEW_FILTER.disabled),
+    KnowledgeArticle.countDocuments(VIEW_FILTER.archived),
+    KnowledgeArticle.countDocuments({ ...NOT_TRASHED_FILTER, status: { $ne: 'archived' }, featured: true }),
     KnowledgeCategory.countDocuments(),
   ]);
   return { total, published, drafts, disabled, archived, featured, categories };
@@ -325,6 +383,7 @@ async function searchFilter(q: string): Promise<QueryFilter<IKnowledgeArticle>> 
       { subCategory: rx },
       { eventDateLabel: rx },
       { 'content.text': rx },
+      { 'content.items': rx },
       ...(categoryIds.length ? [{ category: { $in: categoryIds } }] : []),
     ],
   };
@@ -360,12 +419,7 @@ async function sortedPage(match: QueryFilter<IKnowledgeArticle>, sort: Record<st
 /** GET /admin/knowledge/articles — one tab of the list, filtered, sorted and paged (no article bodies). */
 export const listArticles = asyncHandler(async (req: Request, res: Response) => {
   const q = req.query as unknown as ListArticlesQuery;
-  const and: QueryFilter<IKnowledgeArticle>[] = [];
-  if (q.view === 'archived') and.push({ status: 'archived' });
-  else if (q.view === 'published') and.push({ status: 'published' });
-  else if (q.view === 'draft') and.push({ status: 'draft' });
-  else if (q.view === 'disabled') and.push({ status: { $ne: 'archived' }, isEnabled: false });
-  else and.push({ status: { $ne: 'archived' } });
+  const and: QueryFilter<IKnowledgeArticle>[] = [VIEW_FILTER[q.view]];
   if (q.status !== 'any') and.push({ status: q.status });
   if (q.enabled !== 'any') and.push({ isEnabled: q.enabled === 'enabled' });
   if (q.featured !== 'any') and.push({ featured: q.featured === 'yes' });
@@ -377,7 +431,11 @@ export const listArticles = asyncHandler(async (req: Request, res: Response) => 
     const shift = q.dateField === 'eventDate' ? 0 : q.tz * 60_000;
     if (q.from) range.$gte = new Date(new Date(`${q.from}T00:00:00.000Z`).getTime() + shift);
     if (q.to) range.$lte = new Date(new Date(`${q.to}T23:59:59.999Z`).getTime() + shift);
-    and.push({ [q.dateField]: range });
+    if (q.dateField === 'eventDate') {
+      // Something that went on for years matches every part of them: World War II is found under 1941.
+      if (range.$lte) and.push({ eventDate: { $lte: range.$lte, $ne: null } });
+      if (range.$gte) and.push({ $or: [{ endDate: { $gte: range.$gte } }, { endDate: null, eventDate: { $gte: range.$gte } }] });
+    } else and.push({ [q.dateField]: range });
   }
   if (q.q) and.push(await searchFilter(q.q));
   const match: QueryFilter<IKnowledgeArticle> = { $and: and };
@@ -394,12 +452,13 @@ export const listArticles = asyncHandler(async (req: Request, res: Response) => 
       id: String(a._id),
       title: a.title,
       slug: a.slug,
-      shortDescription: a.shortDescription,
+      shortDescription: a.shortDescription || a.excerpt,
       category: categoryRef(byId.get(String(a.category))),
       subCategory: a.subCategory,
       coverImage: a.coverImage,
       imageAlt: a.imageAlt,
       eventDate: a.eventDate,
+      endDate: a.endDate,
       eventDateLabel: a.eventDateLabel,
       status: a.status,
       isEnabled: a.isEnabled,
@@ -431,8 +490,11 @@ function articleFields(body: UpdateArticleInput) {
     // A credit belongs to the picture it came with: none once the picture is gone.
     imageCredit: body.coverImage ? body.imageCredit : null,
     eventDate: body.eventDate,
+    endDate: body.endDate,
     eventDateLabel: body.eventDateLabel,
     location: body.location,
+    // A position belongs to the location it was found for.
+    place: body.location ? body.place : null,
     people: body.people,
     tags: body.tags,
     importantFacts: body.importantFacts,
@@ -464,22 +526,28 @@ export const createArticle = asyncHandler(async (req: Request, res: Response) =>
 });
 
 /**
- * PATCH /admin/knowledge/articles/:id — saves the whole article. A published article stays published
- * and must stay complete (saving an incomplete one is refused rather than silently unpublished).
+ * PATCH /admin/knowledge/articles/:id — saves the whole article and, when `status` is sent, publishes
+ * it or takes it back to draft in the same step. A published article must be complete (saving an
+ * incomplete one is refused rather than silently unpublished).
  */
 export const updateArticle = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as UpdateArticleInput;
   const article = await findArticle(String(req.params.id));
   await assertCategory(body.category);
-  if (article.status === 'published') assertPublishable(body);
+  const was = article.status;
+  if (was === 'archived' && body.status) throw AppError.conflict('Restore this article before changing its visibility');
+  const status = body.status ?? was;
+  if (status === 'published') assertPublishable(body);
   if (body.featured && !article.featured) {
     if (article.status === 'archived') throw AppError.badRequest('An archived article cannot be featured. Restore it first.');
     await assertFeaturedRoom(article._id);
   }
-  article.set({ ...articleFields(body), featured: article.status === 'archived' ? false : body.featured, updatedBy: userId(req) });
+  article.set({ ...articleFields(body), status, featured: was === 'archived' ? false : body.featured, updatedBy: userId(req) });
+  if (status === 'published' && was !== 'published') article.publishedAt = new Date();
   await article.save();
-  await audit(req, 'knowledge_article_updated', article, 'Updated');
-  await respondArticle(res, article, 200, 'Article saved');
+  const change = status === was ? null : status === 'published' ? TRANSITION_LOG.publish : TRANSITION_LOG.unpublish;
+  await audit(req, change?.action ?? 'knowledge_article_updated', article, change ? `Updated and ${change.verb.toLowerCase()}` : 'Updated');
+  await respondArticle(res, article, 200, change?.message ?? 'Changes saved');
 });
 
 const TRANSITIONS: Record<'publish' | 'unpublish' | 'archive' | 'restore', { from: KnowledgeStatus[]; to: KnowledgeStatus; refuse: string }> = {
@@ -510,9 +578,14 @@ function transition(kind: keyof typeof TRANSITIONS) {
       if (kind === 'publish') article.publishedAt = new Date();
       if (kind === 'archive') {
         article.archivedAt = new Date();
+        article.archivedBy = userId(req);
         article.featured = false;
       }
-      if (kind === 'restore') article.archivedAt = null;
+      if (kind === 'restore') {
+        article.archivedAt = null;
+        article.restoredAt = new Date();
+        article.restoredBy = userId(req);
+      }
       article.updatedBy = userId(req);
       await article.save();
       await audit(req, TRANSITION_LOG[kind].action, article, TRANSITION_LOG[kind].verb);
@@ -552,7 +625,7 @@ export const setArticleFeatured = asyncHandler(async (req: Request, res: Respons
     article.updatedBy = userId(req);
     await article.save();
     // Two "feature" clicks at once can both pass the check above: count again, and step back if over.
-    if (featured && (await KnowledgeArticle.countDocuments({ featured: true, status: { $ne: 'archived' } })) > MAX_FEATURED) {
+    if (featured && (await KnowledgeArticle.countDocuments({ ...NOT_TRASHED_FILTER, featured: true, status: { $ne: 'archived' } })) > MAX_FEATURED) {
       await KnowledgeArticle.updateOne({ _id: article._id }, { $set: { featured: false } });
       throw AppError.conflict(`At most ${MAX_FEATURED} articles can be featured. Unfeature one first.`);
     }
@@ -562,15 +635,6 @@ export const setArticleFeatured = asyncHandler(async (req: Request, res: Respons
   await respondArticle(res, article, 200, (featured ? 'Article featured.' : 'Removed from Featured.') + note);
 });
 
-/** DELETE /admin/knowledge/articles/:id — only an archived article, with DELETE typed. Cannot be undone. */
-export const deleteArticle = asyncHandler(async (req: Request, res: Response) => {
-  const article = await findArticle(String(req.params.id));
-  if (article.status !== 'archived') throw AppError.conflict('Archive the article first — only archived articles can be deleted permanently');
-  await KnowledgeArticle.deleteOne({ _id: article._id, status: 'archived' });
-  await audit(req, 'knowledge_article_deleted', article, 'Permanently deleted');
-  sendSuccess(res, { id: String(article._id) }, 200, undefined, 'Article permanently deleted');
-});
-
 // ------------------------------------------------------------------------------------ admin: images
 
 /** GET /admin/knowledge/image-suggestions?q= — candidate cover pictures for a title (licence and author included). */
@@ -578,12 +642,35 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
   const { q, limit } = req.query as unknown as { q: string; limit: number };
   const provider = getImageSearchProvider();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  // The admin kept typing and the browser dropped this request: stop asking the provider.
+  const gone = () => !res.writableEnded && controller.abort();
+  res.on('close', gone);
   try {
-    const results = await provider.search(q, limit, controller.signal);
+    const results = await suggestImages(q, limit, controller.signal);
     sendSuccess(res, { provider: provider.name, results });
-  } catch {
+  } catch (err) {
+    if (res.destroyed) return;
+    logger.warn(`[knowledge] image suggestions failed: ${err instanceof Error ? err.message : String(err)}`);
     throw AppError.unavailable(`Image suggestions from ${provider.name} are not available right now. You can still upload your own picture.`, 'IMAGE_SEARCH_UNAVAILABLE');
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+/** GET /admin/knowledge/locations?q= — places matching what was typed, with coordinates, region and country. */
+export const locationSuggestions = asyncHandler(async (req: Request, res: Response) => {
+  const { q, limit } = req.query as unknown as { q: string; limit: number };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  // The admin kept typing and the browser dropped this request: stop asking the provider.
+  res.on('close', () => !res.writableEnded && controller.abort());
+  try {
+    sendSuccess(res, { provider: locationProviderName(), results: await suggestLocations(q, limit, controller.signal) });
+  } catch (err) {
+    if (res.destroyed) return;
+    logger.warn(`[knowledge] location search failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw AppError.unavailable('Location search is not available right now. You can still type the location.', 'LOCATION_SEARCH_UNAVAILABLE');
   } finally {
     clearTimeout(timer);
   }
@@ -610,10 +697,10 @@ export const importKnowledgeImage = asyncHandler(async (req: Request, res: Respo
 
 // ------------------------------------------------------------------------------------ public
 
-/** What visitors may see: published, enabled, in an enabled category. */
+/** What visitors may see: published, enabled, in an enabled category, not in Trash. */
 async function publicFilter(): Promise<QueryFilter<IKnowledgeArticle>> {
   const enabled = await KnowledgeCategory.find({ isEnabled: true }, { _id: 1 });
-  return { status: 'published', isEnabled: true, category: { $in: enabled.map((c) => c._id) } };
+  return { ...NOT_TRASHED_FILTER, status: 'published', isEnabled: true, category: { $in: enabled.map((c) => c._id) } };
 }
 
 /** A list row: everything but the body (lists never load article bodies). */
@@ -625,12 +712,14 @@ function publicCard(a: ArticleSummary, category: IKnowledgeCategory | undefined)
   return {
     slug: a.slug,
     title: a.title,
-    shortDescription: a.shortDescription,
+    /** The card's text: the hand-written summary, or the opening of the description. */
+    shortDescription: a.shortDescription || a.excerpt,
     coverImage: a.coverImage,
     imageAlt: a.imageAlt || a.title,
     category: category ? { name: category.name, slug: category.slug } : null,
     subCategory: a.subCategory,
     eventDate: a.eventDate,
+    endDate: a.endDate,
     eventDateLabel: a.eventDateLabel,
     location: a.location,
     featured: a.featured,
@@ -698,6 +787,9 @@ export async function loadPublicArticle(slug: string) {
   return {
     article: {
       ...publicCard(article, category ?? undefined),
+      // The page shows the description itself: only a hand-written summary is worth showing above it.
+      shortDescription: article.shortDescription,
+      excerpt: article.shortDescription || article.excerpt,
       content: serializeAdmin(article, category).content,
       people: [...article.people],
       tags: [...article.tags],

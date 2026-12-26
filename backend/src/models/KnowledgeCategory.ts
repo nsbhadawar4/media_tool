@@ -8,7 +8,7 @@ import { Schema, model, Types, type Document } from 'mongoose';
 export interface IKnowledgeCategory extends Document {
   _id: Types.ObjectId;
   name: string;
-  /** Its public address segment: /history?category=<slug>. Fixed once made, so links keep working. */
+  /** Its public address segment: /knowledge?category=<slug>. Fixed once made, so links keep working. */
   slug: string;
   description: string;
   /** Display order on the public page and in the admin pickers (lowest first). */

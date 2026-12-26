@@ -53,7 +53,6 @@ import {
   createArticle,
   createCategory,
   createSuggestedCategories,
-  deleteArticle,
   deleteCategory,
   getArticle,
   imageSuggestions,
@@ -61,6 +60,8 @@ import {
   knowledgeStats,
   listArticles,
   listCategories,
+  locationSuggestions,
+  categoryOptions,
   publishArticle,
   restoreArticle,
   setArticleEnabled,
@@ -77,10 +78,10 @@ import {
   categoryIdParamSchema,
   createArticleSchema,
   createCategorySchema,
-  deleteArticleSchema,
   imageSuggestionsQuerySchema,
   importImageSchema,
   listArticlesQuerySchema,
+  locationSearchQuerySchema,
   updateArticleSchema,
   updateCategorySchema,
 } from '../validators/knowledgeValidators';
@@ -301,16 +302,18 @@ router.post('/manual-courses/:id/restore', validate(manualId), restoreManualCour
 router.delete('/manual-courses/:id/permanent', validate({ ...manualId, body: permanentDeleteManualCourseSchema }), deleteManualCourseForever);
 router.delete('/manual-courses/:id', validate(manualId), trashManualCourse);
 
-// Knowledge Hub: articles (History, General Knowledge, Science, Music, …) and their categories; public at /history.
+// Knowledge Hub: articles (History, General Knowledge, Science, Music, …) and their categories; public at /knowledge.
 // Fixed paths come before /:id, so "stats" or "suggested" is never read as an id.
 const articleId = { params: articleIdParamSchema };
 const categoryId = { params: categoryIdParamSchema };
 router.get('/knowledge/stats', knowledgeStats);
 router.get('/knowledge/categories', listCategories);
+router.get('/knowledge/categories/options', categoryOptions);
 router.post('/knowledge/categories', validate({ body: createCategorySchema }), createCategory);
 router.post('/knowledge/categories/suggested', createSuggestedCategories);
 router.patch('/knowledge/categories/:id', validate({ ...categoryId, body: updateCategorySchema }), updateCategory);
 router.delete('/knowledge/categories/:id', validate(categoryId), deleteCategory);
+router.get('/knowledge/locations', validate({ query: locationSearchQuerySchema }), locationSuggestions);
 router.get('/knowledge/image-suggestions', validate({ query: imageSuggestionsQuerySchema }), imageSuggestions);
 router.post('/knowledge/images', uploadContentImageFile, uploadKnowledgeImage);
 router.post('/knowledge/images/import', validate({ body: importImageSchema }), importKnowledgeImage);
@@ -324,6 +327,6 @@ router.post('/knowledge/articles/:id/archive', validate(articleId), archiveArtic
 router.post('/knowledge/articles/:id/restore', validate(articleId), restoreArticle);
 router.patch('/knowledge/articles/:id/enabled', validate({ ...articleId, body: articleEnabledSchema }), setArticleEnabled);
 router.patch('/knowledge/articles/:id/featured', validate({ ...articleId, body: articleFeaturedSchema }), setArticleFeatured);
-router.delete('/knowledge/articles/:id', validate({ ...articleId, body: deleteArticleSchema }), deleteArticle);
+// Deleting: POST /trash { kind: "knowledge", id } (Trash / Deleted restores it or deletes it for good).
 
 export default router;

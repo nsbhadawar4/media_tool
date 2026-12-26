@@ -101,6 +101,13 @@ const envSchema = z.object({
   ADMIN_PASSWORD_HASH: optionalString,
 
   FRONTEND_URL: z.string().default('http://localhost:3000'),
+  /** Website or e-mail sent to Wikimedia with image searches (Knowledge Hub). Optional: raises their request limit. */
+  IMAGE_SEARCH_CONTACT: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[\x20-\x7e]*$/, 'Use a plain website address or e-mail')
+    .default(''),
 
   /**
    * How many proxy hops sit in front of this app, for X-Forwarded-For. Security-relevant
@@ -262,6 +269,7 @@ export const env = {
   isServerless,
 
   /** Every origin allowed to talk to this API with credentials. */
+  imageSearchContact: raw.IMAGE_SEARCH_CONTACT,
   allowedOrigins: raw.FRONTEND_URL.split(',')
     .map((o) => o.trim().replace(/\/$/, ''))
     .filter(Boolean),

@@ -209,7 +209,7 @@ export default function AdminDashboardPage() {
         <ClassCardsPreview />
       </section>
 
-      {/* Knowledge Hub (articles at /history): each figure opens the list on its tab. */}
+      {/* Knowledge Hub (articles at /knowledge): each figure opens the list on its tab. */}
       <KnowledgeStatCards title="Knowledge Hub" />
 
       {/* User activity — every figure is counted in the database; "today" is the admin's own day. */}

@@ -1,9 +1,9 @@
 import { api } from './client';
-import { newBlockKey } from '@/lib/knowledge/blockKey';
+import { lifecycleApi } from './contentLifecycle';
 
 /**
  * Knowledge Hub (backend knowledgeController): Admin → Knowledge Hub manages articles and categories;
- * visitors read published, enabled articles at /history.
+ * visitors read published, enabled articles at /knowledge.
  */
 
 export type KnowledgeStatus = 'draft' | 'published' | 'archived';
@@ -20,14 +20,45 @@ export interface KnowledgeBlock {
   alt: string;
   caption: string;
   rows: string[][];
-  /** Editor only: a stable identity for the block while it is edited. Never sent to the server. */
-  key?: string;
 }
 
 export interface KnowledgeTimelineEntry {
   date: string;
   title: string;
   description: string;
+}
+
+/** Where a location is, when it was chosen from the place search. */
+export interface KnowledgePlace {
+  latitude: number;
+  longitude: number;
+  region: string;
+  country: string;
+  /** [west, south, east, north], or empty when unknown. */
+  bounds: number[];
+}
+
+export interface LocationSuggestion {
+  id: string;
+  name: string;
+  label: string;
+  /** Another name it was found by ("Constantinople"). */
+  alias?: string;
+  region: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  bounds: number[] | null;
+}
+
+/** A choice in the article form's category picker. `id` null: ready-made, created when chosen. */
+export interface CategoryOption {
+  id: string | null;
+  name: string;
+  description: string;
+  isEnabled: boolean;
+  /** More words it is found by. */
+  keywords: string;
 }
 
 export interface KnowledgeImageCredit {
@@ -54,7 +85,7 @@ export interface KnowledgeCategory {
   isEnabled: boolean;
   /** Articles in it (not archived). */
   articles: number;
-  /** Archived articles in it (a category can be deleted only when it holds none at all). */
+  /** Archived articles, and those in Trash (a category can be deleted only when it holds none at all). */
   archived: number;
   /** Of those, how many visitors can read (published and enabled). */
   live: number;
@@ -71,7 +102,10 @@ export interface KnowledgeArticleRow {
   subCategory: string;
   coverImage: string;
   imageAlt: string;
+  /** Start date. */
   eventDate: string | null;
+  /** Only for something that went on for days or years. */
+  endDate: string | null;
   eventDateLabel: string;
   status: KnowledgeStatus;
   isEnabled: boolean;
@@ -86,6 +120,8 @@ export interface KnowledgeArticle extends KnowledgeArticleRow {
   content: KnowledgeBlock[];
   imageCredit: KnowledgeImageCredit | null;
   location: string;
+  /** Null for typed text, and for articles from before the place search. */
+  place: KnowledgePlace | null;
   people: string[];
   tags: string[];
   importantFacts: string[];
@@ -107,8 +143,11 @@ export interface KnowledgeArticleDraft {
   imageCredit: KnowledgeImageCredit | null;
   /** YYYY-MM-DD or empty. */
   eventDate: string;
+  /** YYYY-MM-DD or empty (optional). */
+  endDate: string;
   eventDateLabel: string;
   location: string;
+  place: KnowledgePlace | null;
   people: string[];
   tags: string[];
   importantFacts: string[];
@@ -177,36 +216,40 @@ const listQuery = (q: KnowledgeListQuery) => ({
   to: q.to || undefined,
   tz: q.from || q.to ? new Date(`${q.from || q.to}T12:00:00`).getTimezoneOffset() : undefined,
 });
-const withoutKey = (b: KnowledgeBlock): KnowledgeBlock => {
-  const copy = { ...b };
-  delete copy.key;
-  return copy;
-};
-// The editor's block keys stay in the browser: the server's block schema is strict.
-const body = (d: KnowledgeArticleDraft) => ({ ...d, content: d.content.map(withoutKey), eventDate: d.eventDate || null });
+const body = (d: KnowledgeArticleDraft) => ({ ...d, eventDate: d.eventDate || null, endDate: d.endDate || null });
+
+/** What Trash calls a Knowledge Hub article. */
+const ref = (id: string) => ({ kind: 'knowledge' as const, id });
 
 export const knowledgeApi = {
   stats: (signal?: AbortSignal) => api.get<KnowledgeStats>('/api/admin/knowledge/stats', undefined, signal),
   list: (query: KnowledgeListQuery, signal?: AbortSignal) => api.get<KnowledgeArticleRow[]>('/api/admin/knowledge/articles', listQuery(query), signal),
   get: (id: string, signal?: AbortSignal) => api.get<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}`, undefined, signal),
   create: (draft: KnowledgeArticleDraft, status: 'draft' | 'published') => api.post<KnowledgeArticle>('/api/admin/knowledge/articles', { ...body(draft), status }),
-  update: (id: string, draft: KnowledgeArticleDraft) => api.patch<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}`, body(draft)),
+  /** `status` publishes it, or takes it back to draft, in the same save. */
+  update: (id: string, draft: KnowledgeArticleDraft, status?: 'draft' | 'published') => api.patch<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}`, { ...body(draft), status }),
   publish: (id: string) => api.post<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/publish`),
   unpublish: (id: string) => api.post<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/unpublish`),
   archive: (id: string) => api.post<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/archive`),
   restore: (id: string) => api.post<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/restore`),
   setEnabled: (id: string, isEnabled: boolean) => api.patch<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/enabled`, { isEnabled }),
   setFeatured: (id: string, featured: boolean) => api.patch<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}/featured`, { featured }),
-  /** Only an archived article; the server checks the typed word too. */
-  deleteForever: (id: string) => api.delete<{ id: string }>(`/api/admin/knowledge/articles/${id}`, { confirm: 'DELETE' }),
+  /** Delete: to the admin panel's Trash, where it can be restored or deleted for good. */
+  trash: async (id: string, archived: boolean) => {
+    if (!archived) return void (await lifecycleApi.trash(ref(id)));
+    const { results } = (await lifecycleApi.moveToTrash([ref(id)])).data;
+    if (!results[0]?.ok) throw new Error(results[0]?.message ?? 'The article could not be moved to Trash');
+  },
 
   categories: (signal?: AbortSignal) => api.get<KnowledgeCategory[]>('/api/admin/knowledge/categories', undefined, signal),
+  categoryOptions: (signal?: AbortSignal) => api.get<CategoryOption[]>('/api/admin/knowledge/categories/options', undefined, signal),
   createCategory: (input: { name: string; description: string; isEnabled: boolean }) => api.post<KnowledgeCategory>('/api/admin/knowledge/categories', input),
   createSuggestedCategories: () => api.post<{ created: string[] }>('/api/admin/knowledge/categories/suggested'),
   updateCategory: (id: string, input: Partial<{ name: string; description: string; order: number; isEnabled: boolean }>) => api.patch<KnowledgeCategory>(`/api/admin/knowledge/categories/${id}`, input),
   deleteCategory: (id: string) => api.delete<{ id: string }>(`/api/admin/knowledge/categories/${id}`),
 
-  imageSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: ImageSuggestion[] }>('/api/admin/knowledge/image-suggestions', { q, limit: 12 }, signal),
+  locations: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: LocationSuggestion[] }>('/api/admin/knowledge/locations', { q }, signal),
+  imageSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: ImageSuggestion[] }>('/api/admin/knowledge/image-suggestions', { q, limit: 4 }, signal),
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append('image', file);
@@ -226,6 +269,7 @@ export interface PublicKnowledgeCard {
   category: { name: string; slug: string } | null;
   subCategory: string;
   eventDate: string | null;
+  endDate: string | null;
   eventDateLabel: string;
   location: string;
   featured: boolean;
@@ -243,6 +287,8 @@ export interface PublicKnowledgeHub {
 
 export interface PublicKnowledgeArticle {
   article: PublicKnowledgeCard & {
+    /** The opening of the description as plain text (search results, link previews). */
+    excerpt: string;
     content: KnowledgeBlock[];
     people: string[];
     tags: string[];
@@ -257,7 +303,6 @@ export interface PublicKnowledgeArticle {
 }
 
 export const emptyBlock = (type: KnowledgeBlockType): KnowledgeBlock => ({
-  key: newBlockKey(),
   type,
   text: '',
   level: 2,

@@ -35,8 +35,8 @@ const PUBLIC_PATHS = new Set(['/', '/privacy', '/terms', '/contact', LOGIN_PATH,
 
 export function isPublicPath(pathname: string): boolean {
   // The class pages (/classes, /classes/class-N and its subjects and chapters) are public too, and so
-  // is the Knowledge Hub (/history and its articles).
-  return PUBLIC_PATHS.has(pathname) || pathname === '/classes' || pathname.startsWith('/classes/') || pathname === '/history' || pathname.startsWith('/history/');
+  // is the Knowledge Hub (/knowledge and its articles).
+  return PUBLIC_PATHS.has(pathname) || pathname === '/classes' || pathname.startsWith('/classes/') || pathname === '/knowledge' || pathname.startsWith('/knowledge/');
 }
 
 export function isAdminPath(pathname: string): boolean {

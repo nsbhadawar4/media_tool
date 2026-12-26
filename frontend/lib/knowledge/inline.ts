@@ -4,6 +4,8 @@
  * so an article can never inject markup. A link is kept only when it is http(s) or a path on this
  * site; anything else (javascript:, data:, …) is rendered as plain text.
  *
+ * A backslash keeps a marker as plain text: \* \[ \] \\ (the description editor writes these).
+ *
  * A pure module (no React), so it is unit-tested and shared by the admin preview and the public page.
  */
 export type InlineToken =
@@ -25,25 +27,33 @@ export function safeHref(raw: string): string | null {
   }
 }
 
-const PATTERN = /\*\*([^*]+(?:\*(?!\*)[^*]*)*)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
+/** Escaped characters stand aside (as private-use characters) while the markers are read. */
+const ESCAPABLE = '*[]\\';
+const protect = (text: string) => text.replace(/\\([*[\]\\])/g, (_all, c: string) => String.fromCharCode(0xe000 + ESCAPABLE.indexOf(c)));
+const restore = (text: string) => text.replace(/[\ue000-\ue003]/g, (c) => ESCAPABLE[c.charCodeAt(0) - 0xe000]);
 
-export function parseInline(text: string, depth = 0): InlineToken[] {
+// Bold may hold italic (**a *b* c**, ***both***) and a lone "*" between spaces.
+const PATTERN = /\*\*((?:[^*]|\*[^*\s][^*]*\*|\*(?=\s))+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
+
+export function parseInline(source: string, depth = 0): InlineToken[] {
+  const text = depth === 0 ? protect(source) : source;
   const out: InlineToken[] = [];
   let last = 0;
-  const push = (t: string) => {
-    if (!t) return;
+  const push = (raw: string) => {
+    if (!raw) return;
+    const t = restore(raw);
     const prev = out[out.length - 1];
     if (prev?.kind === 'text') prev.text += t;
     else out.push({ kind: 'text', text: t });
   };
-  if (depth > 3) return [{ kind: 'text', text }];
+  if (depth > 3) return [{ kind: 'text', text: restore(text) }];
   for (const m of text.matchAll(PATTERN)) {
     const index = m.index ?? 0;
     push(text.slice(last, index));
     if (m[1] !== undefined) out.push({ kind: 'bold', children: parseInline(m[1], depth + 1) });
     else if (m[2] !== undefined) out.push({ kind: 'italic', children: parseInline(m[2], depth + 1) });
     else {
-      const href = safeHref(m[4]);
+      const href = safeHref(restore(m[4]));
       if (href) out.push({ kind: 'link', href, children: parseInline(m[3], depth + 1) });
       else push(m[3]);
     }

@@ -30,7 +30,7 @@ router.get('/classes/:slug/subjects/:subject/chapters/:chapter', validate({ para
 router.get('/classes/:slug/subjects/:subject/manual-courses', validate({ params: publicManualCoursesParamSchema }), publicManualCourses);
 router.get('/classes/:slug/subjects/:subject/manual-courses/:course', validate({ params: publicManualCourseParamSchema }), publicManualCourse);
 
-// Public: the Knowledge Hub (/history) — only published, enabled articles in enabled categories.
+// Public: the Knowledge Hub (/knowledge) — only published, enabled articles in enabled categories.
 router.get('/knowledge', validate({ query: publicArticlesQuerySchema }), publicKnowledge);
 router.get('/knowledge/articles/:slug', validate({ params: publicArticleParamSchema }), publicArticle);
 

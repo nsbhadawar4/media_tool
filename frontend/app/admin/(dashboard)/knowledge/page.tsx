@@ -1,8 +1,11 @@
-'use client';
-
+import { Suspense } from 'react';
 import { KnowledgeList } from '@/components/admin/knowledge/KnowledgeList';
 
-/** /admin/knowledge — Knowledge Hub: every article that isn't archived, with the hub's figures. */
+/** /admin/knowledge — Knowledge Articles: every article, with its tabs and filters (?view= picks the tab). */
 export default function AdminKnowledgePage() {
-  return <KnowledgeList view="all" />;
+  return (
+    <Suspense>
+      <KnowledgeList />
+    </Suspense>
+  );
 }

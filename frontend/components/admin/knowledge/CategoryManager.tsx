@@ -133,7 +133,7 @@ export function CategoryManager() {
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                           {c.name}
-                          <span className="text-xs font-normal text-subtle">/history?category={c.slug}</span>
+                          <span className="text-xs font-normal text-subtle">/knowledge?category={c.slug}</span>
                         </p>
                         {c.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{c.description}</p>}
                         <p className="mt-1 text-xs text-subtle">
@@ -185,7 +185,7 @@ export function CategoryManager() {
               </div>
               <div>
                 <Label htmlFor="kc-desc">Description</Label>
-                <Textarea id="kc-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} rows={3} placeholder="Shown at the top of the category on /history" />
+                <Textarea id="kc-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} rows={3} placeholder="Shown at the top of the category on /knowledge" />
               </div>
               <Button type="submit" className="w-full" isLoading={create.isPending} disabled={!name.trim()}>
                 Create category
