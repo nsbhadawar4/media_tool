@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { BookOpenText, CalendarDays, ChevronRight, Clock3, ExternalLink, Lightbulb, MapPin, Milestone, Tag, Users } from 'lucide-react';
 import type { PublicKnowledgeArticle, PublicKnowledgeCard } from '@/lib/api/knowledge';
 import { eventWhen, timelineOf } from '@/lib/knowledge/dates';
+import { isHindi } from '@/lib/knowledge/editor';
 import { safeHref } from '@/lib/knowledge/inline';
 import { cn } from '@/utils/cn';
 import { ArticleBody, KnowledgeTimeline } from './ArticleBody';
+import { BilingualBody } from './BilingualBody';
 import { CoverImage, KnowledgeCard } from './KnowledgeCard';
 
 type Article = PublicKnowledgeArticle['article'];
@@ -111,7 +113,7 @@ export function ArticleView({ article: a, related = [], hrefBase = '/knowledge',
         <div className="max-lg:contents min-w-0 lg:space-y-12">
           {a.content.length > 0 && (
             <div className="min-w-0">
-              <ArticleBody blocks={a.content} />
+              {isHindi(a.content) ? <ArticleBody blocks={a.content} /> : <BilingualBody english={a.content} hindi={a.contentHi ?? []} slug={preview ? undefined : a.slug} />}
             </div>
           )}
 

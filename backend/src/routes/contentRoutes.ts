@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { translationRateLimiter } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import { getCatalog, getPublishedCourse, listPublishedCourses } from '../controllers/contentController';
 import { courseSlugParamSchema, publicCoursesQuerySchema } from '../validators/contentValidators';
@@ -7,7 +8,7 @@ import { serveContentImage } from '../controllers/adminClassController';
 import { classChapterParamSchema, classSubjectParamSchema, contentImageParamSchema, slugParamSchema } from '../validators/classValidators';
 import { publicChapter, publicClassCurriculum, publicClassSchedule, publicClassSubject } from '../controllers/adminCurriculumController';
 import { publicManualCourse, publicManualCourses } from '../controllers/adminManualCourseController';
-import { publicArticle, publicKnowledge } from '../controllers/knowledgeController';
+import { publicArticle, publicArticleHindi, publicKnowledge } from '../controllers/knowledgeController';
 import { publicArticleParamSchema, publicArticlesQuerySchema } from '../validators/knowledgeValidators';
 import { publicScheduleQuerySchema } from '../validators/scheduleValidators';
 import { publicManualCourseParamSchema, publicManualCoursesParamSchema } from '../validators/manualCourseValidators';
@@ -33,6 +34,8 @@ router.get('/classes/:slug/subjects/:subject/manual-courses/:course', validate({
 // Public: the Knowledge Hub (/knowledge) — only published, enabled articles in enabled categories.
 router.get('/knowledge', validate({ query: publicArticlesQuerySchema }), publicKnowledge);
 router.get('/knowledge/articles/:slug', validate({ params: publicArticleParamSchema }), publicArticle);
+// Public: its description in Hindi — translated once, when the first reader asks, then kept.
+router.post('/knowledge/articles/:slug/hindi', translationRateLimiter, validate({ params: publicArticleParamSchema }), publicArticleHindi);
 
 // Courses are for signed-in users.
 router.get('/courses', requireAuth, validate({ query: publicCoursesQuerySchema }), listPublishedCourses);

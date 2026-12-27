@@ -14,6 +14,7 @@ export const emptyDraft = (category = ''): KnowledgeArticleDraft => ({
   title: '',
   shortDescription: '',
   content: [],
+  contentHi: [],
   category,
   subCategory: '',
   images: [],
@@ -32,11 +33,14 @@ export const emptyDraft = (category = ''): KnowledgeArticleDraft => ({
   featured: false,
 });
 
+const copyOf = (blocks: KnowledgeBlock[]): KnowledgeBlock[] => blocks.map((b) => ({ ...b, items: [...b.items], rows: b.rows.map((r) => [...r]) }));
+
 export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
   return {
     title: a.title,
     shortDescription: a.shortDescription,
-    content: a.content.map((b) => ({ ...b, items: [...b.items], rows: b.rows.map((r) => [...r]) })),
+    content: copyOf(a.content),
+    contentHi: copyOf(a.contentHi ?? []),
     category: a.category?.id ?? '',
     subCategory: a.subCategory,
     images: a.images.map((p) => ({ ...p, credit: p.credit ? { ...p.credit } : null })),
@@ -56,7 +60,13 @@ export function draftFrom(a: KnowledgeArticle): KnowledgeArticleDraft {
   };
 }
 
-const blockHasContent = (b: KnowledgeBlock) => Boolean(b.text.trim() || b.items.some((i) => i.trim()) || b.url || b.rows.some((r) => r.some((c) => c.trim())));
+/** Whether a description is already written in Hindi (most of its letters are Devanagari). */
+export function isHindi(content: Array<Pick<KnowledgeBlock, 'text' | 'items'>>): boolean {
+  const words = wordsOf(content);
+  return (words.match(/\p{Script=Devanagari}/gu)?.length ?? 0) > (words.match(/\p{Script=Latin}/gu)?.length ?? 0);
+}
+
+export const blockHasContent = (b: KnowledgeBlock) => Boolean(b.text.trim() || b.items.some((i) => i.trim()) || b.url || b.rows.some((r) => r.some((c) => c.trim())));
 
 /** What every save needs. */
 export function saveErrors(d: KnowledgeArticleDraft): FieldErrors {
@@ -124,6 +134,7 @@ export function previewOf(d: KnowledgeArticleDraft, category: { name: string; sl
     readingMinutes: Math.max(1, Math.round(words / 200)),
     publishedAt: null,
     content: d.content,
+    contentHi: d.contentHi.filter(blockHasContent),
     people: d.people,
     tags: d.tags,
     importantFacts: d.importantFacts.filter((f) => f.trim()),

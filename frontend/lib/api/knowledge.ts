@@ -130,6 +130,8 @@ export interface KnowledgeArticleRow {
 
 export interface KnowledgeArticle extends KnowledgeArticleRow {
   content: KnowledgeBlock[];
+  /** The description in Hindi; empty when it has not been translated. */
+  contentHi: KnowledgeBlock[];
   imageCredit: KnowledgeImageCredit | null;
   /** Cover first. For an article from before several could be chosen: just its cover. */
   images: KnowledgePicture[];
@@ -150,6 +152,7 @@ export interface KnowledgeArticleDraft {
   title: string;
   shortDescription: string;
   content: KnowledgeBlock[];
+  contentHi: KnowledgeBlock[];
   category: string;
   subCategory: string;
   /** Up to four; the first is the cover. */
@@ -227,6 +230,12 @@ export interface GeneratedDescription {
   unrelatedImages: number[];
 }
 
+export interface TranslatedDescription {
+  content: KnowledgeBlock[];
+  /** Years, figures and dates that don't agree with the original. */
+  differences: string[];
+}
+
 /** When a title's subject began and ended ("YYYY-MM-DD"), or in words when no exact day is known; all empty when nothing was found. */
 export interface FoundDates {
   eventDate: string;
@@ -292,6 +301,10 @@ export const knowledgeApi = {
   /** Written by AI from the title's own source; nothing is saved. */
   generateDescription: (title: string, images: KnowledgePicture[]) =>
     api.post<GeneratedDescription>('/api/admin/knowledge/description', { title, images: images.map((p) => ({ alt: p.alt, sourceUrl: p.credit?.sourceUrl ?? '' })) }),
+  /** The description in Hindi, by AI; nothing is saved. */
+  translateDescription: (content: KnowledgeBlock[]) => api.post<TranslatedDescription>('/api/admin/knowledge/translation', { content }),
+  /** Visitors: a published article's description in Hindi, translated and kept by the server the first time. */
+  readInHindi: (slug: string) => api.post<{ content: KnowledgeBlock[] }>(`/api/content/knowledge/articles/${encodeURIComponent(slug)}/hindi`),
   /** Read from the title's own source and the description; nothing is saved. */
   findDates: (title: string, description: string) => api.post<FoundDates>('/api/admin/knowledge/dates', { title, description }),
   uploadImage: (file: File) => {
@@ -336,6 +349,8 @@ export interface PublicKnowledgeArticle {
     /** The opening of the description as plain text (search results, link previews). */
     excerpt: string;
     content: KnowledgeBlock[];
+    /** In Hindi, when there is one. Absent from a compiled backend older than this. */
+    contentHi?: KnowledgeBlock[];
     people: string[];
     tags: string[];
     importantFacts: string[];

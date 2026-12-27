@@ -87,6 +87,8 @@ export interface IKnowledgeArticle extends Document {
   excerpt: string;
   /** The description: what the administrator writes, as blocks. */
   content: IKnowledgeBlock[];
+  /** The description in Hindi, for readers who choose it. Empty: the article is in one language only. */
+  contentHi: IKnowledgeBlock[];
   category: Types.ObjectId;
   subCategory: string;
   /** The chosen pictures, cover first. Empty in articles from before several could be chosen: see picturesOf. */
@@ -193,6 +195,7 @@ const knowledgeArticleSchema = new Schema<IKnowledgeArticle>(
     shortDescription: { type: String, default: '', maxlength: 500 },
     excerpt: { type: String, default: '', maxlength: 300 },
     content: { type: [blockSchema], default: [] },
+    contentHi: { type: [blockSchema], default: [] },
     category: { type: Schema.Types.ObjectId, ref: 'KnowledgeCategory', required: true },
     subCategory: { type: String, default: '', maxlength: 80 },
     images: { type: [pictureSchema], default: [] },

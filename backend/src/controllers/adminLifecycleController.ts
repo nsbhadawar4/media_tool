@@ -71,7 +71,7 @@ async function load(ref: LifecycleRef, session: ClientSession | null = null): Pr
     return { kind: 'chapter', chapter };
   }
   if (ref.kind === 'knowledge') {
-    const article = await KnowledgeArticle.findById(ref.id, { content: 0, timeline: 0 }).session(session);
+    const article = await KnowledgeArticle.findById(ref.id, { content: 0, contentHi: 0, timeline: 0 }).session(session);
     if (!article) throw AppError.notFound('This knowledge article no longer exists');
     return { kind: 'knowledge', article };
   }
@@ -488,7 +488,7 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
   if (l.article) {
     const gone = await KnowledgeArticle.findOneAndDelete({ _id: l.article._id, ...TRASHED_FILTER }, s);
     if (gone) {
-      images.push(...[gone.coverImage, ...(gone.images ?? []).map((p) => p.url), ...gone.content.map((b) => b.url)].filter((u) => IMAGE_URL.test(u)));
+      images.push(...[gone.coverImage, ...(gone.images ?? []).map((p) => p.url), ...gone.content.map((b) => b.url), ...(gone.contentHi ?? []).map((b) => b.url)].filter((u) => IMAGE_URL.test(u)));
       add('self', 1);
     }
     return { removed, images };
@@ -517,7 +517,7 @@ async function removeWithDependents(l: Loaded, session: ClientSession | null): P
 async function dropUnusedImages(urls: string[]) {
   for (const url of [...new Set(urls)]) {
     if (await ContentItem.exists({ thumbnailUrl: url })) continue;
-    if (await KnowledgeArticle.exists({ $or: [{ coverImage: url }, { 'images.url': url }, { 'content.url': url }] })) continue;
+    if (await KnowledgeArticle.exists({ $or: [{ coverImage: url }, { 'images.url': url }, { 'content.url': url }, { 'contentHi.url': url }] })) continue;
     const name = IMAGE_URL.exec(url)![1];
     await getStorageProvider()
       .delete(`content/images/${name}`)

@@ -32,7 +32,7 @@ export interface GeneratedDescription {
   unrelatedImages: number[];
 }
 
-export type DescribeErrorCode = 'NO_SOURCE' | 'SOURCE_BUSY' | 'NOT_CONFIGURED' | 'UNVERIFIED' | 'AI_FAILED';
+export type DescribeErrorCode = 'NO_SOURCE' | 'SOURCE_BUSY' | 'NOT_CONFIGURED' | 'UNVERIFIED' | 'AI_FAILED' | 'NOT_TRANSLATABLE';
 
 export class DescribeError extends Error {
   constructor(

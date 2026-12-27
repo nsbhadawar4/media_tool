@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types, type HydratedDocument, type PipelineStage, type QueryFilter, type SortOrder } from 'mongoose';
 
-import { KnowledgeArticle, picturesOf, type IKnowledgeArticle, type IKnowledgeImageCredit, type IKnowledgePicture, type KnowledgeStatus } from '../models/KnowledgeArticle';
+import { KnowledgeArticle, picturesOf, type IKnowledgeArticle, type IKnowledgeBlock, type IKnowledgeImageCredit, type IKnowledgePicture, type KnowledgeStatus } from '../models/KnowledgeArticle';
 import { KnowledgeCategory, type IKnowledgeCategory } from '../models/KnowledgeCategory';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -11,6 +11,7 @@ import { logActivity } from '../services/activityService';
 import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
 import { describeArticle, DescribeError } from '../services/knowledge/describe';
+import { translateToHindi, type TranslatedDescription } from '../services/knowledge/translate';
 import { findDates } from '../services/knowledge/eventDates';
 import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
 import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
@@ -23,6 +24,7 @@ import type {
   DescribeArticleInput,
   KnowledgePageInput,
   ArticleDatesInput,
+  TranslateArticleInput,
   CreateArticleInput,
   CreateCategoryInput,
   KnowledgeBlockInput,
@@ -143,6 +145,20 @@ async function assertFeaturedRoom(exceptId?: Types.ObjectId) {
 
 const categoryRef = (c: IKnowledgeCategory | null | undefined) => (c ? { id: String(c._id), name: c.name, slug: c.slug, isEnabled: c.isEnabled } : null);
 
+const blocksOf = (blocks: IKnowledgeBlock[] | undefined) =>
+  (blocks ?? []).map((b) => ({
+    type: b.type,
+    text: b.text,
+    level: b.level,
+    ordered: b.ordered,
+    items: [...b.items],
+    cite: b.cite,
+    url: b.url,
+    alt: b.alt,
+    caption: b.caption,
+    rows: b.rows.map((r) => [...r]),
+  }));
+
 /** An article as the admin screens read it. */
 function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | null) {
   return {
@@ -151,18 +167,8 @@ function serializeAdmin(a: IKnowledgeArticle, category: IKnowledgeCategory | nul
     slug: a.slug,
     shortDescription: a.shortDescription,
     excerpt: a.excerpt,
-    content: a.content.map((b) => ({
-      type: b.type,
-      text: b.text,
-      level: b.level,
-      ordered: b.ordered,
-      items: [...b.items],
-      cite: b.cite,
-      url: b.url,
-      alt: b.alt,
-      caption: b.caption,
-      rows: b.rows.map((r) => [...r]),
-    })),
+    content: blocksOf(a.content),
+    contentHi: blocksOf(a.contentHi),
     category: categoryRef(category),
     subCategory: a.subCategory,
     coverImage: a.coverImage,
@@ -412,6 +418,8 @@ async function searchFilter(q: string): Promise<QueryFilter<IKnowledgeArticle>> 
       { eventDateLabel: rx },
       { 'content.text': rx },
       { 'content.items': rx },
+      { 'contentHi.text': rx },
+      { 'contentHi.items': rx },
       ...(categoryIds.length ? [{ category: { $in: categoryIds } }] : []),
     ],
   };
@@ -431,7 +439,7 @@ const ADMIN_SORT: Record<ListArticlesQuery['sort'], Record<string, SortOrder>> =
  * last in both directions — MongoDB alone would put them first when ascending.
  */
 async function sortedPage(match: QueryFilter<IKnowledgeArticle>, sort: Record<string, SortOrder>, skip: number, limit: number): Promise<Array<HydratedDocument<ArticleSummary>>> {
-  const projection = { content: 0, timeline: 0, importantFacts: 0 } as const;
+  const projection = { content: 0, contentHi: 0, timeline: 0, importantFacts: 0 } as const;
   if (!('eventDate' in sort)) return (await KnowledgeArticle.find(match, projection).sort(sort).skip(skip).limit(limit)) as unknown as Array<HydratedDocument<ArticleSummary>>;
   const docs = await KnowledgeArticle.aggregate<IKnowledgeArticle>([
     { $match: match as PipelineStage.Match['$match'] },
@@ -521,6 +529,7 @@ function articleFields(body: UpdateArticleInput, saved?: IKnowledgeArticle) {
     title: body.title,
     shortDescription: body.shortDescription,
     content: body.content,
+    contentHi: body.contentHi ?? saved?.contentHi ?? [],
     category: new Types.ObjectId(body.category),
     subCategory: body.subCategory,
     images,
@@ -703,6 +712,12 @@ export const generateDescription = asyncHandler(async (req: Request, res: Respon
   await answerFromAi(res, 'description', 'The description could not be generated right now. Please try again in a minute.', (signal) => describeArticle({ title, pictures: images }, signal));
 });
 
+/** POST /admin/knowledge/translation — the description in Hindi, its dates and figures compared with the original. Saves nothing. */
+export const translateDescription = asyncHandler(async (req: Request, res: Response) => {
+  const { content } = req.body as TranslateArticleInput;
+  await answerFromAi(res, 'translation', 'The description could not be translated right now. Please try again in a minute.', (signal) => translateToHindi(content, signal));
+});
+
 /** POST /admin/knowledge/dates — when the title's subject began and ended, as its source states it. Saves nothing. */
 export const lookUpDates = asyncHandler(async (req: Request, res: Response) => {
   const input = req.body as ArticleDatesInput;
@@ -720,8 +735,9 @@ async function answerFromAi(res: Response, what: string, failed: string, run: (s
     sendSuccess(res, await Promise.race([run(controller.signal), stopped]));
   } catch (err) {
     if (res.destroyed) return;
+    if (err instanceof AppError) throw err;
     if (err instanceof DescribeError) {
-      if (err.code === 'NO_SOURCE') throw new AppError(err.message, 422, undefined, err.code);
+      if (err.code === 'NO_SOURCE' || err.code === 'NOT_TRANSLATABLE') throw new AppError(err.message, 422, undefined, err.code);
       throw AppError.unavailable(err.message, err.code);
     }
     logger.warn(`[knowledge] ${what} failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -795,8 +811,8 @@ async function publicFilter(): Promise<QueryFilter<IKnowledgeArticle>> {
 }
 
 /** A list row: everything but the body (lists never load article bodies). */
-type ArticleSummary = Omit<IKnowledgeArticle, 'content' | 'images' | 'timeline' | 'importantFacts'>;
-const LIST_PROJECTION = { content: 0, images: 0, timeline: 0, importantFacts: 0 } as const;
+type ArticleSummary = Omit<IKnowledgeArticle, 'content' | 'contentHi' | 'images' | 'timeline' | 'importantFacts'>;
+const LIST_PROJECTION = { content: 0, contentHi: 0, images: 0, timeline: 0, importantFacts: 0 } as const;
 const summaries = (docs: unknown) => docs as ArticleSummary[];
 
 function publicCard(a: ArticleSummary, category: IKnowledgeCategory | undefined) {
@@ -883,7 +899,8 @@ export async function loadPublicArticle(slug: string) {
       // The page shows the description itself: only a hand-written summary is worth showing above it.
       shortDescription: article.shortDescription,
       excerpt: article.shortDescription || article.excerpt,
-      content: serializeAdmin(article, category).content,
+      content: blocksOf(article.content),
+      contentHi: blocksOf(article.contentHi),
       people: [...article.people],
       tags: [...article.tags],
       importantFacts: [...article.importantFacts],
@@ -900,6 +917,57 @@ export async function loadPublicArticle(slug: string) {
 export const publicKnowledge = asyncHandler(async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-cache');
   sendSuccess(res, await loadPublicKnowledge(req.query as unknown as PublicArticlesQuery));
+});
+
+/** Translations being made for readers, so that many asking at once cost one; and when one last failed. */
+const translations = new Map<string, Promise<ReturnType<typeof blocksOf>>>();
+const failedAt = new Map<string, number>();
+const RETRY_AFTER_MS = 60_000;
+
+/**
+ * A public article's description in Hindi. One without it is translated the first time a reader asks,
+ * and kept — only from what is published, and never over a Hindi text an administrator saved meanwhile.
+ */
+export async function loadPublicHindi(slug: string, translate: (blocks: IKnowledgeBlock[], signal: AbortSignal) => Promise<TranslatedDescription> = translateToHindi) {
+  const article = await KnowledgeArticle.findOne({ ...(await publicFilter()), slug });
+  if (!article) throw AppError.notFound('Article not found');
+  if (article.contentHi?.length) return blocksOf(article.contentHi);
+  // The text as it is now: a changed one is a new question.
+  const key = `${String(article._id)}:${article.updatedAt.getTime()}`;
+  const running = translations.get(key);
+  if (running) return running;
+  if (Date.now() - (failedAt.get(key) ?? 0) < RETRY_AFTER_MS) throw new DescribeError('AI_FAILED', 'The Hindi version is not available right now. Please try again in a minute.');
+  const job = (async () => {
+    const { content } = await translate(blocksOf(article.content), AbortSignal.timeout(50_000));
+    // Not an edit: the article's own "last updated" stays.
+    await KnowledgeArticle.updateOne({ _id: article._id, updatedAt: article.updatedAt, 'contentHi.0': { $exists: false } }, { $set: { contentHi: content } }, { timestamps: false });
+    return blocksOf(content);
+  })();
+  translations.set(key, job);
+  try {
+    const content = await job;
+    failedAt.delete(key);
+    return content;
+  } catch (err) {
+    if (failedAt.size > 500) failedAt.clear();
+    failedAt.set(key, Date.now());
+    throw err;
+  } finally {
+    translations.delete(key);
+  }
+}
+
+/** POST /content/knowledge/articles/:slug/hindi — for the page's language switch. */
+export const publicArticleHindi = asyncHandler(async (req: Request, res: Response) => {
+  await answerFromAi(res, 'Hindi for a reader', 'The Hindi version is not available right now. Please try again in a minute.', async () => {
+    try {
+      return { content: await loadPublicHindi(String(req.params.slug)) };
+    } catch (err) {
+      // Server setup is not a visitor's concern.
+      if (err instanceof DescribeError) throw new DescribeError(err.code, 'The Hindi version is not available right now. Please try again later.');
+      throw err;
+    }
+  });
 });
 
 export const publicArticle = asyncHandler(async (req: Request, res: Response) => {

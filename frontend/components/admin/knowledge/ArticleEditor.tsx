@@ -3,15 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, CalendarSearch, CheckCircle2, ChevronDown, ExternalLink, Eye, Loader2, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, CalendarSearch, CheckCircle2, ChevronDown, ExternalLink, Eye, FilePenLine, Globe, Languages, Loader2, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft } from '@/lib/api/knowledge';
 import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError } from '@/lib/api/client';
 import { eventWhen } from '@/lib/knowledge/dates';
 import { isDay } from '@/lib/knowledge/calendar';
 import { generatedBlocks } from '@/lib/knowledge/richText';
-import { dateErrors, draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, wordsOf, type FieldErrors } from '@/lib/knowledge/editor';
+import { blockHasContent, dateErrors, draftFrom, emptyDraft, isHindi, previewOf, publishErrors, saveErrors, serverErrors, wordsOf, type FieldErrors } from '@/lib/knowledge/editor';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Input, Label, Textarea } from '@/components/ui/Input';
 import { Toggle } from '@/components/ui/Toggle';
@@ -22,21 +23,36 @@ import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { ArticleView } from '@/components/knowledge/ArticleView';
+import { LanguageSwitch, type ArticleLanguage } from '@/components/knowledge/LanguageSwitch';
 import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
 import { CategorySelect, useKnowledgeCategories } from './CategorySelect';
 import { ChipsInput } from './ChipsInput';
 import { DateField } from './DateField';
-import { DescriptionEditor } from './DescriptionEditor';
+import { DescriptionEditor, EDITOR_BUTTON, type WriterText } from './DescriptionEditor';
 import { ImagePicker } from './ImagePicker';
 import { LocationField } from './LocationField';
 import { StatusBadge } from './StatusBadge';
 import { TitleField } from './TitleField';
 
 type Visibility = 'draft' | 'published';
+const VISIBILITY_OPTIONS = [
+  { value: 'draft', label: 'Draft', hint: 'Only administrators can see it.', icon: FilePenLine },
+  { value: 'published', label: 'Published', hint: 'Visitors can read it on the Knowledge page.', icon: Globe },
+] as const;
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Something went wrong');
 /** Where a field's error takes the admin, in page order. */
-const FIELD_ID: Record<string, string> = { title: 'ka-title', images: 'ka-images', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', eventDateLabel: 'ka-datelabel', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
+const FIELD_ID: Record<string, string> = { title: 'ka-title', images: 'ka-images', content: 'ka-description', contentHi: 'ka-description-hi', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', eventDateLabel: 'ka-datelabel', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
+
+const LANGUAGE_BUTTON = cn(EDITOR_BUTTON, 'border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-hover');
+const TRANSLATE_AGAIN: WriterText = {
+  label: 'Translate again',
+  busy: 'Translating…',
+  note: 'Translating the English description — up to a minute.',
+  confirmTitle: 'Translate again?',
+  confirmText: 'The Hindi text you have now, with any changes you made to it, will be replaced by a new translation of the English description. Undo brings it back.',
+  confirmLabel: 'Translate',
+};
 
 /** /admin/knowledge/new and /admin/knowledge/<id>/edit. */
 export function ArticleEditor({ id }: { id?: string }) {
@@ -86,6 +102,9 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const [dateSearch, setDateSearch] = useState<{ state: 'busy' | 'found' | 'none' | 'failed'; text: string } | null>(null);
   /** Once an article has a date in words, its field stays. */
   const [wordedDate, setWordedDate] = useState(Boolean(initial.eventDateLabel));
+  /** The description being shown: the original, or its Hindi translation. */
+  const [language, setLanguage] = useState<ArticleLanguage>('en');
+  const [translating, setTranslating] = useState(false);
   const now = snapshot(draft, visibility);
   const dirty = now !== baseline;
   const status = current?.status ?? 'draft';
@@ -220,9 +239,38 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
     }
   };
 
+  /** The description as it is now, in Hindi (null: the admin was told why not). */
+  const translate = async () => {
+    setTranslating(true);
+    try {
+      const { data } = await knowledgeApi.translateDescription(draft.content);
+      if (data.differences.length) toast.error(`Translated, but check these against the English text: ${data.differences.slice(0, 6).join(', ')}.`);
+      else toast.success('Translated to Hindi. Read it through, then save.');
+      return data.content;
+    } catch (err) {
+      toast.error(errorText(err));
+      return null;
+    } finally {
+      setTranslating(false);
+    }
+  };
+  const translateFirst = async () => {
+    const contentHi = await translate();
+    if (!contentHi) return;
+    set('contentHi', contentHi);
+    setLanguage('hi');
+  };
+  const hasHindi = draft.contentHi.some(blockHasContent);
+  const canTranslate = !archived && draft.content.some(blockHasContent) && !isHindi(draft.content);
+
   const showErrors = (fields: FieldErrors) => {
-    setErrors(fields);
     const first = Object.keys(FIELD_ID).find((k) => fields[k]);
+    // The two descriptions share one place: the one to fix must be on the page before it is scrolled to.
+    flushSync(() => {
+      setErrors(fields);
+      if (first === 'content') setLanguage('en');
+      if (first === 'contentHi') setLanguage('hi');
+    });
     if (!first) return;
     const el = document.getElementById(FIELD_ID[first]);
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -281,7 +329,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
     onSuccess: ({ res, sent }) => (accept(res.data, res.message, sent), setArchiving(false)),
     onError: (err) => (setArchiving(false), fail(err)),
   });
-  const busy = save.isPending || lifecycle.isPending || addingImages > 0;
+  const busy = save.isPending || lifecycle.isPending || translating || addingImages > 0;
   const saving = (as: Visibility) => save.isPending && save.variables === as;
 
   return (
@@ -337,11 +385,58 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
             <Hint error={errors.images} />
           </div>
           <div>
-            <p id="ka-description-label" className="mb-1.5 text-[13px] font-medium text-foreground-soft">
-              Description <span className="text-danger">*</span>
-            </p>
-            <DescriptionEditor id="ka-description" labelledBy="ka-description-label" initial={initial.content} onChange={(content) => set('content', content)} generate={draft.title.trim().length >= 3 && !archived && !addingImages ? generateDescription : undefined} invalid={Boolean(errors.content)} />
-            <Hint error={errors.content}>Write what happened, in as much detail as you like.</Hint>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <p id="ka-description-label" className="text-[13px] font-medium text-foreground-soft">
+                Description <span className="text-danger">*</span>
+              </p>
+              {(hasHindi || language === 'hi') && <LanguageSwitch value={language} onChange={setLanguage} disabled={translating} />}
+            </div>
+            {/* Stays mounted behind the Hindi one: its undo history, and a text still being generated, are kept. */}
+            <div hidden={language !== 'en'}>
+              <DescriptionEditor
+                id="ka-description"
+                labelledBy="ka-description-label"
+                initial={initial.content}
+                onChange={(content) => set('content', content)}
+                generate={draft.title.trim().length >= 3 && !archived && !addingImages ? generateDescription : undefined}
+                invalid={Boolean(errors.content)}
+                locked={translating}
+                lockedNote={TRANSLATE_AGAIN.note}
+                actions={(writing) =>
+                  hasHindi ? (
+                    <button type="button" onClick={() => setLanguage('hi')} className={LANGUAGE_BUTTON}>
+                      <Languages aria-hidden className="h-4 w-4" /> Read in Hindi
+                    </button>
+                  ) : canTranslate ? (
+                    <button type="button" onClick={() => void translateFirst()} disabled={writing || translating} className={LANGUAGE_BUTTON}>
+                      {translating ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Languages aria-hidden className="h-4 w-4" />}
+                      {translating ? 'Translating…' : 'Translate to Hindi'}
+                    </button>
+                  ) : null
+                }
+              />
+              <Hint error={errors.content}>Write what happened, in as much detail as you like.</Hint>
+            </div>
+            {language === 'hi' && (
+              <div>
+                <DescriptionEditor
+                  id="ka-description-hi"
+                  lang="hi"
+                  labelledBy="ka-description-label"
+                  initial={draft.contentHi}
+                  onChange={(contentHi) => set('contentHi', contentHi)}
+                  generate={canTranslate ? translate : undefined}
+                  writer={TRANSLATE_AGAIN}
+                  invalid={Boolean(errors.contentHi)}
+                  actions={(writing) => (
+                    <button type="button" onClick={() => setLanguage('en')} disabled={writing} className={LANGUAGE_BUTTON}>
+                      <Languages aria-hidden className="h-4 w-4" /> Read in English
+                    </button>
+                  )}
+                />
+                <Hint error={errors.contentHi}>Readers can switch to this on the article’s page. If you change the English text, translate again. Left empty, it is translated when the first reader chooses Hindi.</Hint>
+              </div>
+            )}
           </div>
         </Section>
 
@@ -415,20 +510,45 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
         )}
 
         <Section title="Publish settings">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <fieldset disabled={archived} className="disabled:opacity-50">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <fieldset disabled={archived} className="min-w-0 disabled:opacity-50">
               <legend className="mb-1.5 text-[13px] font-medium text-foreground-soft">Visibility</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(['draft', 'published'] as const).map((v) => (
-                  <label key={v} className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-medium transition-colors', visibility === v ? 'border-accent/60! bg-accent/10 text-foreground' : 'border-border text-foreground-soft hover:border-border-strong')}>
-                    <input type="radio" name="visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} className="accent-[var(--accent)]" />
-                    {v === 'draft' ? 'Draft' : 'Published'}
-                  </label>
-                ))}
+              <div className="grid gap-3 min-[420px]:grid-cols-2">
+                {VISIBILITY_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
+                  const selected = visibility === value;
+                  return (
+                    <label
+                      key={value}
+                      className={cn(
+                        'relative flex items-start gap-3 rounded-xl border p-3.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
+                        archived ? 'cursor-not-allowed' : 'cursor-pointer',
+                        selected ? 'border-accent! bg-accent/10' : 'border-border bg-surface hover:border-border-strong hover:bg-surface-hover',
+                      )}
+                    >
+                      <input type="radio" name="visibility" value={value} checked={selected} onChange={() => setVisibility(value)} aria-describedby={`ka-visibility-${value}`} className="sr-only" />
+                      <Icon aria-hidden className={cn('mt-0.5 h-4 w-4 shrink-0', selected ? 'text-accent-hover' : 'text-subtle')} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-foreground">{label}</span>
+                        <span id={`ka-visibility-${value}`} className="mt-0.5 block text-xs text-muted">{hint}</span>
+                      </span>
+                      <span aria-hidden className={cn('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors', selected ? 'border-accent! bg-accent' : 'border-border-strong bg-surface')}>
+                        {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
-              <p className="mt-1.5 text-xs text-subtle">{visibility === 'draft' ? 'Only administrators can see a draft.' : 'Visitors can read it on the Knowledge page.'}</p>
             </fieldset>
-            <SwitchRow label="Enabled" description="Disabled articles are hidden from users." checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />
+            <div className="flex min-w-0 flex-col">
+              <p aria-hidden className="mb-1.5 text-[13px] font-medium text-foreground-soft">Availability</p>
+              <div className="flex flex-1 items-center justify-between gap-4 rounded-xl border border-border p-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">Enabled</p>
+                  <p className="mt-0.5 text-xs text-muted">Disabled articles are hidden from users.</p>
+                </div>
+                <Toggle label="Enabled" checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />
+              </div>
+            </div>
           </div>
         </Section>
       </div>

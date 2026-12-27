@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -64,12 +64,58 @@ const EXTENSIONS = [
   SavedBlock,
 ];
 
+/** What the button that writes the text says, and what it asks before replacing a text. */
+export interface WriterText {
+  label: string;
+  busy: string;
+  note: string;
+  confirmTitle: string;
+  confirmText: string;
+  confirmLabel: string;
+}
+const GENERATE: WriterText = {
+  label: 'Generate description',
+  busy: 'Generating…',
+  note: 'Writing and checking the dates — up to a minute.',
+  confirmTitle: 'Replace the description?',
+  confirmText: 'The text you have now will be replaced by a generated one. Undo brings it back.',
+  confirmLabel: 'Generate',
+};
+export const EDITOR_BUTTON =
+  'inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70';
+
 /**
  * The article's description: one writing area with a small toolbar (paragraph, headings, bold, italic,
  * lists, quote, link). It reads and writes the stored blocks (lib/knowledge/richText) — no HTML is kept.
- * `generate` writes the text for the admin (null: it told them why not); the button shows while it is set.
+ * `generate` writes the text for the admin (null: it told them why not); the button shows while it is set,
+ * worded by `writer`. `actions` are further buttons beside it; `locked` holds the text still while something
+ * is made from it.
  */
-export function DescriptionEditor({ id, initial, onChange, generate, invalid, labelledBy }: { id: string; initial: KnowledgeBlock[]; onChange: (blocks: KnowledgeBlock[]) => void; generate?: () => Promise<KnowledgeBlock[] | null>; invalid?: boolean; labelledBy: string }) {
+export function DescriptionEditor({
+  id,
+  lang,
+  initial,
+  onChange,
+  generate,
+  writer = GENERATE,
+  actions,
+  locked = false,
+  lockedNote,
+  invalid,
+  labelledBy,
+}: {
+  id: string;
+  lang?: string;
+  initial: KnowledgeBlock[];
+  onChange: (blocks: KnowledgeBlock[]) => void;
+  generate?: () => Promise<KnowledgeBlock[] | null>;
+  writer?: WriterText;
+  actions?: (writing: boolean) => ReactNode;
+  locked?: boolean;
+  lockedNote?: string;
+  invalid?: boolean;
+  labelledBy: string;
+}) {
   const [generating, setGenerating] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const editor = useEditor({
@@ -77,9 +123,17 @@ export function DescriptionEditor({ id, initial, onChange, generate, invalid, la
     content: blocksToDoc(initial),
     // Rendered in the browser only: the server has no editor to match.
     immediatelyRender: false,
-    editorProps: { attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelledBy, class: 'knowledge-editor' } },
+    editorProps: { attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelledBy, ...(lang ? { lang } : {}), class: 'knowledge-editor' } },
     onUpdate: ({ editor: e }) => onChange(docToBlocks(e.getJSON() as DocNode)),
   });
+
+  useEffect(() => {
+    editor?.setEditable(!locked, false);
+  }, [editor, locked]);
+
+  const busy = generating || locked;
+  const status = generating ? writer.note : locked ? lockedNote : undefined;
+  const extra = actions?.(generating);
 
   const write = async () => {
     if (!editor || !generate) return;
@@ -99,27 +153,25 @@ export function DescriptionEditor({ id, initial, onChange, generate, invalid, la
 
   return (
     <div className={cn('rounded-xl border bg-surface-elevated transition focus-within:border-accent/50!', invalid ? 'border-danger!' : 'border-border')}>
-      {editor ? <Toolbar editor={editor} disabled={generating} /> : <div className="h-11 border-b border-border" />}
-      <EditorContent editor={editor} aria-busy={generating} className={cn('transition-opacity', generating && 'opacity-50')} />
-      {editor && (generate || generating) && (
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-3 pb-3">
-          {generating && (
+      {editor ? <Toolbar editor={editor} disabled={busy} /> : <div className="h-11 border-b border-border" />}
+      <EditorContent editor={editor} aria-busy={busy} className={cn('transition-opacity', busy && 'opacity-50')} />
+      {editor && (generate || generating || extra) && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-3 pb-3">
+          {status && (
             <p role="status" className="text-xs text-muted">
-              Writing and checking the dates — up to a minute.
+              {status}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => (editor.isEmpty ? void write() : setReplacing(true))}
-            disabled={generating}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-foreground transition hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
-          >
-            {generating ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden className="h-4 w-4" />}
-            {generating ? 'Generating…' : 'Generate description'}
-          </button>
+          {extra}
+          {(generate || generating) && (
+            <button type="button" onClick={() => (editor.isEmpty ? void write() : setReplacing(true))} disabled={busy} className={cn(EDITOR_BUTTON, 'bg-accent text-accent-foreground hover:bg-accent-hover')}>
+              {generating ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden className="h-4 w-4" />}
+              {generating ? writer.busy : writer.label}
+            </button>
+          )}
         </div>
       )}
-      <ConfirmDialog isOpen={replacing} onClose={() => setReplacing(false)} onConfirm={() => void write()} title="Replace the description?" description="The text you have now will be replaced by a generated one. Undo brings it back." confirmLabel="Generate" isDangerous={false} />
+      <ConfirmDialog isOpen={replacing} onClose={() => setReplacing(false)} onConfirm={() => void write()} title={writer.confirmTitle} description={writer.confirmText} confirmLabel={writer.confirmLabel} isDangerous={false} />
     </div>
   );
 }

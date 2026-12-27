@@ -151,10 +151,14 @@ const eventDate = z
     return d;
   });
 
+const blocks = z.array(block).max(500, 'The description is too long (at most 500 paragraphs, headings and lists)');
+
 const articleFields = {
   title: z.string({ message: 'Enter a title' }).transform((s) => cleanText(s).trim()).pipe(z.string().min(1, 'Enter a title').max(200, 'At most 200 characters')),
   shortDescription: text(500),
-  content: z.array(block).max(500, 'The description is too long (at most 500 paragraphs, headings and lists)').default([]),
+  content: blocks.default([]),
+  /** The description in Hindi. Left out: what is saved stays. */
+  contentHi: blocks.optional(),
   category: z.string({ message: 'Choose a category' }).regex(/^[a-f0-9]{24}$/, 'Choose a category'),
   subCategory: text(80),
   /** With `images`, the cover is its first and the three fields below are ignored; without, they set just the cover. */
@@ -290,6 +294,10 @@ export const describeArticleSchema = z
   })
   .strict();
 export type DescribeArticleInput = z.output<typeof describeArticleSchema>;
+
+/** The description to translate, as it is in the editor (saved or not). */
+export const translateArticleSchema = z.object({ content: blocks.min(1, 'Write the description first') }).strict();
+export type TranslateArticleInput = z.output<typeof translateArticleSchema>;
 
 /** What dates are looked up from: the title, and the description as plain text when there is one. */
 export const articleDatesSchema = z

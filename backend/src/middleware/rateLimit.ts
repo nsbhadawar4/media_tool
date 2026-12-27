@@ -170,3 +170,15 @@ export const loginAccountRateLimiter = rateLimit({
     sendError(res, 429, 'Too many failed sign-in attempts for this account. Please wait 15 minutes and try again.');
   },
 });
+
+/** Readers asking for an article in Hindi: a translation costs money the first time. */
+export const translationRateLimiter = rateLimit({
+  ...shared('translation-ip'),
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    sendError(res, 429, 'Too many requests. Please try again in a few minutes.');
+  },
+});

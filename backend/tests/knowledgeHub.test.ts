@@ -21,10 +21,12 @@ import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeA
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { describeArticle, unsupportedFacts } from '../src/services/knowledge/describe';
+import { translateToHindi } from '../src/services/knowledge/translate';
 import { checkedDates, findDates } from '../src/services/knowledge/eventDates';
 import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, suggestImages, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
 import { fromHinglish, matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
+import { loadPublicHindi } from '../src/controllers/knowledgeController';
 import { publicContent } from '../src/services/publicContent';
 
 const PASSWORD = 'Strong-Passw0rd';
@@ -120,6 +122,7 @@ test('normal accounts and visitors cannot reach any Knowledge Hub admin endpoint
     ['GET', '/api/admin/knowledge/image-suggestions?q=war'],
     ['POST', '/api/admin/knowledge/description'],
     ['POST', '/api/admin/knowledge/dates'],
+    ['POST', '/api/admin/knowledge/translation'],
     ['GET', '/api/admin/knowledge/page'],
   ] as const) {
     assert.equal((await call(method, path, method === 'POST' ? {} : undefined, member)).status, 403, `${method} ${path} as a normal account`);
@@ -537,6 +540,82 @@ test('generated description: only from a source, and never with a date or figure
   await assert.rejects(describeArticle({ title: 'Battle of Plassey', pictures: [] }, undefined, { ai: null }), { code: 'NOT_CONFIGURED' });
 
   assert.equal((await as.post('/api/admin/knowledge/description', { title: 'a' })).status, 400);
+});
+
+test('Hindi: translated block by block, figures and links kept, stored beside the original and shown to visitors', async () => {
+  const full = (fields: Record<string, unknown>) => ({ type: 'paragraph' as const, text: '', level: 2, ordered: false, items: [] as string[], cite: '', url: '', alt: '', caption: '', rows: [] as string[][], ...fields });
+  type Entry = { id: number; text: string };
+  const ai = (...rounds: Array<(e: Entry) => string | null>) => ({
+    name: 'gemini' as const,
+    model: 'fake',
+    json: async ({ prompt }: { prompt: string }) => {
+      const given = JSON.parse(prompt.split('\n')[1]) as Entry[];
+      const say = rounds.length > 1 ? rounds.shift()! : rounds[0];
+      return { texts: given.map((e) => ({ id: e.id, text: say(e) })).filter((e) => e.text !== null) };
+    },
+  });
+  const original = [
+    full({ type: 'heading', text: 'War', level: 3 }),
+    full({ text: 'It began in 1939. See [this](https://a.org/x).' }),
+    full({ type: 'list', ordered: true, items: ['One', '1945'] }),
+    full({ type: 'image', url: '/api/content/images/' + 'a'.repeat(32) + '.webp', caption: 'Map' }),
+  ];
+  const good = (e: Entry) => `हिंदी ${e.text}`;
+  const done = await translateToHindi(original, undefined, { ai: ai((e) => (e.id === 2 ? 'यह 1940 में शुरू हुआ।' : good(e)), good) });
+  assert.deepEqual(done.differences, [], 'a wrong year is translated again');
+  assert.equal(done.content[1].text, 'हिंदी It began in 1939. See [this](https://a.org/x).');
+  assert.deepEqual([done.content[0].level, done.content[2].ordered, done.content[2].items, done.content[3].url, done.content[3].caption], [3, true, ['हिंदी One', '1945'], original[3].url, 'हिंदी Map']);
+  assert.equal(original[0].text, 'War', 'the original is untouched');
+  const off = await translateToHindi(original, undefined, { ai: ai((e) => (e.id === 2 ? '1940 [यह](https://evil.example)' : good(e))) });
+  assert.deepEqual(off.differences.sort(), ['1939', '1940'], 'what stays different is reported');
+  assert.equal(off.content[1].text, '1940 यह', 'a changed link is dropped');
+  await assert.rejects(translateToHindi(original, undefined, { ai: ai((e) => (e.id === 1 ? null : good(e))) }), { code: 'AI_FAILED' });
+  await assert.rejects(translateToHindi([full({ text: '1945' })], undefined, { ai: ai(good) }), { code: 'NOT_TRANSLATABLE' });
+  await assert.rejects(translateToHindi(original, undefined, { ai: null }), { code: 'NOT_CONFIGURED' });
+  const long = Array.from({ length: 40 }, (_, i) => full({ text: `${'word '.repeat(100)}${1000 + i}` }));
+  assert.deepEqual((await translateToHindi(long, undefined, { ai: ai(good) })).content.map((b) => b.text.slice(-4)), long.map((b) => b.text.slice(-4)), 'parts keep their order');
+  assert.equal((await as.post('/api/admin/knowledge/translation', { content: [] })).status, 400);
+
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Bilingual' })).data.id;
+  const made = await as.post('/api/admin/knowledge/articles', article(cat, { title: 'Two languages', contentHi: [paragraph('युद्ध <b>1939</b> में शुरू हुआ।')], status: 'published' }));
+  assert.equal(made.data.contentHi[0].text, 'युद्ध 1939 में शुरू हुआ।');
+  const live = async () => (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  assert.equal((await live()).contentHi[0].text, 'युद्ध 1939 में शुरू हुआ।');
+  assert.equal((await call('GET', `/api/content/knowledge?q=${encodeURIComponent('युद्ध')}`)).data.articles[0].contentHi, undefined, 'found by its Hindi text; lists carry no body');
+  await as.patch(`/api/admin/knowledge/articles/${made.data.id}`, article(cat, { title: 'Two languages' }));
+  assert.equal((await live()).contentHi.length, 1, 'a save that does not mention it keeps it');
+  await as.patch(`/api/admin/knowledge/articles/${made.data.id}`, article(cat, { title: 'Two languages', contentHi: [] }));
+  assert.deepEqual((await live()).contentHi, [], 'emptied: removed');
+});
+
+test('Hindi for readers: made once for a published article without it, kept, never over an administrator’s', async () => {
+  const cat = (await as.post('/api/admin/knowledge/categories', { name: 'On request' })).data.id;
+  const made = (await as.post('/api/admin/knowledge/articles', article(cat, { title: 'Asked in Hindi' }))).data;
+  let asked = 0;
+  const translate = async (blocks: any[]) => (asked++, await new Promise((r) => setTimeout(r, 30)), { content: blocks.map((b) => ({ ...b, text: 'हिंदी' })), differences: [] });
+  await assert.rejects(loadPublicHindi(made.slug, translate), { statusCode: 404 }, 'a draft is not translated for anyone');
+  assert.equal((await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`)).status, 404);
+  await as.post(`/api/admin/knowledge/articles/${made.id}/publish`);
+  const before = await KnowledgeArticle.findById(made.id);
+
+  await assert.rejects(loadPublicHindi(made.slug, async () => Promise.reject(new Error('busy'))));
+  await assert.rejects(loadPublicHindi(made.slug, translate), { code: 'AI_FAILED' }, 'rests after a failure');
+  assert.equal(asked, 0);
+  await as.patch(`/api/admin/knowledge/articles/${made.id}`, article(cat, { title: 'Asked in Hindi', content: [paragraph('A changed text.')] }));
+  const saved = await KnowledgeArticle.findById(made.id);
+  assert.notEqual(saved!.updatedAt.getTime(), before!.updatedAt.getTime());
+
+  const both = await Promise.all([loadPublicHindi(made.slug, translate), loadPublicHindi(made.slug, translate)]);
+  assert.deepEqual([asked, both[0][0].text, both[1][0].text], [1, 'हिंदी', 'हिंदी'], 'two readers at once: one translation');
+  const after = await KnowledgeArticle.findById(made.id);
+  assert.equal(after!.contentHi[0].text, 'हिंदी');
+  assert.equal(after!.updatedAt.getTime(), saved!.updatedAt.getTime(), 'not an edit');
+  const read = await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`);
+  assert.deepEqual([read.status, read.data.content[0].text, asked], [200, 'हिंदी', 1], 'kept, and open to signed-out readers');
+
+  await as.patch(`/api/admin/knowledge/articles/${made.id}`, article(cat, { title: 'Asked in Hindi', contentHi: [] }));
+  await loadPublicHindi(made.slug, async (b) => (await as.patch(`/api/admin/knowledge/articles/${made.id}`, article(cat, { title: 'Asked in Hindi', contentHi: [paragraph('अपना')] })), translate(b)));
+  assert.equal((await KnowledgeArticle.findById(made.id))!.contentHi[0].text, 'अपना');
 });
 
 test('dates from the title: only as precise as the source, never one it lacks; and an article needs none', async () => {

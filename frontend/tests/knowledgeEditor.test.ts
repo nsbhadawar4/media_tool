@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyBlock, type KnowledgeArticle } from '../lib/api/knowledge';
-import { draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, wordsOf } from '../lib/knowledge/editor';
+import { draftFrom, emptyDraft, isHindi, previewOf, publishErrors, saveErrors, serverErrors, wordsOf } from '../lib/knowledge/editor';
 
 test('a new draft needs a title and a category to save; publishing needs a description, and no date', () => {
   const d = emptyDraft();
@@ -18,6 +18,15 @@ test('a new draft needs a title and a category to save; publishing needs a descr
   assert.equal(saveErrors({ ...ready, sourceUrl: 'javascript:alert(1)' }).sourceUrl, 'Enter a full link starting with https://');
 });
 
+test('Hindi: told from English by its letters; an emptied translation is not offered to readers', () => {
+  const p = (text: string) => ({ ...emptyBlock('paragraph'), text });
+  assert.equal(isHindi([p('भारत का विभाजन 1947 (Partition)')]), true);
+  assert.equal(isHindi([p('The partition (विभाजन) of India')]), false);
+  assert.equal(isHindi([]), false);
+  assert.equal(previewOf({ ...emptyDraft(), contentHi: [p('आज़ादी')] }, null).contentHi?.length, 1);
+  assert.equal(previewOf({ ...emptyDraft(), contentHi: [p(' ')] }, null).contentHi?.length, 0);
+});
+
 test('a saved article round-trips into the editor and its preview', () => {
   const saved: KnowledgeArticle = {
     id: '1',
@@ -25,6 +34,7 @@ test('a saved article round-trips into the editor and its preview', () => {
     slug: 'indian-independence',
     shortDescription: 'Freedom on 15 August 1947.',
     content: [{ ...emptyBlock('table'), rows: [['Year', 'Event'], ['1947', 'Independence']] }],
+    contentHi: [{ ...emptyBlock('paragraph'), text: 'आज़ादी' }],
     category: { id: 'c'.repeat(24), name: 'History', slug: 'history', isEnabled: true },
     subCategory: 'India',
     coverImage: '/api/content/images/' + 'a'.repeat(32) + '.webp',
