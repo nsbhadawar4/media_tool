@@ -128,7 +128,7 @@ function TabLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
         <span className="relative">
           <Icon className="h-5 w-5" />
           {badge ? (
-            <span aria-hidden className="absolute -right-2.5 -top-1.5 rounded-full bg-accent px-1 text-[9px] font-bold leading-[14px] tabular-nums text-accent-foreground">
+            <span aria-hidden className={cn('absolute -right-3 -top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent font-bold leading-none tabular-nums text-accent-foreground', badge > 99 ? 'text-[8px]' : 'text-[10px]')}>
               {badgeText(badge)}
             </span>
           ) : null}

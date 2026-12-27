@@ -3306,3 +3306,37 @@ html:has(.mk-root) {
 .knowledge-map-pin { background: none; border: 0; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); }
 .leaflet-container { font: inherit; }
 .leaflet-tooltip { font-size: 12px; font-weight: 600; }
+
+/* ===========================================================================
+   Knowledge Hub (/knowledge and its articles). The home page's open layout above takes every border
+   off; a page of cards, filters and a search bar needs its edges, so inside .kh they are back.
+   Borders only: no shadows here. `.kh.kh.kh` outranks those rules.
+=========================================================================== */
+:root .mk-home main .kh.kh.kh :is(.mk-card, .border-border) { border-color: var(--border); }
+:root .mk-home main .kh.kh.kh .border-border-strong { border-color: var(--border-strong); }
+:root .mk-home main .kh.kh.kh blockquote { border-color: var(--mk-teal); }
+:root .mk-home main .kh.kh.kh :is(.mk-card, .mk-card:hover, .kh-search, .btn-primary, .btn-primary:hover):not(:focus-visible) { box-shadow: none; }
+:root .mk-home main .kh.kh.kh .mk-card {
+  background: #ffffff;
+}
+:root .mk-home main .kh.kh.kh .mk-card.card-lift:hover {
+  border-color: var(--mk-blue);
+}
+.kh-hero {
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(48% 90% at 88% 20%, rgba(107, 179, 226, 0.24), transparent 70%),
+    radial-gradient(36% 70% at 0% 100%, rgba(245, 158, 11, 0.09), transparent 70%),
+    linear-gradient(180deg, #f5fafd 0%, #fdfaf8 100%);
+}
+:root .mk-home main .kh.kh.kh .kh-search {
+  border-color: #c9d6dd;
+  transition: border-color 0.18s ease-out;
+}
+:root .mk-home main .kh.kh.kh .kh-search:hover { border-color: var(--mk-blue); }
+:root .mk-home main .kh.kh.kh .kh-search:focus-within { border-color: var(--mk-teal); }
+:root .mk-home main .kh.kh.kh .kh-chip-on {
+  border-color: var(--mk-teal);
+  background: var(--mk-teal);
+  color: #ffffff;
+}

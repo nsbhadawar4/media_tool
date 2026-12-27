@@ -153,8 +153,9 @@ export function SidebarContent({
             <span
               aria-label={`${badges[item.href]} ${BADGE_MEANING[item.href] ?? 'waiting'}`}
               className={cn(
-                'rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-accent-foreground',
-                collapsed ? 'absolute left-[38px] top-1' : 'ml-auto',
+                'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-accent font-bold leading-none tabular-nums text-accent-foreground',
+                badges[item.href] > 99 ? 'text-[9px]' : 'text-[11px]',
+                collapsed ? 'absolute left-[34px] top-0' : 'ml-auto',
               )}
             >
               {badgeText(badges[item.href])}

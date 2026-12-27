@@ -35,7 +35,7 @@ export default async function ArticlePage({ params }: Params) {
   if (read.status === 'error') throw new ContentUnavailableError('knowledge');
   if (read.status === 'missing') notFound();
   return (
-    <div className="relative px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+    <div className="kh relative px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8">
       <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-x-0 top-0 h-[520px]" />
       <div className="relative mx-auto max-w-6xl">
         <ArticleView article={read.data.article} related={read.data.related} />

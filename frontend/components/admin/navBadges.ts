@@ -48,7 +48,7 @@ export function useNavBadges(): Record<string, number> {
 /** What a badge's number means, for screen readers. */
 export const BADGE_MEANING: Record<string, string> = { '/admin/reviews': 'waiting', '/admin/knowledge/drafts': 'drafts', '/admin/archive': 'archived', '/admin/trash': 'deleted' };
 
-/** "12", or "99+" so the badge never outgrows its pill. */
+/** "12", or "99+" so the badge never outgrows its circle. */
 export function badgeText(count: number): string {
   return count > 99 ? '99+' : String(count);
 }

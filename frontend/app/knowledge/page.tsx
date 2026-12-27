@@ -53,6 +53,10 @@ export default async function HistoryPage({ searchParams }: Props) {
   const filtered = Boolean(q || category);
   const showFeatured = data && !filtered && data.meta.page === 1 && data.featured.length > 0;
 
+  // Opens the list with one wide story — unless Featured already does, or it is a list of matches.
+  const lead = data && !showFeatured && !q && data.meta.page === 1 ? data.articles[0] : undefined;
+  const rest = data ? (lead ? data.articles.slice(1) : data.articles) : [];
+
   const link = (patch: Record<string, string | number | null>) => {
     const params = new URLSearchParams(search);
     for (const [k, v] of Object.entries(patch)) {
@@ -65,36 +69,38 @@ export default async function HistoryPage({ searchParams }: Props) {
   };
 
   return (
-    <div className="relative">
-      <section className="relative overflow-hidden px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-5 lg:px-8">
-        <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-0" />
+    <div className="kh">
+      <section className="kh-hero relative overflow-hidden px-4 pb-12 pt-10 sm:px-6 sm:pb-16 sm:pt-14 lg:px-8">
         <div className="relative mx-auto max-w-6xl">
           <p className="mk-eyebrow inline-flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-accent-2 sm:text-sm">
             <span aria-hidden className="h-0.5 w-10 shrink-0 rounded-full bg-current" />
             Knowledge Hub
           </p>
-          <h1 className="brand-title mt-4 text-balance text-[34px] leading-[1.08] text-foreground sm:text-[52px]">
+          <h1 className="brand-title mt-4 text-balance text-[34px] leading-[1.08] [overflow-wrap:anywhere] text-foreground sm:text-[52px]">
             {data?.activeCategory ? data.activeCategory.name : (data?.page?.heading ?? 'Knowledge Hub')}
           </h1>
-          <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-muted sm:text-[18px]">
+          <p className="mt-5 max-w-2xl text-pretty text-[15px] leading-relaxed text-muted sm:text-[17px]">
             {data?.activeCategory?.description || data?.page?.intro}
           </p>
-          <div className="mt-8 max-w-3xl">
+          <div className="mt-8 max-w-2xl">
             <HubSearch q={q} sort={sort} category={category} />
           </div>
-
-          {data && data.categories.length > 0 && (
-            <nav aria-label="Categories" className="app-no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-              <CategoryChip href={link({ category: null })} active={!category} label="All" />
-              {data.categories.map((c) => (
-                <CategoryChip key={c.slug} href={link({ category: c.slug })} active={category === c.slug} label={c.name} count={c.count} />
-              ))}
-            </nav>
-          )}
         </div>
       </section>
 
-      <div className="relative mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:px-8">
+      {data && data.categories.length > 0 && (
+        <div className="border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
+          <nav aria-label="Categories" className="app-no-scrollbar -mx-4 flex max-w-6xl gap-2 overflow-x-auto px-4 py-4 sm:mx-auto sm:flex-wrap sm:px-0">
+            <CategoryChip href={link({ category: null })} active={!category} label="All" />
+            {data.categories.map((c) => (
+              <CategoryChip key={c.slug} href={link({ category: c.slug })} active={category === c.slug} label={c.name} count={c.count} />
+            ))}
+          </nav>
+        </div>
+      )}
+
+      <div className="px-4 pb-24 pt-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
         {showFeatured && (
           <section aria-labelledby="featured-heading" className="mb-14">
             <h2 id="featured-heading" className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -117,12 +123,12 @@ export default async function HistoryPage({ searchParams }: Props) {
         )}
 
         <section aria-labelledby="articles-heading">
-          <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="articles-heading" className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               {q ? `Results for “${q}”` : data?.activeCategory ? `All in ${data.activeCategory.name}` : 'All articles'}
             </h2>
             {data && (
-              <p className="text-sm text-muted">
+              <p className="rounded-full border border-border bg-surface px-3 py-1 text-sm font-medium text-muted">
                 {data.meta.total} article{data.meta.total === 1 ? '' : 's'}
               </p>
             )}
@@ -153,11 +159,18 @@ export default async function HistoryPage({ searchParams }: Props) {
             </div>
           ) : (
             <>
-              <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {data.articles.map((a) => (
-                  <KnowledgeCard key={a.slug} article={a} />
-                ))}
-              </div>
+              {lead && (
+                <div className="mt-6">
+                  <KnowledgeCard article={lead} wide />
+                </div>
+              )}
+              {rest.length > 0 && (
+                <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {rest.map((a) => (
+                    <KnowledgeCard key={a.slug} article={a} />
+                  ))}
+                </div>
+              )}
               {data.meta.totalPages > 1 && (
                 <nav aria-label="Pages" className="mt-10 flex items-center justify-between border-t border-border pt-6">
                   <p className="text-sm text-muted">
@@ -179,6 +192,7 @@ export default async function HistoryPage({ searchParams }: Props) {
           )}
         </section>
       </div>
+      </div>
     </div>
   );
 }
@@ -191,11 +205,11 @@ function CategoryChip({ href, active, label, count }: { href: string; active: bo
       aria-current={active ? 'page' : undefined}
       className={cn(
         'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
-        active ? 'border-accent-2/60 bg-accent/15 text-foreground' : 'border-border bg-surface text-muted hover:border-border-strong hover:text-foreground',
+        active ? 'kh-chip-on' : 'border-border bg-surface text-muted hover:bg-surface-hover hover:text-foreground',
       )}
     >
       {label}
-      {count !== undefined && <span className={cn('text-xs tabular-nums', active ? 'text-accent-2' : 'text-subtle')}>{count}</span>}
+      {count !== undefined && <span className={cn('text-xs font-semibold tabular-nums', !active && 'text-subtle')}>{count}</span>}
     </Link>
   );
 }

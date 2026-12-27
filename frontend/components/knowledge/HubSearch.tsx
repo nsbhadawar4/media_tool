@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, Loader2, Search, X } from 'lucide-react';
 
 /**
  * The Knowledge Hub's search and sort: typing updates the address (debounced) and the server renders
@@ -51,45 +51,52 @@ export function HubSearch({ q, sort, category }: { q: string; sort: string; cate
         e.preventDefault();
         go({ q: value });
       }}
-      className="flex flex-col gap-3 sm:flex-row"
+      className="kh-search flex flex-col rounded-2xl border bg-surface sm:flex-row sm:items-center sm:p-1.5"
     >
-      <div className="relative flex-1">
-        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted" />
+      <div className="relative min-w-0 flex-1">
+        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-accent-2" />
         <input
           ref={inputRef}
           type="search"
           name="q"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Search wars, events, people, places, songs…"
+          placeholder="Search events, people, places…"
           aria-label="Search the Knowledge Hub"
-          className="h-12 w-full rounded-2xl border border-border bg-surface-elevated pl-11 pr-11 text-[15px] text-foreground outline-none transition placeholder:text-muted/70 focus-glow hover:border-border-strong"
+          className="h-13 w-full appearance-none bg-transparent pl-12 pr-11 text-base text-foreground outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         />
         {pending ? (
           <Loader2 aria-hidden className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted" />
         ) : (
           value && (
-            <button type="button" onClick={() => (setValue(''), go({ q: '' }))} aria-label="Clear search" className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground">
-              <X className="h-4 w-4" />
+            <button type="button" onClick={() => (setValue(''), go({ q: '' }))} aria-label="Clear search" className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground">
+              <X aria-hidden className="h-4 w-4" />
             </button>
           )
         )}
       </div>
       {category && <input type="hidden" name="category" value={category} />}
-      <label className="relative sm:w-52">
-        <span className="sr-only">Sort articles</span>
-        <select
-          name="sort"
-          value={sort}
-          onChange={(e) => go({ sort: e.target.value })}
-          className="h-12 w-full appearance-none rounded-2xl border border-border bg-surface-elevated px-4 text-sm font-medium text-foreground outline-none transition focus-glow hover:border-border-strong"
-        >
-          <option value="latest">Latest added</option>
-          <option value="newest-event">Event date — newest</option>
-          <option value="oldest-event">Event date — oldest</option>
-          <option value="title">Title A–Z</option>
-        </select>
-      </label>
+      <div className="flex items-center gap-1.5 border-t border-border p-1.5 sm:border-l sm:border-t-0 sm:p-0 sm:pl-1.5">
+        <label className="relative min-w-0 flex-1 sm:w-48 sm:flex-none">
+          <span className="sr-only">Sort articles</span>
+          <ArrowUpDown aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <select
+            name="sort"
+            value={sort}
+            onChange={(e) => go({ sort: e.target.value })}
+            className="h-11 w-full cursor-pointer appearance-none truncate rounded-xl bg-transparent pl-9 pr-9 text-sm font-medium text-foreground outline-none hover:bg-surface-hover focus-visible:bg-surface-hover"
+          >
+            <option value="latest">Latest added</option>
+            <option value="newest-event">Newest event</option>
+            <option value="oldest-event">Oldest event</option>
+            <option value="title">Title A–Z</option>
+          </select>
+          <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        </label>
+        <button type="submit" className="btn-primary h-11 shrink-0 rounded-xl px-5 text-sm font-semibold">
+          Search
+        </button>
+      </div>
     </form>
   );
 }

@@ -268,8 +268,6 @@ const ref = (id: string) => ({ kind: 'knowledge' as const, id });
 
 export const knowledgeApi = {
   stats: (signal?: AbortSignal) => api.get<KnowledgeStats>('/api/admin/knowledge/stats', undefined, signal),
-  page: (signal?: AbortSignal) => api.get<KnowledgePageText>('/api/admin/knowledge/page', undefined, signal),
-  updatePage: (text: KnowledgePageText) => api.put<KnowledgePageText>('/api/admin/knowledge/page', text),
   list: (query: KnowledgeListQuery, signal?: AbortSignal) => api.get<KnowledgeArticleRow[]>('/api/admin/knowledge/articles', listQuery(query), signal),
   get: (id: string, signal?: AbortSignal) => api.get<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}`, undefined, signal),
   create: (draft: KnowledgeArticleDraft, status: 'draft' | 'published') => api.post<KnowledgeArticle>('/api/admin/knowledge/articles', { ...body(draft), status }),

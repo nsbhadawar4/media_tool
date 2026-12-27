@@ -22,12 +22,16 @@ export function CoverImage({ src, alt, className, eager }: { src: string; alt: s
   );
 }
 
-/** An article on the hub page: cover, category, date, title, summary and Read more. */
-export function KnowledgeCard({ article: a, large }: { article: PublicKnowledgeCard; large?: boolean }) {
+/**
+ * An article on the hub page: cover, category, date, title, summary and Read more. `wide` puts the cover
+ * beside the text on larger screens.
+ */
+export function KnowledgeCard({ article: a, large: tall, wide }: { article: PublicKnowledgeCard; large?: boolean; wide?: boolean }) {
+  const large = tall || wide;
   const when = eventWhen(a);
   return (
-    <article className="mk-card card-lift group relative flex h-full flex-col overflow-hidden rounded-2xl">
-      <div className={cn('relative overflow-hidden', large ? 'aspect-[16/9]' : 'aspect-[16/10]')}>
+    <article className={cn('mk-card card-lift group relative flex h-full flex-col overflow-hidden rounded-2xl', wide && 'md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
+      <div className={cn('relative overflow-hidden', large ? 'aspect-[16/9]' : 'aspect-[16/10]', wide && 'md:aspect-auto md:min-h-[340px]')}>
         <CoverImage src={a.coverImage} alt={a.imageAlt} className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03]" />
         {a.category && (
           <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur">
@@ -35,7 +39,7 @@ export function KnowledgeCard({ article: a, large }: { article: PublicKnowledgeC
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-5">
+      <div className={cn('flex flex-1 flex-col p-5', large && 'sm:p-7', wide && 'md:justify-center lg:p-10')}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           {when && (
             <span className="inline-flex items-center gap-1">
@@ -54,13 +58,13 @@ export function KnowledgeCard({ article: a, large }: { article: PublicKnowledgeC
             {a.readingMinutes} min read
           </span>
         </div>
-        <h3 className={cn('mt-2.5 text-balance font-bold leading-snug tracking-tight text-foreground', large ? 'text-xl sm:text-2xl' : 'text-lg')}>
+        <h3 className={cn('mt-2.5 text-balance font-bold leading-snug tracking-tight text-foreground', wide ? 'text-2xl sm:text-3xl' : large ? 'text-xl sm:text-2xl' : 'text-lg')}>
           <Link href={articlePath(a.slug)} className="after:absolute after:inset-0 focus-visible:outline-none">
             {a.title}
           </Link>
         </h3>
         {a.shortDescription && <p className={cn('mt-2 text-pretty text-sm leading-relaxed text-muted', large ? 'line-clamp-3' : 'line-clamp-2')}>{a.shortDescription}</p>}
-        <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-accent-2">
+        <span className={cn('inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-accent-2', !wide && 'mt-auto')}>
           Read more
           <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </span>
