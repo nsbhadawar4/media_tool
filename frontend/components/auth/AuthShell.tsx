@@ -36,7 +36,7 @@ export function AuthShell({
   return (
     <div className="mk-root mk-home auth-shell app-viewport-min-h relative grid bg-background lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="auth-shell-media relative isolate hidden overflow-hidden lg:sticky lg:top-0 lg:block lg:h-svh lg:self-start">
-        <Image src={image} alt="" fill preload sizes="52vw" className="object-cover" />
+        <Image src={image} alt="" fill preload sizes="178vh" className="object-cover" />
         <span aria-hidden className="auth-shell-shade absolute inset-0" />
 
         <div className="relative flex h-full min-h-full flex-col justify-between p-10 xl:p-14">

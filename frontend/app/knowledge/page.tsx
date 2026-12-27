@@ -64,14 +64,14 @@ export default async function HistoryPage({ searchParams }: Props) {
 
   return (
     <div className="relative">
-      <section className="relative overflow-hidden px-4 pb-12 pt-10 sm:px-6 sm:pb-16 sm:pt-16 lg:px-8">
+      <section className="relative overflow-hidden px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-5 lg:px-8">
         <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-6xl">
           <p className="mk-eyebrow inline-flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-accent-2 sm:text-sm">
             <span aria-hidden className="h-0.5 w-10 shrink-0 rounded-full bg-current" />
             Knowledge Hub
           </p>
-          <h1 className="mt-4 max-w-3xl text-balance text-[34px] font-bold leading-[1.08] tracking-[-0.015em] text-foreground sm:text-[52px]">
+          <h1 className="brand-title mt-4 text-balance text-[34px] leading-[1.08] text-foreground sm:text-[52px]">
             {data?.activeCategory ? data.activeCategory.name : 'Stories that shaped the world'}
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-muted sm:text-[18px]">

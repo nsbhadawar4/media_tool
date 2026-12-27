@@ -21,7 +21,8 @@ export default async function ClassesPage() {
   const raw = await getServerCatalog();
   const catalog = resolveCatalog(raw);
   return (
-    <div className="pt-4">
+    // The section's own top padding is for its place on the home page; here it opens the page.
+    <div className="[&_.mk-section]:pt-4! sm:[&_.mk-section]:pt-5! [&_.mk-panel]:pt-0!">
       <h1 className="sr-only">Classes</h1>
       <LearnByClassSection status={catalog.fromServer ? 'ready' : 'error'} classes={classCards(catalog, isSectionOn(raw, 'kid-games'))} kidGamesOn={isSectionOn(raw, 'kid-games')} retryHref="/classes" />
     </div>

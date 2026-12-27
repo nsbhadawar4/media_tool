@@ -227,7 +227,7 @@ export function LegalPage({
 }) {
   return (
     <MarketingShell>
-      <article className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:px-8">
+      <article className="px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8">
         <div className="mx-auto max-w-3xl">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent-2">{eyebrow}</p>
           <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">{title}</h1>

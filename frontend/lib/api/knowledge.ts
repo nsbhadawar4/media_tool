@@ -219,6 +219,14 @@ export interface StoredImage {
   height: number;
 }
 
+export interface GeneratedDescription {
+  blocks: Array<Pick<KnowledgeBlock, 'text' | 'items'> & { type: 'heading' | 'paragraph' | 'list' }>;
+  /** The article its facts come from; null when none covers the title and nothing was checked. */
+  source: { name: string; title: string; url: string } | null;
+  /** Positions of the pictures that don't seem to be about the title. */
+  unrelatedImages: number[];
+}
+
 /** Everything the Knowledge Hub admin shows — invalidated after any change. */
 export const KNOWLEDGE_KEY = ['admin', 'knowledge'] as const;
 
@@ -266,6 +274,9 @@ export const knowledgeApi = {
   locations: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: LocationSuggestion[] }>('/api/admin/knowledge/locations', { q }, signal),
   imageSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: ImageSuggestion[] }>('/api/admin/knowledge/image-suggestions', { q, limit: 12 }, signal),
   titleSuggestions: (q: string, signal?: AbortSignal) => api.get<{ provider: string; results: TitleSuggestion[] }>('/api/admin/knowledge/title-suggestions', { q }, signal),
+  /** Written by AI from the title's own source; nothing is saved. */
+  generateDescription: (title: string, images: KnowledgePicture[]) =>
+    api.post<GeneratedDescription>('/api/admin/knowledge/description', { title, images: images.map((p) => ({ alt: p.alt, sourceUrl: p.credit?.sourceUrl ?? '' })) }),
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append('image', file);

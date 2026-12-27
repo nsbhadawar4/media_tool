@@ -20,9 +20,10 @@ import { User } from '../src/models/User';
 import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeArticle';
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
+import { describeArticle, unsupportedFacts } from '../src/services/knowledge/describe';
 import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
-import { matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
+import { fromHinglish, matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
 import { publicContent } from '../src/services/publicContent';
 
 const PASSWORD = 'Strong-Passw0rd';
@@ -305,8 +306,8 @@ test('admin list: tabs, counts, filters, search, sort and paging come from the d
   const tab = async (view: string, extra = '') => (await as.get(`/api/admin/knowledge/articles?view=${view}${extra}`)).data.map((a: any) => a.title).sort();
   assert.deepEqual(await tab('all'), ['Hiroshima and Nagasaki', 'Indian Independence', 'World War II']);
   assert.deepEqual(await tab('published'), ['World War II']);
-  assert.deepEqual(await tab('draft'), ['Hiroshima and Nagasaki'], 'a disabled draft is under Disabled only, so the tabs add up to All');
-  assert.deepEqual(await tab('disabled'), ['Indian Independence']);
+  assert.deepEqual(await tab('draft'), ['Hiroshima and Nagasaki', 'Indian Independence'], 'a draft is under Drafts even when switched off');
+  assert.deepEqual(await tab('disabled'), [], 'each article is on one tab, so they add up to All');
   assert.deepEqual(await tab('archived'), []);
   assert.deepEqual(await tab('all', `&category=${music}`), []);
   assert.deepEqual(await tab('all', '&enabled=disabled'), ['Indian Independence']);
@@ -484,6 +485,54 @@ test('one save edits the article and its visibility; the card text follows the d
   assert.equal(plainText('***Both*** **a *b* c** [x](https://y.z) 2 \\* 3'), 'Both a b c x 2 * 3');
   const long = excerptOf([{ type: 'paragraph', text: 'word '.repeat(100), items: [] }]);
   assert.ok(long.length <= 241 && long.endsWith('word…'));
+});
+
+test('generated description: only from a source, and never with a date or figure the source lacks', async () => {
+  const source = 'The Battle of Plassey was fought on 23 June 1757 between the East India Company and the Nawab of Bengal. About 50,000 men stood against 3,000. '.repeat(3);
+  assert.deepEqual(unsupportedFacts('On 23 June 1757, 50000 men', source), []);
+  assert.deepEqual(unsupportedFacts('On June 24, 1758', source), ['1758', '24 june']);
+  assert.deepEqual(unsupportedFacts('२३ जून १७५७', source), []);
+  assert.deepEqual(unsupportedFacts('23 June', '{{Start date|1757|6|23}}'), []);
+  assert.deepEqual(unsupportedFacts('1,00,000 people and 24 June', '100,000 people, 23–24 June'), []);
+
+  const wiki = (async (input: string) => {
+    const url = new URL(input);
+    const known = url.searchParams.get('titles') === 'Battle of Plassey';
+    return new Response(JSON.stringify({ query: { pages: url.searchParams.get('generator') ? [{ title: 'Battle of Buxar', index: 1 }] : [known ? { title: 'Battle of Plassey', extract: source, fullurl: 'https://en.wikipedia.org/wiki/Battle_of_Plassey' } : { title: 'x', missing: true }] } }));
+  }) as unknown as typeof fetch;
+  const prompts: string[] = [];
+  const ai = (...texts: string[]) => ({
+    name: 'gemini' as const,
+    model: 'fake',
+    json: async (req: { prompt: string }) => (prompts.push(req.prompt), { blocks: [{ type: 'paragraph', text: texts.length > 1 ? texts.shift()! : texts[0], items: [] }, { type: 'heading', text: 'Empty', items: [] }], unrelatedImages: [2, 9], sourceFits: true, articles: [] }),
+  });
+  const pictures = [{ alt: 'Battle of Plassey', sourceUrl: 'https://commons.wikimedia.org/wiki/File:Clive_at_Plassey.jpg' }, { alt: 'Cows', sourceUrl: '' }];
+  const made = await describeArticle({ title: 'Battle of Plassey', pictures }, undefined, { ai: ai('It began in 1760.', '**It** was fought on 23 June 1757.'), fetchImpl: wiki });
+  assert.deepEqual(made.blocks, [{ type: 'paragraph', text: 'It was fought on 23 June 1757.', items: [] }], 'rewritten once, plain, no empty section');
+  assert.match(prompts[0], /Clive at Plassey/);
+  assert.match(prompts[1], /1760/);
+  assert.deepEqual(made.unrelatedImages, [1]);
+  assert.equal(made.source?.url, 'https://en.wikipedia.org/wiki/Battle_of_Plassey');
+  await assert.rejects(describeArticle({ title: 'Battle of Plassey', pictures: [] }, undefined, { ai: ai('In 1760.'), fetchImpl: wiki }), { code: 'UNVERIFIED' });
+  assert.deepEqual(unsupportedFacts('18 जून 1576', 'fought on 18 June 1576'), []);
+  assert.deepEqual(unsupportedFacts('21 जून 1576', 'fought on 18 June 1576'), ['21 june']);
+  const partly = await describeArticle({ title: 'Battle of Plassey', pictures: [] }, undefined, { ai: ai('It was in 1757. It ended in 1760.'), fetchImpl: wiki });
+  assert.equal(partly.blocks[0].text, 'It was in 1757.', 'a sentence that stays wrong is dropped');
+
+  // A title worded differently: the AI names the article, which must exist.
+  const naming = (articles: string[], text: string) => ({ name: 'gemini' as const, model: 'fake', json: async (req: { name: string }) => (req.name === 'article_names' ? { articles } : { blocks: text ? [{ type: 'paragraph', text, items: [] }] : [], unrelatedImages: [], sourceFits: true }) });
+  const hinglish = await describeArticle({ title: 'Plassey ka yuddh', pictures: [] }, undefined, { ai: naming(['Made up', 'Battle of Plassey'], 'यह 23 जून 1757 को हुआ।'), fetchImpl: wiki });
+  assert.equal(hinglish.source?.title, 'Battle of Plassey');
+  // No article at all: written, but marked as unchecked. Nothing recognisable: refused.
+  assert.equal((await describeArticle({ title: 'Battle of Nowhere', pictures: [] }, undefined, { ai: naming([], 'Some text.'), fetchImpl: wiki })).source, null);
+  await assert.rejects(describeArticle({ title: 'asdf qwer', pictures: [] }, undefined, { ai: naming([], ''), fetchImpl: wiki }), { code: 'NO_SOURCE' });
+  assert.deepEqual(fromHinglish(['haldighati', 'ka', 'yuddh']), ['haldighati', 'battle']);
+  assert.deepEqual(fromHinglish(['dusra', 'vishwa', 'yuddh']), ['dusra', 'world', 'war']);
+  const overloaded = { name: 'gemini' as const, model: 'busy', json: async () => Promise.reject(new Error('503')) };
+  assert.equal((await describeArticle({ title: 'Battle of Plassey', pictures: [] }, undefined, { ai: [overloaded, ai('In 1757.')], fetchImpl: wiki })).blocks[0].text, 'In 1757.', 'the spare model answers');
+  await assert.rejects(describeArticle({ title: 'Battle of Plassey', pictures: [] }, undefined, { ai: null }), { code: 'NOT_CONFIGURED' });
+
+  assert.equal((await as.post('/api/admin/knowledge/description', { title: 'a' })).status, 400);
 });
 
 test('image fallback: Openverse answers when Commons is busy or finds little', async () => {

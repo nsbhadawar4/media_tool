@@ -155,11 +155,21 @@ const GRAPHIC = /\b(corpses?|burned|burns|incinerated|victims?|wounds)\b/i;
 const CAPTION_START = 110;
 const fileName = (title: string) => title.replace(/^File:/i, '').replace(/_/g, ' ').trim();
 
+/** Sharp when shown large; smaller ones are offered only when there are too few of these. */
+const isLarge = (width = 0, height = 0) => Math.max(width, height) >= 1000 && Math.min(width, height) >= 600;
+
+/** The large pictures, topped up to a row of six with smaller ones, in their order of relevance. */
+function preferLarge<T extends { large: boolean }>(ranked: T[], limit: number): T[] {
+  const small = Math.max(0, Math.min(limit, 6) - ranked.filter((r) => r.large).length);
+  let used = 0;
+  return ranked.filter((r) => r.large || used++ < small).slice(0, limit);
+}
+
 /** Address, size, author and licence of a file. */
 const FILE_DETAILS = {
   prop: 'imageinfo',
   iiprop: 'url|size|mime|extmetadata',
-  iiurlwidth: '1600',
+  iiurlwidth: '1920',
   iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl|ObjectName',
 };
 
@@ -333,17 +343,16 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
     const ranked = [...scores].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, 50);
     const unknown = ranked.filter((n) => !details.has(n.toLowerCase()));
     if (unknown.length) (await this.describe(unknown, signal)).forEach((page, name) => details.set(name, page));
-    const out: ImageSuggestion[] = [];
+    const out: Array<{ large: boolean; s: ImageSuggestion }> = [];
     const seen = new Set<string>();
     for (const name of ranked) {
       const page = details.get(name.toLowerCase());
       const s = page && !seen.has(page.title) ? this.toSuggestion(page) : null;
       if (!s) continue;
       seen.add(page!.title);
-      out.push(s);
-      if (out.length >= limit) break;
+      out.push({ s, large: isLarge(page!.imageinfo?.[0]?.width, page!.imageinfo?.[0]?.height) });
     }
-    return out;
+    return preferLarge(out, limit).map((o) => o.s);
   }
 
   private toSuggestion(page: CommonsPage): ImageSuggestion | null {
@@ -436,7 +445,7 @@ export class OpenverseProvider implements ImageSearchProvider {
     if (!res.ok) throw new Error(`Openverse answered ${res.status}`);
     const body = (await res.json()) as { results?: OpenverseImage[] };
     const titles = new Set<string>();
-    const out: ImageSuggestion[] = [];
+    const out: Array<{ large: boolean; s: ImageSuggestion }> = [];
     for (const image of body.results ?? []) {
       const title = plain(image.title).replace(/^File:/i, '').replace(/\.(jpe?g|png|webp|gif)$/i, '');
       const words = `${title} ${(image.tags ?? []).map((t) => t.name ?? '').join(' ')}`;
@@ -449,7 +458,7 @@ export class OpenverseProvider implements ImageSearchProvider {
       // One photographer's series often shares a title: one of it is enough.
       if (titles.has(title.toLowerCase())) continue;
       titles.add(title.toLowerCase());
-      out.push({
+      const s: ImageSuggestion = {
         id: `openverse-${image.id}`,
         title: title || q,
         thumbnailUrl: httpsOnly(image.thumbnail) || imageUrl,
@@ -462,10 +471,10 @@ export class OpenverseProvider implements ImageSearchProvider {
         licenseUrl: httpsOnly(image.license_url),
         sourceUrl: httpsOnly(image.foreign_landing_url),
         provider: OPENVERSE_SOURCES[image.source ?? ''] ?? this.name,
-      });
-      if (out.length >= limit) break;
+      };
+      out.push({ s, large: isLarge(s.width, s.height) });
     }
-    return out;
+    return preferLarge(out, limit).map((o) => o.s);
   }
 }
 

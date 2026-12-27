@@ -10,12 +10,14 @@ import { sendSuccess } from '../utils/apiResponse';
 import { logActivity } from '../services/activityService';
 import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
+import { describeArticle, DescribeError } from '../services/knowledge/describe';
 import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
 import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
 import { suggestTitles, titleProviderName } from '../services/knowledge/titleSearch';
 import { NOT_TRASHED_FILTER } from '../services/archive';
 import { storeContentImage } from './adminClassController';
 import type {
+  DescribeArticleInput,
   CreateArticleInput,
   CreateCategoryInput,
   KnowledgeBlockInput,
@@ -70,6 +72,9 @@ export const SUGGESTED_CATEGORIES: ReadonlyArray<{ name: string; description: st
   { name: 'War History', description: 'How wars began, were fought and ended.', keywords: 'battles military' },
   { name: 'Scientific Discoveries', description: 'Breakthroughs and how they were made.' },
 ];
+
+/** Kept large either way up: a portrait held to a landscape box would lose most of its detail. */
+const ARTICLE_IMAGE = { width: 2400, height: 2400, fit: 'inside' } as const;
 
 // ------------------------------------------------------------------------------------ helpers
 
@@ -338,12 +343,15 @@ export const deleteCategory = asyncHandler(async (req: Request, res: Response) =
 
 // ------------------------------------------------------------------------------------ admin: articles
 
-/** The list's tabs. Besides "all", every article is in exactly one, so the counts add up; Trash is in none. */
+/**
+ * The list's tabs. Besides "all", every article is in exactly one, so the counts add up; Trash is in
+ * none. A draft is always under Drafts, switched on or off: visitors don't see it either way.
+ */
 const VIEW_FILTER: Record<ListArticlesQuery['view'], QueryFilter<IKnowledgeArticle>> = {
   all: { ...NOT_TRASHED_FILTER },
   published: { ...NOT_TRASHED_FILTER, status: 'published', isEnabled: true },
-  draft: { ...NOT_TRASHED_FILTER, status: 'draft', isEnabled: true },
-  disabled: { ...NOT_TRASHED_FILTER, status: { $ne: 'archived' }, isEnabled: false },
+  draft: { ...NOT_TRASHED_FILTER, status: 'draft' },
+  disabled: { ...NOT_TRASHED_FILTER, status: 'published', isEnabled: false },
   archived: { ...NOT_TRASHED_FILTER, status: 'archived' },
 };
 
@@ -671,6 +679,29 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
   }
 });
 
+/** POST /admin/knowledge/description — a description written from the title's own source, its dates checked. Saves nothing. */
+export const generateDescription = asyncHandler(async (req: Request, res: Response) => {
+  const { title, images } = req.body as DescribeArticleInput;
+  const controller = new AbortController();
+  // Below the minute a hosted request may take.
+  const timer = setTimeout(() => controller.abort(), 55_000);
+  res.on('close', () => !res.writableEnded && controller.abort());
+  const stopped = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('stopped')), { once: true }));
+  try {
+    sendSuccess(res, await Promise.race([describeArticle({ title, pictures: images }, controller.signal), stopped]));
+  } catch (err) {
+    if (res.destroyed) return;
+    if (err instanceof DescribeError) {
+      if (err.code === 'NO_SOURCE') throw new AppError(err.message, 422, undefined, err.code);
+      throw AppError.unavailable(err.message, err.code);
+    }
+    logger.warn(`[knowledge] description failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw AppError.unavailable('The description could not be generated right now. Please try again in a minute.', 'AI_FAILED');
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 /** GET /admin/knowledge/title-suggestions?q= — names of real subjects matching what was typed. */
 export const titleSuggestions = asyncHandler(async (req: Request, res: Response) => {
   const { q, limit } = req.query as unknown as { q: string; limit: number };
@@ -710,7 +741,7 @@ export const locationSuggestions = asyncHandler(async (req: Request, res: Respon
 /** POST /admin/knowledge/images — an uploaded picture, scaled to at most 1600×1000 WebP. */
 export const uploadKnowledgeImage = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) throw AppError.badRequest('Choose an image to upload');
-  sendSuccess(res, await storeContentImage(req.file.buffer, { width: 1600, height: 1000, fit: 'inside' }), 201, undefined, 'Image uploaded');
+  sendSuccess(res, await storeContentImage(req.file.buffer, ARTICLE_IMAGE), 201, undefined, 'Image uploaded');
 });
 
 /** POST /admin/knowledge/images/import — keeps a suggested picture: downloaded from the provider's host, optimised, stored here. */
@@ -723,7 +754,7 @@ export const importKnowledgeImage = asyncHandler(async (req: Request, res: Respo
     if (err instanceof ImageImportError) throw AppError.badRequest(err.message);
     throw err;
   }
-  sendSuccess(res, await storeContentImage(data, { width: 1600, height: 1000, fit: 'inside' }), 201, undefined, 'Image added');
+  sendSuccess(res, await storeContentImage(data, ARTICLE_IMAGE), 201, undefined, 'Image added');
 });
 
 // ------------------------------------------------------------------------------------ public

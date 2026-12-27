@@ -1,4 +1,4 @@
-import type { KnowledgeBlock } from '@/lib/api/knowledge';
+import type { GeneratedDescription, KnowledgeBlock } from '@/lib/api/knowledge';
 import { parseInline, safeHref, type InlineToken } from './inline';
 
 /**
@@ -30,6 +30,9 @@ const block = (fields: Partial<KnowledgeBlock> & Pick<KnowledgeBlock, 'type'>): 
   rows: [],
   ...fields,
 });
+
+/** Generated text as stored blocks: plain words, so nothing in them is read as a marker. */
+export const generatedBlocks = (blocks: GeneratedDescription['blocks']): KnowledgeBlock[] => blocks.map((b) => block({ type: b.type, text: b.type === 'heading' ? b.text : escapeText(b.text), items: b.items.map(escapeText) }));
 
 // ------------------------------------------------------------------------------------ stored → editor
 

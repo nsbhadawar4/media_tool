@@ -7,11 +7,12 @@ import StarterKit from '@tiptap/starter-kit';
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { Heading } from '@tiptap/extension-heading';
 import { ListItem } from '@tiptap/extension-list';
-import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Pilcrow, Quote, Redo2, Undo2 } from 'lucide-react';
+import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Loader2, Pilcrow, Quote, Redo2, Sparkles, Undo2 } from 'lucide-react';
 import type { KnowledgeBlock } from '@/lib/api/knowledge';
 import { resolveAssetUrl } from '@/lib/api/client';
 import { safeHref } from '@/lib/knowledge/inline';
 import { blocksToDoc, docToBlocks, type DocNode } from '@/lib/knowledge/richText';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/utils/cn';
 
 /** A picture or table an article already has: shown and kept as it is, removable, not editable here. */
@@ -66,8 +67,11 @@ const EXTENSIONS = [
 /**
  * The article's description: one writing area with a small toolbar (paragraph, headings, bold, italic,
  * lists, quote, link). It reads and writes the stored blocks (lib/knowledge/richText) — no HTML is kept.
+ * `generate` writes the text for the admin (null: it told them why not); the button shows while it is set.
  */
-export function DescriptionEditor({ id, initial, onChange, invalid, labelledBy }: { id: string; initial: KnowledgeBlock[]; onChange: (blocks: KnowledgeBlock[]) => void; invalid?: boolean; labelledBy: string }) {
+export function DescriptionEditor({ id, initial, onChange, generate, invalid, labelledBy }: { id: string; initial: KnowledgeBlock[]; onChange: (blocks: KnowledgeBlock[]) => void; generate?: () => Promise<KnowledgeBlock[] | null>; invalid?: boolean; labelledBy: string }) {
+  const [generating, setGenerating] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const editor = useEditor({
     extensions: EXTENSIONS,
     content: blocksToDoc(initial),
@@ -77,15 +81,50 @@ export function DescriptionEditor({ id, initial, onChange, invalid, labelledBy }
     onUpdate: ({ editor: e }) => onChange(docToBlocks(e.getJSON() as DocNode)),
   });
 
+  const write = async () => {
+    if (!editor || !generate) return;
+    setReplacing(false);
+    setGenerating(true);
+    // What is typed meanwhile would be replaced.
+    editor.setEditable(false, false);
+    try {
+      const blocks = await generate();
+      // One step in the history: Undo brings the previous text back.
+      if (blocks && !editor.isDestroyed) editor.commands.setContent(blocksToDoc(blocks), { emitUpdate: true });
+    } finally {
+      if (!editor.isDestroyed) editor.setEditable(true, false);
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className={cn('rounded-xl border bg-surface-elevated transition focus-within:border-accent/50!', invalid ? 'border-danger!' : 'border-border')}>
-      {editor ? <Toolbar editor={editor} /> : <div className="h-11 border-b border-border" />}
-      <EditorContent editor={editor} />
+      {editor ? <Toolbar editor={editor} disabled={generating} /> : <div className="h-11 border-b border-border" />}
+      <EditorContent editor={editor} aria-busy={generating} className={cn('transition-opacity', generating && 'opacity-50')} />
+      {editor && (generate || generating) && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-3 pb-3">
+          {generating && (
+            <p role="status" className="text-xs text-muted">
+              Writing and checking the dates — up to a minute.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => (editor.isEmpty ? void write() : setReplacing(true))}
+            disabled={generating}
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-foreground transition hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+          >
+            {generating ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden className="h-4 w-4" />}
+            {generating ? 'Generating…' : 'Generate description'}
+          </button>
+        </div>
+      )}
+      <ConfirmDialog isOpen={replacing} onClose={() => setReplacing(false)} onConfirm={() => void write()} title="Replace the description?" description="The text you have now will be replaced by a generated one. Undo brings it back." confirmLabel="Generate" isDangerous={false} />
     </div>
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
   const on = useEditorState({
@@ -117,7 +156,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   };
 
   return (
-    <div className="sticky -top-6 z-10 rounded-t-xl lg:-top-8 border-b border-border bg-surface-elevated">
+    <div inert={disabled} className="sticky -top-4 z-10 rounded-t-xl lg:-top-5 border-b border-border bg-surface-elevated">
       <div role="toolbar" aria-label="Text formatting" className="flex flex-wrap items-center gap-0.5 p-1.5">
         <Tool label="Paragraph" active={plain} onClick={() => run().clearNodes().run()}>
           <Pilcrow className="h-4 w-4" />

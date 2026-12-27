@@ -57,7 +57,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
     if (!when || !whole || whole.status !== 'ok') notFound();
     const there = whole.data;
     return (
-      <div style={classVars(there.class.classLevel)} className="relative px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+      <div style={classVars(there.class.classLevel)} className="relative px-4 pb-20 pt-4 sm:px-6 sm:pt-5 lg:px-8">
         <div className="relative mx-auto max-w-4xl">
           <div className="mb-6">
             <CourseBreadcrumb items={[{ label: 'Courses', href: '/classes' }, { label: there.class.title, href: classPath(there.class.slug, when) }, { label: there.subject.title }]} />
@@ -89,7 +89,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
   const manualCourses = manual.status === 'ok' ? manual.data : [];
 
   return (
-    <div style={classVars(cls.classLevel)} className="relative px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+    <div style={classVars(cls.classLevel)} className="relative px-4 pb-20 pt-4 sm:px-6 sm:pt-5 lg:px-8">
       <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-4xl">
         <div className="mb-6">

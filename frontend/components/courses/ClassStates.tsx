@@ -11,7 +11,7 @@ const bar = 'animate-pulse rounded-lg bg-surface-hover';
 
 function Shell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="relative px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-8" aria-busy="true">
+    <div className="relative px-4 pb-20 pt-4 sm:px-6 sm:pt-5 lg:px-8" aria-busy="true">
       <div className="relative mx-auto max-w-6xl" role="status" aria-label={label}>
         <div className={`${bar} mb-6 h-5 w-28`} />
         {children}

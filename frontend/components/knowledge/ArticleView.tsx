@@ -49,7 +49,7 @@ export function ArticleView({ article: a, related = [], hrefBase = '/knowledge',
           {a.category && <span className="mk-badge rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-2">{a.category.name}</span>}
           {a.subCategory && <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted">{a.subCategory}</span>}
         </div>
-        <h1 className="mt-4 text-balance text-[32px] font-bold leading-[1.1] tracking-[-0.015em] text-foreground sm:text-[46px]">{a.title}</h1>
+        <h1 className="brand-title mt-4 text-balance text-[32px] leading-[1.1] [overflow-wrap:anywhere] text-foreground sm:text-[46px]">{a.title}</h1>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
           {when && (
             <span className="inline-flex items-center gap-1.5">
@@ -74,7 +74,10 @@ export function ArticleView({ article: a, related = [], hrefBase = '/knowledge',
       {/* No cover → no empty placeholder: the text starts right after the header. */}
       {a.coverImage && (
       <figure className="mt-8 overflow-hidden rounded-3xl border border-border bg-surface">
-        <CoverImage src={a.coverImage} alt={a.imageAlt} eager className="aspect-[16/9] h-auto w-full" />
+        {/* The whole picture, never larger than it is (stretching blurs it) nor taller than the screen shows. */}
+        <div className="flex justify-center bg-surface-hover">
+          <CoverImage src={a.coverImage} alt={a.imageAlt} eager className="h-auto max-h-[min(70vh,520px)] w-auto max-w-full" />
+        </div>
         {credit && (credit.author || credit.license) && (
           <figcaption className="px-4 py-2.5 text-xs text-subtle">
             Image: {credit.author || 'Unknown author'}

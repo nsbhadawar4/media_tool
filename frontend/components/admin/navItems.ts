@@ -10,6 +10,7 @@ import {
   GraduationCap,
   HardDrive,
   Image as ImageIcon,
+  FileClock,
   FilePlus2,
   LayoutDashboard,
   LayoutTemplate,
@@ -139,8 +140,9 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     // /knowledge. Status tabs and categories live on the list page itself.
     label: 'Knowledge Hub',
     items: [
-      { href: '/admin/knowledge', label: 'Knowledge Articles', icon: Library, except: ['/admin/knowledge/new'] },
+      { href: '/admin/knowledge', label: 'Knowledge Articles', icon: Library, except: ['/admin/knowledge/new', '/admin/knowledge/drafts'] },
       { href: '/admin/knowledge/new', label: 'Add New', icon: FilePlus2 },
+      { href: '/admin/knowledge/drafts', label: 'Drafts', icon: FileClock },
     ],
   },
   {

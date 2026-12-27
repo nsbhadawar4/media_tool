@@ -33,6 +33,16 @@ export function matchesTitle(typed: string[], title: string): boolean {
   });
 }
 
+/** Common words of Hindi titles typed in Latin letters, in English ("Haldighati ka yuddh" → haldighati battle). */
+const HINGLISH: Record<string, string> = { yuddh: 'battle', yudh: 'battle', yudhh: 'battle', ladai: 'battle', jung: 'battle', jang: 'battle', andolan: 'movement', vidroh: 'rebellion', kranti: 'revolution', samrajya: 'empire', vansh: 'dynasty', itihas: 'history', mandir: 'temple', kila: 'fort', qila: 'fort', nadi: 'river', vishwa: 'world', bharat: 'india', khoj: 'discovery' };
+const PARTICLES = new Set(['ka', 'ki', 'ke', 'ko', 'aur', 'mein', 'me', 'se', 'ne', 'hai', 'tha', 'thi', 'kab', 'kya', 'hua']);
+export function fromHinglish(words: string[]): string[] {
+  if (!words.some((w) => HINGLISH[w] || PARTICLES.has(w))) return words;
+  const english = words.filter((w) => !PARTICLES.has(w)).map((w) => HINGLISH[w] ?? w);
+  // "Vishwa yuddh" is a world war, not a battle.
+  return english.map((w, i) => (w === 'battle' && english[i - 1] === 'world' ? 'war' : w));
+}
+
 export class WikipediaTitleProvider implements TitleSearchProvider {
   readonly name = 'Wikipedia';
   /** Until when Wikipedia asked not to be asked again (429 Retry-After). */
@@ -75,6 +85,8 @@ export class WikipediaTitleProvider implements TitleSearchProvider {
       return [...fitting.filter((p) => !OFF_SUBJECT.test(p.description)), ...fitting.filter((p) => OFF_SUBJECT.test(p.description))];
     };
     let results = await inTitle(all);
+    const english = fromHinglish(all);
+    if (!results.length && english !== all && english.length) results = await inTitle(english);
     // A question ("who discovered electricity?") is no article's name: look for what it is about.
     const about = specificWords(all);
     if (!results.length && about.length < all.length) results = await inTitle(about);

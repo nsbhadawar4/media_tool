@@ -471,7 +471,7 @@ export async function storeContentImage(
     const out = await sharp(input, { animated: false })
       .rotate()
       .resize(width, height, fit === 'cover' ? { fit: 'cover', position: 'attention' } : { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 80 })
+      .webp({ quality: 88 })
       .toBuffer({ resolveWithObject: true });
     webp = out.data;
     info = out.info;
@@ -492,10 +492,10 @@ export async function storeContentImage(
   return { url: `/api/content/images/${name}`, width: info.width, height: info.height };
 }
 
-/** A class picture: cropped 4:3 to 1200×900 WebP (see storeContentImage). */
+/** A class picture: cropped 4:3 to 1600×1200 WebP (see storeContentImage). */
 export const uploadContentImage = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) throw AppError.badRequest('Choose an image to upload');
-  const stored = await storeContentImage(req.file.buffer, { width: 1200, height: 900, fit: 'cover' });
+  const stored = await storeContentImage(req.file.buffer, { width: 1600, height: 1200, fit: 'cover' });
   sendSuccess(res, stored, 201, undefined, 'Image uploaded');
 });
 

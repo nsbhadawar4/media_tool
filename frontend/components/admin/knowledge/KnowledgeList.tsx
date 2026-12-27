@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArchiveRestore, CalendarDays, Eye, EyeOff, ExternalLink, FilterX, Landmark, Library, PencilLine, Plus, SearchX, Send, Star, ToggleLeft, ToggleRight, Trash2, type LucideIcon } from 'lucide-react';
+import { ArchiveRestore, CalendarDays, Eye, EyeOff, ExternalLink, FileClock, FilterX, Landmark, Library, PencilLine, Plus, SearchX, Send, Star, ToggleLeft, ToggleRight, Trash2, type LucideIcon } from 'lucide-react';
 import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticleRow, type KnowledgeListQuery, type KnowledgeView } from '@/lib/api/knowledge';
 import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError, resolveAssetUrl } from '@/lib/api/client';
@@ -57,13 +57,14 @@ function errorText(err: unknown): string {
  * Admin → Knowledge Hub → Knowledge Articles: one list with tabs (All | Published | Drafts | Disabled |
  * Archived, kept in the address as ?view=), search, category, date and status filters; a table on wide
  * screens and cards on smaller ones. Deleting moves an article to the admin panel's Trash.
+ * `drafts`: the Drafts page, the same list with the Knowledge Hub's drafts only.
  */
-export function KnowledgeList() {
+export function KnowledgeList({ drafts = false }: { drafts?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
   const requested = useSearchParams().get('view');
-  const view = VIEWS.find((v) => v.value === requested)?.value ?? 'all';
+  const view = drafts ? 'draft' : (VIEWS.find((v) => v.value === requested)?.value ?? 'all');
   const [search, setSearch] = useState('');
   const q = useDebounce(search.trim(), 350);
   const [category, setCategory] = useState('');
@@ -131,10 +132,10 @@ export function KnowledgeList() {
   return (
     <div className="space-y-5">
       <PageHeader
-        icon={Library}
+        icon={drafts ? FileClock : Library}
         eyebrow="Knowledge Hub"
-        title="Knowledge Articles"
-        description="Create and manage historical events, discoveries, people and important knowledge."
+        title={drafts ? 'Drafts' : 'Knowledge Articles'}
+        description={drafts ? 'Knowledge Hub articles saved as drafts. Only administrators see them until you publish.' : 'Create and manage historical events, discoveries, people and important knowledge.'}
         actions={
           <>
             <Link href="/knowledge" target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground">
@@ -146,8 +147,9 @@ export function KnowledgeList() {
         }
       />
 
-      <KnowledgeStatCards active={view} />
+      {!drafts && <KnowledgeStatCards active={view} />}
 
+      {!drafts && (
       <nav aria-label="Article tabs" className="app-no-scrollbar flex max-w-full gap-1 overflow-x-auto border-b border-border">
         {VIEWS.map((t) => (
           <Link
@@ -161,12 +163,14 @@ export function KnowledgeList() {
           </Link>
         ))}
       </nav>
+      )}
 
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search title, description or category…" className="sm:max-w-none! lg:flex-1" />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
           <CategorySelect value={category} onChange={(v) => (setCategory(v), setPage(1))} allLabel="All categories" className="col-span-2 h-10 sm:col-span-1 lg:w-52" />
           <DateFilter value={range} onChange={(v) => (setRange(v), setPage(1))} />
+          {!drafts && (
           <Select
             aria-label="Status"
             value={view}
@@ -174,6 +178,7 @@ export function KnowledgeList() {
             options={VIEWS.map((v) => ({ value: v.value, label: v.value === 'all' ? 'All statuses' : v.value === 'draft' ? 'Draft' : v.label }))}
             className="h-10 lg:w-36"
           />
+          )}
         </div>
         {filtered && (
           <button type="button" onClick={clear} className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl px-2 text-sm font-medium text-accent-2 hover:underline">

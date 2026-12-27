@@ -81,9 +81,9 @@ function Block({ block: b }: { block: KnowledgeBlock }) {
     }
     case 'image':
       return b.url ? (
-        <figure className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <figure className="overflow-hidden rounded-2xl border border-border bg-surface-hover">
           {/* eslint-disable-next-line @next/next/no-img-element -- uploads and licensed links of any size; lazy-loaded */}
-          <img src={imageSrc(b.url)} alt={b.alt || b.caption || ''} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-auto max-h-[560px] w-full object-cover" />
+          <img src={imageSrc(b.url)} alt={b.alt || b.caption || ''} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="mx-auto h-auto max-h-[min(70vh,520px)] w-auto max-w-full object-contain" />
           {(b.caption || b.cite) && (
             <figcaption className="px-4 py-3 text-sm text-muted">
               {b.caption}

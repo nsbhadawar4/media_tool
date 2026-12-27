@@ -278,6 +278,15 @@ export const locationSearchQuerySchema = z
   })
   .strict();
 
+/** What a description is generated from: the title and the selected pictures. */
+export const describeArticleSchema = z
+  .object({
+    title: text(200).pipe(z.string().min(3, 'Enter a title first')),
+    images: z.array(z.object({ alt: text(300), sourceUrl: httpUrl }).strict()).max(MAX_ARTICLE_IMAGES).default([]),
+  })
+  .strict();
+export type DescribeArticleInput = z.output<typeof describeArticleSchema>;
+
 /** A suggested picture to keep: fetched by the server from the provider's own image host only. */
 export const importImageSchema = z
   .object({

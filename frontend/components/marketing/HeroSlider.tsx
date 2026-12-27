@@ -128,9 +128,10 @@ export function HeroSlider({ slides }: { slides: readonly HeroSlide[] }) {
                   src={slide.image}
                   alt=""
                   fill
-                  sizes="100vw"
+                  // The banner is cropped to its height on a tall screen, so the picture is wider than the screen there.
+                  sizes="(max-aspect-ratio: 16/9) 178vh, 100vw"
                   preload={i === 0}
-                  quality={75}
+                  quality={90}
                   className={cn('mk-hs-img object-cover', slide.flip && '-scale-x-100')}
                   style={slide.focus ? { objectPosition: slide.focus } : undefined}
                 />

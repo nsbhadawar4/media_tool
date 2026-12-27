@@ -10,6 +10,7 @@ import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError } from '@/lib/api/client';
 import { eventWhen } from '@/lib/knowledge/dates';
 import { isDay } from '@/lib/knowledge/calendar';
+import { generatedBlocks } from '@/lib/knowledge/richText';
 import { dateErrors, draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, type FieldErrors } from '@/lib/knowledge/editor';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Input, Label, Textarea } from '@/components/ui/Input';
@@ -83,6 +84,9 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const dirty = now !== baseline;
   const status = current?.status ?? 'draft';
   const archived = status === 'archived';
+  /** Back to the list this article is on. */
+  const savedDraft = current?.status === 'draft';
+  const listHref = savedDraft ? '/admin/knowledge/drafts' : '/admin/knowledge';
   const category = categories.data?.find((c) => c.id === draft.category) ?? null;
   // Two complete dates in the wrong order are pointed out at once; an unfinished one when it is left.
   const dates = isDay(draft.eventDate) && isDay(draft.endDate) ? dateErrors(draft) : {};
@@ -130,6 +134,32 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   useEffect(() => {
     latest.current = now;
   }, [now]);
+
+  // The title and pictures as they are when a generated description arrives.
+  const asked = useRef(draft);
+  useEffect(() => {
+    asked.current = draft;
+  }, [draft]);
+  const generateDescription = async () => {
+    const title = draft.title.trim();
+    try {
+      const { data } = await knowledgeApi.generateDescription(title, draft.images);
+      if (asked.current.title.trim() !== title) {
+        toast.error('The title changed while the description was being written. Generate it again.');
+        return null;
+      }
+      // The article the facts come from is the reference, unless the admin gave one.
+      const { source } = data;
+      if (source) setDraft((d) => (d.source.trim() || d.sourceUrl.trim() ? d : { ...d, source: `${source.name} — ${source.title}`, sourceUrl: source.url }));
+      if (source) toast.success(`Description generated from ${source.name}: ${source.title}. Read it through before publishing.`);
+      else toast.error('Description generated, but no source was found to check it against. Verify its dates and facts before publishing.');
+      if (data.unrelatedImages.length) toast.error(`Selected image ${data.unrelatedImages.map((i) => i + 1).join(', ')} may not match this title. Please check.`);
+      return generatedBlocks(data.blocks);
+    } catch (err) {
+      toast.error(errorText(err));
+      return null;
+    }
+  };
 
   const showErrors = (fields: FieldErrors) => {
     setErrors(fields);
@@ -199,8 +229,8 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
     <div className="w-full">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <Link href="/admin/knowledge" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
-            <ArrowLeft aria-hidden className="h-4 w-4" /> Knowledge Articles
+          <Link href={listHref} className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
+            <ArrowLeft aria-hidden className="h-4 w-4" /> {savedDraft ? 'Drafts' : 'Knowledge Articles'}
           </Link>
           <h1 className="brand-title truncate text-[26px] leading-tight text-foreground sm:text-[32px]">{current ? 'Edit Knowledge' : 'Add New Knowledge'}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -251,7 +281,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
             <p id="ka-description-label" className="mb-1.5 text-[13px] font-medium text-foreground-soft">
               Description <span className="text-danger">*</span>
             </p>
-            <DescriptionEditor id="ka-description" labelledBy="ka-description-label" initial={initial.content} onChange={(content) => set('content', content)} invalid={Boolean(errors.content)} />
+            <DescriptionEditor id="ka-description" labelledBy="ka-description-label" initial={initial.content} onChange={(content) => set('content', content)} generate={draft.title.trim().length >= 3 && !archived && !addingImages ? generateDescription : undefined} invalid={Boolean(errors.content)} />
             <Hint error={errors.content}>Write what happened, in as much detail as you like.</Hint>
           </div>
         </Section>
@@ -339,7 +369,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
       {/* Always in reach. The offset undoes the page's bottom padding (.app-main-pad), which sticky counts from. */}
       <div className="sticky -bottom-6 z-20 -mx-4 mt-5 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-t-2xl sm:border-x">
         <div className="flex gap-2 sm:justify-end [&>*]:flex-1 sm:[&>*]:flex-none">
-          <Link href="/admin/knowledge" className="inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground sm:order-none sm:px-5">
+          <Link href={listHref} className="inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground sm:order-none sm:px-5">
             Cancel
           </Link>
           {archived ? (

@@ -95,7 +95,7 @@ export default async function PublicClassPage({ params, searchParams }: Params) 
   const subtitle = view.subtitle || (view.isCode ? builtInSubtitle(view.level) : undefined);
 
   return (
-      <div style={classVars(view.level)} className="relative px-4 pb-20 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+      <div style={classVars(view.level)} className="relative px-4 pb-20 pt-4 sm:px-6 sm:pt-5 lg:px-8">
         <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-6xl">
           <div className="mb-6">

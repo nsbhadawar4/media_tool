@@ -101,6 +101,9 @@ const CONTENT_SECURITY_POLICY = Object.entries(isProduction ? PRODUCTION_CSP : D
   .join('; ');
 
 const nextConfig: NextConfig = {
+  /** Every next/image is served at this quality (the default, 75, softens detail). */
+  images: { qualities: [90] },
+
   async redirects() {
     return [
       // Classes are managed in Manage Courses; the old list's address still works.
@@ -108,7 +111,7 @@ const nextConfig: NextConfig = {
       // The Knowledge Hub moved from /history; its admin tabs became ?view= on one list.
       { source: '/history/:slug*', destination: '/knowledge/:slug*', permanent: true },
       { source: '/admin/knowledge/published', destination: '/admin/knowledge?view=published', permanent: false },
-      { source: '/admin/knowledge/drafts', destination: '/admin/knowledge?view=draft', permanent: false },
+      { source: '/admin/knowledge', has: [{ type: 'query', key: 'view', value: 'draft' }], destination: '/admin/knowledge/drafts', permanent: false },
       { source: '/admin/knowledge/disabled', destination: '/admin/knowledge?view=disabled', permanent: false },
       { source: '/admin/knowledge/archived', destination: '/admin/knowledge?view=archived', permanent: false },
       { source: '/admin/knowledge/featured', destination: '/admin/knowledge', permanent: false },

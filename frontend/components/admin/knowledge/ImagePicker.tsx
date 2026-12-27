@@ -51,6 +51,8 @@ export function ImagePicker({
   const closeViewer = useCallback(() => setViewer(null), []);
   /** Pictures already copied here, so one that is deselected and selected again isn't copied twice. */
   const copied = useRef(new Map<string, KnowledgePicture>());
+  /** Those that came with the saved article, perhaps smaller than what is kept now: chosen again, they are copied afresh. */
+  const older = useRef(new Set<string>());
   /** What is being copied right now — ahead of the next render, so quick clicks can't pass the limit. */
   const pending = useRef(new Set<string>());
   const fileRef = useRef<HTMLInputElement>(null);
@@ -92,6 +94,7 @@ export function ImagePicker({
       const { data } = await run();
       const picture = { url: data.url, alt: typed, credit };
       copied.current.set(key, picture);
+      older.current.delete(key);
       onChange((list) => addPicture(list, picture));
     } catch (err) {
       notify(err instanceof Error ? err.message : 'That picture could not be added', 'error');
@@ -102,12 +105,13 @@ export function ImagePicker({
   const toggle = (key: string) => {
     const selected = value.find((p) => pictureKey(p) === key);
     if (selected) {
+      if (!copied.current.has(key)) older.current.add(key);
       copied.current.set(key, selected);
       return onChange((list) => removePicture(list, key));
     }
     const known = copied.current.get(key);
-    if (known && !full) return onChange((list) => addPicture(list, known));
     const s = results.find((r) => suggestionKey(r) === key);
+    if (known && !full && !(s && older.current.has(key))) return onChange((list) => addPicture(list, known));
     if (s) void store(key, () => knowledgeApi.importImage(s.imageUrl, s.provider), creditOf(s));
   };
   const upload = (file: File) => {
@@ -273,7 +277,7 @@ function Slider({ labelledBy, children }: { labelledBy: string; children: ReactN
   const button = 'absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-card transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-0';
   return (
     <div className="relative">
-      <ul ref={ref} onScroll={measure} aria-labelledby={labelledBy} className={cn(ROW, '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory scroll-px-px overflow-x-auto overscroll-x-contain')}>
+      <ul ref={ref} onScroll={measure} aria-labelledby={labelledBy} className={cn(ROW, '[scrollbar-width:none]! [&::-webkit-scrollbar]:hidden! snap-x snap-mandatory scroll-px-px overflow-x-auto overscroll-x-contain')}>
         {children}
       </ul>
       <button type="button" aria-label="Previous images" onClick={() => slide(-1)} disabled={!can.prev} className={cn(button, 'left-1 sm:-left-4')}>

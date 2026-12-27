@@ -146,7 +146,7 @@ test('an administrator adds Class 6 with subjects (existing and new) and a pictu
   const img = await fetch(`${baseUrl}${url}`);
   assert.equal(img.status, 200);
   assert.equal(img.headers.get('content-type'), 'image/webp');
-  assert.equal((await sharp(Buffer.from(await img.arrayBuffer())).metadata()).width, 1200);
+  assert.equal((await sharp(Buffer.from(await img.arrayBuffer())).metadata()).width, 1600);
 
   const res = await call(
     'POST',

@@ -56,7 +56,7 @@ export default async function LessonPage({ params }: Params) {
   const where = { class: cls.slug, subject: subject.key, chapter: chapter.slug };
 
   return (
-    <div style={classVars(cls.classLevel)} className="relative px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+    <div style={classVars(cls.classLevel)} className="relative px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8">
       <div aria-hidden className="mk-hero-glow mk-hero-fade pointer-events-none absolute inset-0" />
       <div className="relative mx-auto flex max-w-3xl min-w-0 flex-col gap-5">
         <CourseBreadcrumb

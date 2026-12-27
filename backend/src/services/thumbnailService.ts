@@ -15,11 +15,11 @@ import { logger } from '../utils/logger';
 sharp.cache(false);
 
 /**
- * Longest edge of a generated thumbnail. Grid cards top out around 240 CSS px, so 480
- * keeps them crisp on 2x displays while staying a tiny fraction of the original's bytes.
+ * Longest edge of a generated thumbnail. Grid cards top out around 240 CSS px, but they crop:
+ * a wide or tall photo is scaled by its short edge, so 800 keeps those crisp on 2x displays too.
  */
-export const THUMBNAIL_MAX_EDGE = 480;
-const THUMBNAIL_QUALITY = 72;
+export const THUMBNAIL_MAX_EDGE = 800;
+const THUMBNAIL_QUALITY = 82;
 const THUMBNAIL_CONTENT_TYPE = 'image/webp';
 
 /** Thumbnails live in their own flat prefix, keyed off the original's unique stored name. */

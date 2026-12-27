@@ -40,11 +40,12 @@ test('dates read as a day, a range or words; a range alone makes a two-step time
   assert.deepEqual(timelineOf({ ...range, timeline: own }), own);
 });
 
-test('the sidebar has two Knowledge Hub entries, and only one of them lights up at a time', () => {
+test('the sidebar has three Knowledge Hub entries, and only one of them lights up at a time', () => {
   const items = ADMIN_NAV_GROUPS.find((g) => g.label === 'Knowledge Hub')!.items;
-  assert.deepEqual(items.map((i) => [i.label, i.href]), [['Knowledge Articles', '/admin/knowledge'], ['Add New', '/admin/knowledge/new']]);
+  assert.deepEqual(items.map((i) => [i.label, i.href]), [['Knowledge Articles', '/admin/knowledge'], ['Add New', '/admin/knowledge/new'], ['Drafts', '/admin/knowledge/drafts']]);
   const lit = (path: string) => items.filter((i) => isNavItemActive(path, i.href, i.exact, i.except)).map((i) => i.label);
   assert.deepEqual(lit('/admin/knowledge'), ['Knowledge Articles']);
   assert.deepEqual(lit('/admin/knowledge/abc/edit'), ['Knowledge Articles']);
   assert.deepEqual(lit('/admin/knowledge/new'), ['Add New']);
+  assert.deepEqual(lit('/admin/knowledge/drafts'), ['Drafts']);
 });

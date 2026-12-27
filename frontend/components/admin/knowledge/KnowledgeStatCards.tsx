@@ -7,8 +7,8 @@ import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeView } from '@/lib/api/knowl
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/utils/cn';
 
-/** The list, on one of its tabs. */
-export const viewHref = (view: KnowledgeView) => (view === 'all' ? '/admin/knowledge' : `/admin/knowledge?view=${view}`);
+/** The list, on one of its tabs; drafts have a page of their own. */
+export const viewHref = (view: KnowledgeView) => (view === 'draft' ? '/admin/knowledge/drafts' : view === 'all' ? '/admin/knowledge' : `/admin/knowledge?view=${view}`);
 
 export function useKnowledgeStats() {
   return useQuery({ queryKey: [...KNOWLEDGE_KEY, 'stats'], queryFn: async ({ signal }) => (await knowledgeApi.stats(signal)).data });

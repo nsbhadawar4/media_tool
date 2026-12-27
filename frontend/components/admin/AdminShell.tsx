@@ -81,7 +81,7 @@ export function AdminShell({
             // app-main-pad leaves room for the tab bar below `lg` and reproduces the previous
             // safe-area-only padding from `lg` up; app-scroll stops a flick past the end of a
             // gallery from dragging the whole page.
-            className={`app-main-pad app-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-6 outline-none sm:px-6 lg:px-8 lg:pt-8 max-md:data-[immersive=true]:p-0 ${hasFooter ? 'flex flex-col' : ''}`}
+            className={`app-main-pad app-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-4 outline-none sm:px-6 lg:px-8 lg:pt-5 max-md:data-[immersive=true]:p-0 ${hasFooter ? 'flex flex-col' : ''}`}
           >
             <div
               key={pathname}
