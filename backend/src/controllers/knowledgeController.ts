@@ -655,7 +655,7 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
   const { q, limit } = req.query as unknown as { q: string; limit: number };
   const provider = getImageSearchProvider();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timer = setTimeout(() => controller.abort(), 20_000);
   // The admin kept typing and the browser dropped this request: stop asking the provider.
   const gone = () => !res.writableEnded && controller.abort();
   res.on('close', gone);

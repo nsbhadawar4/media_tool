@@ -17,7 +17,7 @@ export interface LightboxItem {
   credit: KnowledgeImageCredit | null;
 }
 
-const ARROW = 'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/80';
+const ARROW = 'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-card transition hover:bg-surface-hover';
 
 /** The pictures one at a time, large, over the form: ← → or a swipe to browse, Escape to close. */
 export function ImageLightbox({
@@ -59,16 +59,16 @@ export function ImageLightbox({
   const near = total > 1 ? [...new Set([(index + 1) % total, (index + total - 1) % total])] : [];
 
   return createPortal(
-    <div ref={dialog} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="app-safe-bottom animate-fade-in fixed inset-0 z-60 flex flex-col bg-black/95 text-white outline-none">
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="app-safe-bottom animate-fade-in fixed inset-0 z-60 flex flex-col bg-background text-foreground outline-none">
       <header className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <p aria-live="polite" className="text-sm font-medium tabular-nums">
           {index + 1} / {total}
         </p>
         <div className="flex items-center gap-3">
-          <p className="text-sm text-white/70">
-            Selected: <span className="font-medium tabular-nums text-white">{count} / {max}</span>
+          <p className="text-sm text-muted">
+            Selected: <span className="font-medium tabular-nums text-foreground">{count} / {max}</span>
           </p>
-          <button type="button" onClick={onClose} aria-label="Close preview" className="flex h-10 w-10 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Close preview" className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-foreground">
             <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
@@ -101,7 +101,7 @@ export function ImageLightbox({
         <div className="min-w-0">
           <p className="line-clamp-2 text-sm font-medium">{item.title}</p>
           {item.credit && (
-            <a href={item.credit.sourceUrl || undefined} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-1 text-xs text-white/65 hover:text-white">
+            <a href={item.credit.sourceUrl || undefined} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-1 text-xs text-muted hover:text-foreground">
               <span className="truncate">{[item.credit.author || 'Unknown author', item.credit.license, item.credit.provider].filter(Boolean).join(' · ')}</span>
               <ExternalLink aria-hidden className="h-3 w-3 shrink-0" />
             </a>
@@ -114,7 +114,7 @@ export function ImageLightbox({
           aria-pressed={state === 'selected'}
           className={cn(
             'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition disabled:cursor-not-allowed',
-            state === 'selected' ? 'bg-danger text-white hover:bg-danger/85' : state === 'full' ? 'bg-white/15 text-white/70' : 'bg-white text-black hover:bg-white/85',
+            state === 'full' ? 'bg-surface-hover text-muted' : state === 'free' ? 'border border-border bg-surface text-foreground shadow-card hover:border-border-strong hover:bg-surface-hover' : 'bg-accent text-accent-foreground hover:bg-accent-hover',
           )}
         >
           {state === 'adding' ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : state === 'selected' ? <Check aria-hidden className="h-4 w-4" /> : state === 'free' ? <Plus aria-hidden className="h-4 w-4" /> : null}
@@ -145,14 +145,14 @@ function Picture({ item, selected }: { item: LightboxItem; selected: boolean }) 
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- provider picture or our upload */}
       <img src={item.src} alt={item.title} referrerPolicy="no-referrer" onLoad={() => setStatus('ready')} onError={() => setStatus('failed')} className={cn('relative max-h-full max-w-full rounded-lg object-contain transition-opacity', status === 'ready' ? 'opacity-100' : 'opacity-0')} />
-      {status === 'loading' && <Loader2 aria-label="Loading the large image" className="absolute h-9 w-9 animate-spin text-white/90" />}
+      {status === 'loading' && <Loader2 aria-label="Loading the large image" className="absolute h-9 w-9 animate-spin text-accent" />}
       {status === 'failed' && (
-        <p role="alert" className="absolute flex items-center gap-2 rounded-lg bg-black/75 px-4 py-2.5 text-sm">
+        <p role="alert" className="absolute flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-foreground shadow-card">
           <ImageOff aria-hidden className="h-4 w-4" /> The large image could not be loaded.
         </p>
       )}
       {selected && (
-        <span className="absolute top-3 inline-flex items-center gap-1 rounded-md bg-danger px-2.5 py-1 text-xs font-semibold text-white">
+        <span className="absolute top-3 inline-flex items-center gap-1 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">
           <Check aria-hidden className="h-3.5 w-3.5" /> Selected
         </span>
       )}

@@ -48,7 +48,7 @@ export function ArticleEditor({ id }: { id?: string }) {
   if (id && article.isError) return <ErrorState error={article.error} onRetry={() => void article.refetch()} subject="this article" />;
   if (id && !article.data) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4" aria-busy="true" aria-label="Loading">
+      <div className="w-full space-y-4" aria-busy="true" aria-label="Loading">
         <Skeleton className="h-10 w-64 rounded-xl" />
         <Skeleton className="h-96 w-full rounded-2xl" />
         <Skeleton className="h-72 w-full rounded-2xl" />
@@ -196,7 +196,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const saving = (as: Visibility) => save.isPending && save.variables === as;
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="w-full">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link href="/admin/knowledge" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">

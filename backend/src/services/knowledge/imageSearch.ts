@@ -8,7 +8,8 @@ import { logger } from '../../utils/logger';
  * server will later download a chosen picture from (see importImage in the controller).
  *
  * The default is Wikimedia Commons: freely licensed pictures, no API key, and every result carries its
- * licence and author, which the article keeps as its credit line. Nothing is scraped from web pages.
+ * licence and author, which the article keeps as its credit line. Openverse (same terms, no key, its own
+ * request limit) steps in when Commons is busy or has too little. Nothing is scraped from web pages.
  */
 export interface ImageSuggestion {
   /** Stable id within the provider (for React keys and de-duplication). */
@@ -37,6 +38,8 @@ export interface ImageSearchProvider {
   /** Hosts its image files are served from; a chosen picture is fetched only from one of these. */
   readonly imageHosts: readonly string[];
   search(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]>;
+  /** Pictures of the wider subject ("brain" for "Brain matures at 25 myth"), for when nothing else is found. */
+  related?(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]>;
 }
 
 /**
@@ -134,6 +137,12 @@ export function specificWords(words: string[]): string[] {
   return specific.length ? specific : words;
 }
 
+/** What a long title is about, widest last: it opens with its subject, so its first two words, then the first. */
+function widerSubjects(title: string): string[][] {
+  const words = specificWords(keywords(title.replace(/\s*\([^)]*\)/g, ''))).filter((w) => !/^\d+$/.test(w));
+  return [words.slice(0, 2), words.slice(0, 1)].filter((w, i, all) => w.length > 0 && w.length !== all[i - 1]?.length);
+}
+
 /** Pictures that are about a page rather than its subject: icons, logos, maps of dialects, signatures… */
 const NOT_A_COVER = /\b(icon|logo|signature|symbol|coat of arms|wikiquote|wiktionary|commons|ambox|edit-clear|question book|padlock)\b/i;
 /** Wartime propaganda with slurs in its name is never suggested. */
@@ -204,6 +213,25 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
     return (body.items ?? []).filter((i) => i.type === 'image' && i.title).map((i) => ({ name: fileName(i.title!.replace(/^[^:]+:/, 'File:')), caption: (i.caption?.text ?? '').slice(0, CAPTION_START) }));
   }
 
+  /** The files of the Commons category named like the title. Doesn't use search, so it works while that is busy. */
+  private async categoryFiles(title: string, signal?: AbortSignal): Promise<CommonsPage[]> {
+    const body = await this.api<{ query?: { pages?: CommonsPage[] } }>(this.commons, { generator: 'categorymembers', gcmtitle: `Category:${title}`, gcmtype: 'file', gcmlimit: '40', ...FILE_DETAILS }, signal);
+    return body.query?.pages ?? [];
+  }
+
+  async related(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+    for (const words of widerSubjects(query)) {
+      const files = await this.files(words.join(' '), signal);
+      const usable = files.filter((f) => {
+        const name = fileName(f.title);
+        return coverage(words, name) >= 0.5 && !NOT_A_COVER.test(name) && !OFFENSIVE.test(name) && !GRAPHIC.test(name);
+      });
+      const results = usable.map((f) => this.toSuggestion(f)).filter((s): s is ImageSuggestion => s !== null);
+      if (results.length) return results.slice(0, limit);
+    }
+    return [];
+  }
+
   /** Commons' own file search, details included. No filetype: filter — popular titles make that query time out. */
   private async files(query: string, signal?: AbortSignal): Promise<CommonsPage[]> {
     const body = await this.api<{ query?: { pages?: CommonsPage[] } }>(this.commons, { generator: 'search', gsrsearch: query, gsrnamespace: '6', gsrlimit: '40', ...FILE_DETAILS }, signal);
@@ -241,8 +269,13 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
     // Some candidates turn out too small or the wrong kind of file: gather a few to spare.
     const enough = () => scores.size >= limit + 6;
 
+    let failure: unknown = null;
     const fromArticles = async () => {
-      const found = await this.articles(host, query, signal);
+      // A title taken from the suggestions is an article's own name: without search, go straight to it.
+      const found = await this.articles(host, query, signal).catch((err: unknown): ArticlePage[] => {
+        failure = err;
+        return [{ title: query }];
+      });
       // Sharing only a common word ("Battle of Plassey" for "Battle of Panipat") is not a match.
       const related = found.map((a) => ({ ...a, match: about(a.title) ? coverage(wanted, a.title) : 0 }));
       // The article the title is about: the best match among the first results.
@@ -271,8 +304,7 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
         if (match >= least && about(name)) add(name, base - i / 2 + match * 25);
       });
     };
-    let failure: unknown = null;
-    await fromArticles().catch((err: unknown) => (failure = err));
+    await fromArticles().catch((err: unknown) => (failure ??= err));
     if (!enough()) await fromFiles(query, 40, 0.5).catch((err: unknown) => (failure ??= err));
     if (!scores.size && failure) throw failure;
     let results = await this.pick(scores, details, limit, signal);
@@ -282,6 +314,17 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
       await fromFiles(specific.join(' '), 10, 0).catch(() => undefined);
       if (scores.size > had) results = await this.pick(scores, details, limit, signal);
     }
+    if (failure && results.length < Math.min(limit, 6)) {
+      const had = scores.size;
+      const files = await this.categoryFiles(query, signal).catch(() => []);
+      files.forEach((page, i) => {
+        details.set(fileName(page.title).toLowerCase(), page);
+        add(fileName(page.title), 30 - i / 2);
+      });
+      if (scores.size > had) results = await this.pick(scores, details, limit, signal);
+    }
+    // Candidates that all turned out unusable, with a search that failed, is not "nothing exists".
+    if (!results.length && failure) throw failure;
     return results;
   }
 
@@ -333,7 +376,150 @@ export class WikimediaCommonsProvider implements ImageSearchProvider {
   }
 }
 
-let provider: ImageSearchProvider = new WikimediaCommonsProvider();
+interface OpenverseImage {
+  id: string;
+  title?: string | null;
+  url?: string;
+  thumbnail?: string;
+  foreign_landing_url?: string;
+  creator?: string | null;
+  license?: string;
+  license_version?: string | null;
+  license_url?: string | null;
+  source?: string;
+  width?: number | null;
+  height?: number | null;
+  mature?: boolean;
+  tags?: Array<{ name?: string }> | null;
+}
+
+const OPENVERSE_SOURCES: Record<string, string> = { flickr: 'Flickr', wikimedia: 'Wikimedia Commons' };
+
+function licenseName(license = '', version?: string | null): string {
+  if (license === 'pdm') return 'Public domain';
+  return [license === 'cc0' ? 'CC0' : `CC ${license.toUpperCase()}`, version].filter(Boolean).join(' ');
+}
+
+/** Openly licensed pictures from Flickr and Commons through Openverse; only licences that allow any use. */
+export class OpenverseProvider implements ImageSearchProvider {
+  readonly name = 'Openverse';
+  readonly imageHosts = ['live.staticflickr.com', 'upload.wikimedia.org'] as const;
+  /** Until when Openverse asked not to be asked again: up to a day once the anonymous allowance is used. */
+  private pausedUntil = 0;
+
+  constructor(private readonly fetchImpl: typeof fetch = (...args) => fetch(...args)) {}
+
+  async search(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+    // "Mercury (planet)": the brackets only tell articles apart.
+    const subject = query.replace(/\s*\([^)]*\)/g, '').trim() || query;
+    const specific = specificWords(keywords(subject));
+    const results = await this.find(subject, specific, limit, signal);
+    // A long or unusual title: look once more for just what it is about.
+    const shorter = specific.join(' ');
+    if (results.length || !shorter || shorter === subject.toLowerCase()) return results;
+    return this.find(shorter, specific, limit, signal);
+  }
+
+  async related(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+    for (const words of widerSubjects(query)) {
+      const results = await this.find(words.join(' '), words, limit, signal);
+      if (results.length) return results;
+    }
+    return [];
+  }
+
+  private async find(q: string, specific: string[], limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+    if (Date.now() < this.pausedUntil) throw new Error('Openverse asked us to slow down');
+    const params = new URLSearchParams({ q, page_size: '20', source: Object.keys(OPENVERSE_SOURCES).join(','), license_type: 'commercial,modification' });
+    const res = await this.fetchImpl(`https://api.openverse.org/v1/images/?${params}`, { headers: { 'User-Agent': 'media_tool-knowledge-hub/1.0', Accept: 'application/json' }, signal });
+    if (res.status === 429) this.pausedUntil = Date.now() + Math.min(Math.max(Number(res.headers.get('retry-after')) || 60, 1), 86_400) * 1000;
+    if (!res.ok) throw new Error(`Openverse answered ${res.status}`);
+    const body = (await res.json()) as { results?: OpenverseImage[] };
+    const titles = new Set<string>();
+    const out: ImageSuggestion[] = [];
+    for (const image of body.results ?? []) {
+      const title = plain(image.title).replace(/^File:/i, '').replace(/\.(jpe?g|png|webp|gif)$/i, '');
+      const words = `${title} ${(image.tags ?? []).map((t) => t.name ?? '').join(' ')}`;
+      const imageUrl = httpsOnly(image.url);
+      if (!imageUrl || image.mature || !/\.(jpe?g|png|webp|gif)$/i.test(new URL(imageUrl).pathname)) continue;
+      if (!(this.imageHosts as readonly string[]).includes(new URL(imageUrl).hostname)) continue;
+      if ((image.width ?? 0) < 400 || (image.height ?? 0) < 250) continue;
+      if (NOT_A_COVER.test(title) || OFFENSIVE.test(words) || (GRAPHIC.test(words) && !GRAPHIC.test(q))) continue;
+      if (coverage(specific, words) < 0.5) continue;
+      // One photographer's series often shares a title: one of it is enough.
+      if (titles.has(title.toLowerCase())) continue;
+      titles.add(title.toLowerCase());
+      out.push({
+        id: `openverse-${image.id}`,
+        title: title || q,
+        thumbnailUrl: httpsOnly(image.thumbnail) || imageUrl,
+        thumbnailSrcSet: '',
+        imageUrl,
+        width: image.width ?? 0,
+        height: image.height ?? 0,
+        author: plain(image.creator),
+        license: licenseName(image.license, image.license_version),
+        licenseUrl: httpsOnly(image.license_url),
+        sourceUrl: httpsOnly(image.foreign_landing_url),
+        provider: OPENVERSE_SOURCES[image.source ?? ''] ?? this.name,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+}
+
+/** The same file from two providers, whatever size either links to. */
+const fileKey = (s: ImageSuggestion) => decodeURIComponent(new URL(s.imageUrl).pathname.split('/').pop() ?? '').replace(/^\d+px-/, '').toLowerCase();
+
+/** Asks the first provider, and the second when that fails or finds less than a row of pictures. */
+export class FallbackImageProvider implements ImageSearchProvider {
+  readonly name: string;
+  readonly imageHosts: readonly string[];
+
+  constructor(
+    private readonly first: ImageSearchProvider,
+    private readonly second: ImageSearchProvider,
+    /** How long the first may take, so the second still has time to answer. */
+    private readonly patience = 9_000,
+  ) {
+    this.name = `${first.name} and ${second.name}`;
+    this.imageHosts = [...new Set([...first.imageHosts, ...second.imageHosts])];
+  }
+
+  async search(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+    const timeout = AbortSignal.timeout(this.patience);
+    let failure: unknown = null;
+    const found = await this.first.search(query, limit, signal ? AbortSignal.any([signal, timeout]) : timeout).catch((err: unknown) => {
+      failure = err;
+      return [] as ImageSuggestion[];
+    });
+    signal?.throwIfAborted();
+    if (found.length >= Math.min(limit, 6)) return found;
+    if (failure) logger.info(`[knowledge] ${this.first.name} is unavailable, asking ${this.second.name}: ${failure instanceof Error ? failure.message : String(failure)}`);
+    const have = new Set(found.map(fileKey));
+    const attempts = [
+      () => this.second.search(query, limit, signal),
+      // Nothing shows the title itself: its wider subject.
+      () => (found.length ? undefined : this.first.related?.(query, limit, signal)),
+      () => (found.length ? undefined : this.second.related?.(query, limit, signal)),
+    ];
+    for (const attempt of attempts) {
+      try {
+        const more = ((await attempt()) ?? []).filter((s) => !have.has(fileKey(s)));
+        if (more.length) return [...found, ...more].slice(0, limit);
+      } catch (err) {
+        signal?.throwIfAborted();
+        failure ??= err;
+      }
+    }
+    // "Nothing found" is only certain when everyone has answered.
+    if (!found.length && failure) throw failure;
+    return found;
+  }
+}
+
+let provider: ImageSearchProvider = new FallbackImageProvider(new WikimediaCommonsProvider(), new OpenverseProvider());
 
 /** Recent answers, so going back to a title (or two editors on one subject) doesn't ask the provider again. */
 const CACHE_MS = 12 * 3_600_000;

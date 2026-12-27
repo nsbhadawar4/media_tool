@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ImageOff, Loader2, Plus, Upload, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ImageOff, Loader2, Plus, Upload, X } from 'lucide-react';
 import { knowledgeApi, type ImageSuggestion, type KnowledgePicture } from '@/lib/api/knowledge';
 import { resolveAssetUrl } from '@/lib/api/client';
 import { MAX_PICTURES, addPicture, makeCover, pictureKey, removePicture, suggestionKey } from '@/lib/knowledge/pictures';
@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/utils/cn';
 import { ImageLightbox, type LightboxItem } from './ImageLightbox';
 
-const GRID = 'grid grid-cols-1 gap-3 min-[340px]:grid-cols-2 lg:grid-cols-4';
+/** One row, never wrapping: six pictures in view on a desktop, fewer on narrower screens. */
+const ROW = 'grid grid-flow-col gap-3 p-px auto-cols-[calc((100%-0.75rem)/2)] sm:auto-cols-[calc((100%-1.5rem)/3)] lg:auto-cols-[calc((100%-2.25rem)/4)] xl:auto-cols-[calc((100%-3.75rem)/6)]';
 const EMPTY = 'flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-strong px-4 py-6 text-center text-sm text-muted';
 const BADGE = 'inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition';
 
@@ -64,11 +65,14 @@ export function ImagePicker({
     staleTime: 30 * 60_000,
     retry: false,
     // The provider limits how often it can be asked: when it says no, look again by itself.
-    refetchInterval: (q) => (q.state.status === 'error' ? 30_000 : false),
+    refetchInterval: (q) => (q.state.status === 'error' ? 8_000 : false),
   });
   const results = suggestions.data?.results ?? [];
+  // A pause the provider asks for lasts a minute at most: until then this is still "searching".
+  const waiting = suggestions.failureCount > 0 || suggestions.errorUpdateCount > 0;
+  const retrying = !suggestions.data && waiting && suggestions.errorUpdateCount < 9;
   // Also while the admin is still typing a different title: what is shown belongs to the old one.
-  const searching = typed.length >= 3 && (typed !== query || suggestions.isLoading);
+  const searching = typed.length >= 3 && (typed !== query || suggestions.isLoading || retrying);
 
   const taken = value.length + adding.length;
   const full = taken >= MAX_PICTURES;
@@ -117,16 +121,19 @@ export function ImagePicker({
         <h3 id="ka-images" className="text-[13px] font-medium text-foreground-soft">
           Suggested Images <span className="font-normal text-muted">— select up to {MAX_PICTURES} images</span>
         </h3>
-        {results.length > 0 && !searching && <p className="text-xs text-subtle">From {suggestions.data?.provider} · free to use with credit</p>}
+        {results.length > 0 && !searching && <p className="text-xs text-subtle">From {[...new Set(results.map((s) => s.provider))].join(' and ')} · free to use with credit</p>}
       </div>
 
       {typed.length < 3 ? (
         <p className={EMPTY}>Type the title above — matching images appear here.</p>
       ) : searching ? (
-        <div className={GRID} role="status" aria-label="Searching for images">
-          {Array.from({ length: 12 }, (_, i) => (
-            <Skeleton key={i} className="aspect-[4/3] w-full rounded-xl" />
-          ))}
+        <div role="status" aria-label="Searching for images">
+          <div className={cn(ROW, 'overflow-hidden')}>
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="aspect-[4/3] w-full rounded-xl" />
+            ))}
+          </div>
+          {typed === query && retrying && <p className="mt-2 text-xs text-muted">Still finding images — this can take up to a minute.</p>}
         </div>
       ) : suggestions.isError ? (
         <div className={EMPTY}>
@@ -139,13 +146,13 @@ export function ImagePicker({
       ) : !results.length ? (
         <p className={EMPTY}>No matching images for “{query}”. Try a more specific title, or upload your own.</p>
       ) : (
-        <ul aria-labelledby="ka-images" className={GRID}>
+        <Slider key={query} labelledBy="ka-images">
           {results.map((s, i) => {
             const key = suggestionKey(s);
             const state = stateOf(key);
             const chosen = state === 'selected' || state === 'adding';
             return (
-              <li key={s.id} className={cn('group relative aspect-[4/3] overflow-hidden rounded-xl border-2 bg-surface-hover transition', chosen ? 'border-danger!' : 'border-transparent! ring-1 ring-border hover:ring-border-strong')}>
+              <li key={s.id} className={cn('group relative aspect-[4/3] snap-start overflow-hidden rounded-xl border-2 bg-surface-hover transition', chosen ? 'border-accent!' : 'border-transparent! ring-1 ring-border hover:ring-border-strong')}>
                 <button
                   type="button"
                   onClick={() => setViewer({ items: results.map(asItem), start: i })}
@@ -163,7 +170,7 @@ export function ImagePicker({
                   aria-pressed={state === 'selected'}
                   aria-label={state === 'full' ? `Maximum ${MAX_PICTURES} selected` : `Select ${s.title}`}
                   title={state === 'full' ? `Maximum ${MAX_PICTURES} selected — remove one first` : undefined}
-                  className={cn(BADGE, 'absolute right-1.5 top-1.5 text-white disabled:cursor-not-allowed', chosen ? 'bg-danger' : 'bg-black/60 backdrop-blur-sm hover:bg-black/80', state === 'full' && 'opacity-60')}
+                  className={cn(BADGE, 'absolute right-1.5 top-1.5 text-white disabled:cursor-not-allowed', chosen ? 'bg-accent' : 'bg-black/60 backdrop-blur-sm hover:bg-black/80', state === 'full' && 'opacity-60')}
                 >
                   {state === 'adding' ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : state === 'selected' ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Plus aria-hidden className="h-3.5 w-3.5" />}
                   {state === 'adding' ? 'Adding…' : state === 'selected' ? 'Selected' : 'Select'}
@@ -171,7 +178,7 @@ export function ImagePicker({
               </li>
             );
           })}
-        </ul>
+        </Slider>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -238,6 +245,47 @@ export function ImagePicker({
   );
 }
 
+/** A single row that slides a full view at a time with its buttons, and by swipe or trackpad. */
+function Slider({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [can, setCan] = useState({ prev: false, next: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const prev = el.scrollLeft > 4;
+    const next = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCan((c) => (c.prev === prev && c.next === next ? c : { prev, next }));
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [measure]);
+  const slide = (direction: -1 | 1) => {
+    const el = ref.current;
+    if (!el) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: direction * (el.clientWidth + gap), behavior: still ? 'auto' : 'smooth' });
+  };
+  const button = 'absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-card transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-0';
+  return (
+    <div className="relative">
+      <ul ref={ref} onScroll={measure} aria-labelledby={labelledBy} className={cn(ROW, '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory scroll-px-px overflow-x-auto overscroll-x-contain')}>
+        {children}
+      </ul>
+      <button type="button" aria-label="Previous images" onClick={() => slide(-1)} disabled={!can.prev} className={cn(button, 'left-1 sm:-left-4')}>
+        <ChevronLeft aria-hidden className="h-5 w-5" />
+      </button>
+      <button type="button" aria-label="Next images" onClick={() => slide(1)} disabled={!can.next} className={cn(button, 'right-1 sm:-right-4')}>
+        <ChevronRight aria-hidden className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
 /** A suggestion's preview. A dozen asked for at once may see one turned away: it is asked for again. */
 function Thumbnail({ suggestion: s, dimmed }: { suggestion: ImageSuggestion; dimmed: boolean }) {
   const [attempt, setAttempt] = useState(0);
@@ -254,7 +302,7 @@ function Thumbnail({ suggestion: s, dimmed }: { suggestion: ImageSuggestion; dim
       key={attempt}
       src={s.thumbnailUrl}
       srcSet={s.thumbnailSrcSet || undefined}
-      sizes="(min-width: 1024px) 220px, (min-width: 340px) 48vw, 92vw"
+      sizes="(min-width: 1024px) 220px, (min-width: 640px) 32vw, 48vw"
       alt=""
       loading="lazy"
       decoding="async"

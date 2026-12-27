@@ -20,7 +20,7 @@ import { User } from '../src/models/User';
 import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeArticle';
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
-import { coverage, downloadSuggestedImage, keywords, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
+import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
 import { matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
 import { publicContent } from '../src/services/publicContent';
@@ -484,6 +484,41 @@ test('one save edits the article and its visibility; the card text follows the d
   assert.equal(plainText('***Both*** **a *b* c** [x](https://y.z) 2 \\* 3'), 'Both a b c x 2 * 3');
   const long = excerptOf([{ type: 'paragraph', text: 'word '.repeat(100), items: [] }]);
   assert.ok(long.length <= 241 && long.endsWith('word…'));
+});
+
+test('image fallback: Openverse answers when Commons is busy or finds little', async () => {
+  const image = (title: string, over = {}) => ({ id: title, title, url: `https://live.staticflickr.com/1/${encodeURIComponent(title)}.jpg`, thumbnail: 'https://api.openverse.org/t/', foreign_landing_url: `https://www.flickr.com/${encodeURIComponent(title)}`, creator: 'A', license: 'by-sa', license_version: '2.0', source: 'flickr', width: 1024, height: 768, tags: [], ...over });
+  const answer = [image('Human brain'), image('Human brain', { id: 'again' }), image('Brain model'), image('Red flowers'), image('Brain elsewhere', { url: 'https://example.com/brain.jpg' }), image('Tiny brain', { width: 200 })];
+  const openverse = new OpenverseProvider((async () => new Response(JSON.stringify({ results: answer }))) as unknown as typeof fetch);
+  const busy = new WikimediaCommonsProvider((async () => new Response('', { status: 429 })) as unknown as typeof fetch);
+  const found = await new FallbackImageProvider(busy, openverse).search('Human brain', 12);
+  assert.deepEqual(found.map((f) => f.title), ['Human brain', 'Brain model']);
+  assert.equal(found[0].license, 'CC BY-SA 2.0');
+  assert.equal(found[0].provider, 'Flickr');
+
+  // Pictures the first one did find stay in front, and the same file is not offered twice.
+  const few = { name: 'Few', imageHosts: [], search: async () => [{ ...found[1], id: 'few' }] };
+  assert.deepEqual((await new FallbackImageProvider(few, openverse).search('Human brain', 12)).map((f) => f.id), ['few', 'Human brain'].map((id) => (id === 'few' ? id : `openverse-${id}`)));
+  const down = { name: 'Down', imageHosts: [], search: async () => Promise.reject(new Error('offline')) };
+  assert.equal((await new FallbackImageProvider(few, down).search('Human brain', 12)).length, 1);
+  await assert.rejects(new FallbackImageProvider(down, down).search('Human brain', 12), /offline/);
+
+  // Search is busy, but the article and the category named like the title can still be read.
+  const page = (name: string) => ({ pageid: 1, title: `File:${name}`, imageinfo: [{ url: `https://upload.wikimedia.org/wikipedia/commons/a/ab/${name}`, width: 2000, height: 1500, mime: 'image/jpeg' }] });
+  const noSearch = (files: string[]) =>
+    new WikimediaCommonsProvider((async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname.includes('/media-list/')) return new Response(JSON.stringify({ items: [{ type: 'image', title: 'File:Lead.jpg' }] }));
+      const generator = url.searchParams.get('generator');
+      if (generator === 'search') return new Response(JSON.stringify({ error: { code: 'cirrussearch-too-busy-error' } }));
+      return new Response(JSON.stringify({ query: { pages: (generator ? files.slice(1) : files.slice(0, 1)).map(page) } }));
+    }) as unknown as typeof fetch);
+  assert.deepEqual((await noSearch(['Lead.jpg', 'Cortex.jpg']).search('Human brain', 12)).map((f) => f.title), ['Lead', 'Cortex']);
+  await assert.rejects(noSearch([]).search('Human brain', 12), /too-busy/, 'a failed search is not "no pictures"');
+
+  // A title no picture matches as a whole still gets pictures of its subject.
+  const picky = new OpenverseProvider((async (url: string) => new Response(JSON.stringify({ results: new URL(url).searchParams.get('q') === 'brain' ? answer : [] }))) as unknown as typeof fetch);
+  assert.equal((await new FallbackImageProvider(busy, picky).search('Brain matures at 25 myth', 12)).length, 2);
 });
 
 test('image relevance: the matching Wikipedia article leads, unrelated files are never offered, failures are not "no results"', async () => {
