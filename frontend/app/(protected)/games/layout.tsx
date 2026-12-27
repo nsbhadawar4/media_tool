@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
+import { PageGate } from '@/components/content/PageGate';
 import { SectionGate } from '@/components/content/SectionGate';
 
-/** /games/*: open only while the "games" website section is on (/admin/content/sections). */
+/** /games/*: open while the page is visible (Admin → Manage Pages) and the "games" feature is on (/admin/content/sections). */
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <SectionGate section="games" name="Games">
-      {children}
-    </SectionGate>
+    <PageGate route="/games">
+      <SectionGate section="games" name="Games">
+        {children}
+      </SectionGate>
+    </PageGate>
   );
 }

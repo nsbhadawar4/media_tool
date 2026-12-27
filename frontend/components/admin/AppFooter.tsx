@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PageLink } from '@/components/navigation/PageLink';
 import { HardDrive, KeyRound } from 'lucide-react';
 
 /**
@@ -19,13 +19,13 @@ export function AppFooter() {
         <ul className="flex flex-wrap items-center gap-x-1 gap-y-1">
           {LINKS.map(({ href, label, icon: Icon }) => (
             <li key={href}>
-              <Link
+              <PageLink
                 href={href}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-foreground-soft transition hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden />
                 {label}
-              </Link>
+              </PageLink>
             </li>
           ))}
         </ul>

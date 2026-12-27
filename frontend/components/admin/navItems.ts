@@ -13,11 +13,11 @@ import {
   FileClock,
   FilePlus2,
   LayoutDashboard,
-  LayoutTemplate,
   Library,
   type LucideIcon,
   Navigation,
   NotebookPen,
+  PanelsTopLeft,
   Puzzle,
   Settings,
   Shapes,
@@ -150,7 +150,8 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     label: 'Website & content',
     items: [
       { href: '/admin/content', label: 'Content overview', icon: Shapes, exact: true },
-      { href: '/admin/content/sections', label: 'Landing page', icon: LayoutTemplate },
+      // Which user-facing pages are open. The home page's sections are managed under Content → Landing page.
+      { href: '/admin/pages', label: 'Manage Pages', icon: PanelsTopLeft },
       { href: '/admin/content/dashboard', label: 'User dashboard', icon: LayoutDashboard },
       { href: '/admin/content/games', label: 'Games', icon: Gamepad2 },
       { href: '/admin/content/kid-games', label: 'Kid Games', icon: Puzzle },
@@ -165,11 +166,20 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** The groups without areas whose website section is switched off. */
-export function openNavGroups(groups: readonly NavGroup[], isSectionOn: (key: string) => boolean): NavGroup[] {
+/**
+ * The groups without areas whose website section is switched off, and without pages an administrator
+ * hid (`isPageOpen`, from usePageAccess). A parent stays while any of its pages is open, and opens the
+ * first of them when its own page is hidden; a group with nothing left goes.
+ */
+export function openNavGroups(groups: readonly NavGroup[], isSectionOn: (key: string) => boolean, isPageOpen: (href: string) => boolean = () => true): NavGroup[] {
   const open = (items: readonly NavItem[]): NavItem[] =>
-    items.filter((item) => !item.section || isSectionOn(item.section)).map((item) => (item.children ? { ...item, children: open(item.children) } : item));
-  return groups.map((group) => ({ ...group, items: open(group.items) }));
+    items.flatMap((item) => {
+      if (item.section && !isSectionOn(item.section)) return [];
+      if (!item.children) return isPageOpen(item.href) ? [item] : [];
+      const children = open(item.children);
+      return children.length ? [{ ...item, href: isPageOpen(item.href) ? item.href : children[0].href, children }] : [];
+    });
+  return groups.map((group) => ({ ...group, items: open(group.items) })).filter((group) => group.items.length > 0);
 }
 
 /** Flat list of real pages in display order — what the mobile tab bar slices into tabs and "More". */

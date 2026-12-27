@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { getPageAccess } from '@/lib/server/pageAccess';
+import { isPathOpen } from '@/lib/navigation/pageAccess';
 import { ContentUnavailableError } from '@/lib/server/contentErrors';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
@@ -73,7 +75,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
     );
   }
   const { class: cls, subject } = read.data;
-  const kidGamesOpen = isSectionOn(raw, 'kid-games');
+  const kidGamesOpen = isSectionOn(raw, 'kid-games') && isPathOpen(await getPageAccess(), '/kid-games');
   const games = kidGamesOpen ? subject.games : 0;
   const chapters = subject.chapters.filter((c) => c.slug);
   const chapterMinutes = chapters.reduce((n, c) => n + (c.estimatedMinutes ?? 0), 0);

@@ -14,10 +14,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary: 'btn-primary text-accent-foreground',
   secondary:
-    'border border-border bg-surface-elevated text-foreground shadow-card hover:-translate-y-px hover:border-border-strong hover:bg-surface-hover hover:shadow-lift active:translate-y-0 active:scale-[0.97]',
+    'border border-border bg-surface-elevated text-foreground shadow-card hover:-translate-y-px hover:border-border-strong hover:bg-surface-hover active:translate-y-0 active:scale-[0.97]',
   ghost: 'text-foreground-soft hover:bg-surface-hover hover:text-foreground active:scale-[0.97]',
   danger:
-    'bg-danger/10 text-danger border border-danger/25 hover:bg-danger hover:text-white btn-danger-glow active:scale-[0.97]',
+    'bg-danger/10 text-danger border border-danger/25 hover:bg-danger hover:text-white active:scale-[0.97]',
 };
 
 const SIZE_CLASSES: Record<Size, string> = {

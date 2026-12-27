@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useNavigationRouter } from '@/lib/navigation/progress';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { sessionEndedUrl } from '@/lib/auth/session';
 import { ADMIN_HOME_PATH, LOGIN_PATH, ONBOARDING_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
@@ -52,6 +53,14 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     if (adminOnUserDashboard) router.replace(ADMIN_HOME_PATH);
   }, [adminOnUserDashboard, router]);
 
+  // A page an administrator hid. Its own layout redirects on the server (PageGate); this covers a
+  // session that already had it open, and holds the menu back until what is hidden is known.
+  const pages = usePageAccess();
+  const pageHidden = Boolean(user) && pages.settled && !pages.isOpen(pathname);
+  useEffect(() => {
+    if (pageHidden) router.replace(pages.home);
+  }, [pageHidden, pages.home, router]);
+
   useEffect(() => {
     if (shouldRedirect) {
       router.replace(sessionError === 'rejected' ? sessionEndedUrl() : LOGIN_PATH);
@@ -62,7 +71,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     return <SessionCheckFailed onRetry={() => void refresh()} />;
   }
 
-  if (isLoading || !user || needsOnboarding || adminOnUserDashboard) {
+  if (isLoading || !user || needsOnboarding || adminOnUserDashboard || !pages.settled || pageHidden) {
     if (kidSubject) return <KidGameLoader variant={kidSubject} layout="boot" />;
     return gameSlug && isGameLoaderVariant(gameSlug) ? <GameLoading variant={gameSlug} layout="boot" /> : <FullPageSpinner />;
   }

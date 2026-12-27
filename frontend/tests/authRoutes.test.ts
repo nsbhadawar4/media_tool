@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { homePathForRole, isPublicPath, loginPathFor, postLoginPath, roleHintFromToken, showsSignInToSwitchAccount } from '../lib/auth/routes';
 import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, liveNavItems } from '../components/admin/navItems';
+import { CONTENT_TYPES } from '../components/admin/content/contentTypes';
 import { adminCrumbs, userCrumbs } from '../lib/admin/breadcrumbs';
 
 function fakeToken(payload: unknown): string {
@@ -164,7 +165,7 @@ test('admin and user navigation stay separate; the admin panel links every manag
     '/admin/reviews',
     '/admin/content',
     '/admin/courses',
-    '/admin/content/sections',
+    '/admin/pages',
     '/admin/content/subjects',
     '/admin/content/courses',
     '/admin/content/games',
@@ -175,6 +176,8 @@ test('admin and user navigation stay separate; the admin panel links every manag
   ]) {
     assert.ok(admin.includes(href), href);
   }
+  // Landing page sections are managed apart from page visibility: the content switcher links them.
+  assert.ok(CONTENT_TYPES.some((t) => t.slug === 'sections'), 'the section manager stays reachable');
   // The one shared exception: Storage Management, whose pages are the library routes an administrator
   // uses for their own files (the user app's /manage-storage, /folders, /media, /documents — not /admin copies).
   const shared = ['/manage-storage', '/folders', '/media', '/documents'];

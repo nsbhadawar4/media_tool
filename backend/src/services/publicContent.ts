@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 import { AppError } from '../utils/AppError';
 import { getPublicCatalog } from './contentService';
 import { getAppearance } from './settingsService';
+import { pageAccessFor, sessionRole } from './pageVisibility';
 import { loadPublicChapter, loadPublicCurriculum, loadPublicSchedule, loadPublicSubject, type ScheduleQuery } from '../controllers/adminCurriculumController';
 import { loadPublicManualCourse, loadPublicManualCourses } from '../controllers/adminManualCourseController';
 import { classChapterParamSchema, classSubjectParamSchema, slugParamSchema } from '../validators/classValidators';
@@ -31,6 +32,8 @@ const query = (input: Record<string, string> | undefined) => parse(publicSchedul
 export const publicContent = {
   catalog: () => getPublicCatalog(),
   appearance: () => getAppearance(),
+  /** Which user pages are closed to whoever holds this session cookie (Admin → Manage Pages). */
+  pageAccess: async (sessionToken: string | undefined) => pageAccessFor(await sessionRole(sessionToken)),
   curriculum: (slug: string, q?: Record<string, string>) => loadPublicCurriculum(parse(slugParamSchema, { slug }).slug, query(q)),
   schedule: (slug: string) => loadPublicSchedule(parse(slugParamSchema, { slug }).slug),
   subject: (slug: string, subject: string, q?: Record<string, string>) => {

@@ -4,6 +4,7 @@ import { Suspense, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useContentCatalog } from '@/lib/content/useContentCatalog';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { progressApi } from '@/lib/api/courses';
 import { ClassSubjectPicker, type PickerClass } from './ClassSubjectPicker';
 import { ThisMonthLearning } from './ThisMonthLearning';
@@ -23,6 +24,7 @@ const TILE_SKELETON = (
  */
 export function LearnClassPicker({ idPrefix = 'learn' }: { idPrefix?: string }) {
   const catalog = useContentCatalog();
+  const { isOpen } = usePageAccess();
   const learnProgress = useQuery({ queryKey: ['progress', 'classes'], queryFn: async () => (await progressApi.classes()).data, staleTime: 30_000, retry: false });
   const progress = useMemo(() => new Map((learnProgress.data ?? []).map((p) => [p.slug, p.percent])), [learnProgress.data]);
   const classes = useMemo<PickerClass[]>(() => catalog.classViews.map((c) => ({ ...c, subjects: catalog.subjectsFor(c.level).length })), [catalog]);
@@ -45,7 +47,7 @@ export function LearnClassPicker({ idPrefix = 'learn' }: { idPrefix?: string }) 
       {/* This academic month: where to continue, progress per subject, recent courses — from the learner's saved progress. */}
       <ThisMonthLearning />
       <Suspense fallback={TILE_SKELETON}>
-        <ClassSubjectPicker classes={classes} kidGamesOn={catalog.isSectionOn('kid-games')} progress={progress} idPrefix={idPrefix} />
+        <ClassSubjectPicker classes={classes} kidGamesOn={catalog.isSectionOn('kid-games') && isOpen('/kid-games')} progress={progress} idPrefix={idPrefix} />
       </Suspense>
     </div>
   );

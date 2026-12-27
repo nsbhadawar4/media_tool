@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { useQuery } from '@tanstack/react-query';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { FolderClosed, Search } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -51,7 +52,9 @@ export function GlobalSearchModal({ isOpen, onClose }: { isOpen: boolean; onClos
     enabled: isOpen,
   });
 
-  const folders = data?.data.folders ?? [];
+  // Results open on a page that isn't hidden (Admin → Manage Pages).
+  const { isOpen: isPageOpen } = usePageAccess();
+  const folders = isPageOpen('/folders') ? (data?.data.folders ?? []) : [];
   const media = data?.data.media ?? [];
   const hasResults = folders.length > 0 || media.length > 0;
 
@@ -138,7 +141,7 @@ export function GlobalSearchModal({ isOpen, onClose }: { isOpen: boolean; onClos
                     type="button"
                     onClick={() => {
                       onClose();
-                      router.push(item.folderId ? `/folders/${item.folderId}` : '/media');
+                      router.push(item.folderId && isPageOpen('/folders') ? `/folders/${item.folderId}` : isPageOpen('/media') ? '/media' : '/documents');
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover"
                   >

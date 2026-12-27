@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth';
+import { requirePage } from '../middleware/pageAccess';
 import { validate } from '../middleware/validate';
 import {
   listTrash,
@@ -35,7 +36,7 @@ const bulkPermanentDeleteBodySchema = permanentDeleteBodySchema.extend({
 });
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, requirePage('trash'));
 
 router.get('/', listTrash);
 router.get('/:id/deletion-preview', validate({ params: idParamSchema }), previewPermanentDelete);

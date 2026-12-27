@@ -1,0 +1,33 @@
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { ALL_PAGES_OPEN, isPathOpen, type PageAccess } from '@/lib/navigation/pageAccess';
+import { loadBackend } from './backend';
+
+const SESSION_COOKIE_NAME = process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME ?? 'mt_session';
+
+/**
+ * Which user pages are closed to whoever sent this request, read from the database in-process. The
+ * session is verified by the backend (never the unverified role hint in the cookie), so only a real
+ * administrator gets past a hidden page. Once per request.
+ *
+ * If it can't be read (database down) nothing is treated as hidden, like the rest of the managed
+ * content; the API, which needs the same database, refuses everything by itself then.
+ */
+export const getPageAccess = cache(async (): Promise<PageAccess> => {
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  try {
+    const backend = await loadBackend();
+    await backend.ensureDatabase();
+    return await backend.publicContent.pageAccess(token);
+  } catch (err) {
+    console.error(`[pages] visibility could not be read: ${err instanceof Error ? err.message : String(err)}`);
+    return ALL_PAGES_OPEN;
+  }
+});
+
+/** Sends the request elsewhere when an administrator has hidden this page. Call before rendering or reading its content. */
+export async function enforcePage(route: string): Promise<void> {
+  const access = await getPageAccess();
+  if (!isPathOpen(access, route)) redirect(access.home);
+}

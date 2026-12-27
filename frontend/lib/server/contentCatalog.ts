@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import type { PublicCatalog } from '@/lib/api/content';
 import type { ClassSchedule } from '@/lib/content/academicCalendar';
 import { loadBackend } from './backend';
+import { enforcePage } from './pageAccess';
 
 /**
  * Public content for server-rendered pages, read in-process from the same content functions that answer
@@ -74,10 +75,14 @@ type PublicContent = Awaited<ReturnType<typeof loadBackend>>['publicContent'];
 /**
  * One public read for server-rendered pages: 'missing' when the content isn't there for visitors
  * (unpublished, hidden, switched off, or no such class / subject / chapter), 'error' when it couldn't
- * be read — so a page can answer 404 for the first and a real server error for the second.
+ * be read — so a page can answer 404 for the first and a real server error for the second. A page hidden
+ * in Admin → Manage Pages redirects instead (enforcePage).
  */
-async function readPublic<T>(what: string, read: (content: PublicContent) => Promise<unknown>): Promise<PublicRead<T>> {
+async function readPublic<T>(page: '/classes' | '/knowledge', what: string, read: (content: PublicContent) => Promise<unknown>): Promise<PublicRead<T>> {
   await connection();
+  // Checked where the content is read, not only in the page's layout: a layout isn't rendered again
+  // when moving between its pages. Outside the try: a redirect travels as an exception.
+  await enforcePage(page);
   try {
     const backend = await loadBackend();
     await backend.ensureDatabase();
@@ -99,11 +104,11 @@ const queryOf = (search: string) => Object.fromEntries(new URLSearchParams(searc
  * left out. A string, not an object, so one render's repeated reads share one cache entry.
  */
 export const getPublicCurriculum = cache((slug: string, search = '') =>
-  readPublic<PublicClassCurriculum>(`class curriculum for ${slug}${search}`, (c) => c.curriculum(slug, queryOf(search))),
+  readPublic<PublicClassCurriculum>('/classes', `class curriculum for ${slug}${search}`, (c) => c.curriculum(slug, queryOf(search))),
 );
 
 /** Which academic years and months of a class have published content (counts only): what the picker is drawn from. */
-export const getPublicSchedule = cache((slug: string) => readPublic<ClassSchedule>(`schedule of ${slug}`, (c) => c.schedule(slug)));
+export const getPublicSchedule = cache((slug: string) => readPublic<ClassSchedule>('/classes', `schedule of ${slug}`, (c) => c.schedule(slug)));
 
 /** One subject as a class teaches it — checked to belong to the class — with its chapters. */
 export interface PublicClassSubject {
@@ -112,7 +117,7 @@ export interface PublicClassSubject {
 }
 
 export const getPublicClassSubject = cache((slug: string, subject: string, search = '') =>
-  readPublic<PublicClassSubject>(`subject ${subject} of ${slug}${search}`, (c) => c.subject(slug, subject, queryOf(search))),
+  readPublic<PublicClassSubject>('/classes', `subject ${subject} of ${slug}${search}`, (c) => c.subject(slug, subject, queryOf(search))),
 );
 
 /** One chapter in full — lessons with their questions and practice, the quiz without answers — and its subject's chapter list. */
@@ -124,23 +129,23 @@ export interface PublicChapter {
 }
 
 export const getPublicChapter = cache((slug: string, subject: string, chapter: string) =>
-  readPublic<PublicChapter>(`chapter ${chapter} of ${subject} in ${slug}`, (c) => c.chapter(slug, subject, chapter)),
+  readPublic<PublicChapter>('/classes', `chapter ${chapter} of ${subject} in ${slug}`, (c) => c.chapter(slug, subject, chapter)),
 );
 
 /** That subject's published, visible manual courses (hand-written in Admin → Manual Courses). */
 export const getPublicManualCourses = cache((slug: string, subject: string) =>
-  readPublic<import('@/lib/api/manualCourses').PublicManualCourseSummary[]>(`manual courses of ${subject} in ${slug}`, (c) => c.manualCourses(slug, subject)),
+  readPublic<import('@/lib/api/manualCourses').PublicManualCourseSummary[]>('/classes', `manual courses of ${subject} in ${slug}`, (c) => c.manualCourses(slug, subject)),
 );
 
 /** One such manual course in full: its published chapters and lessons. */
 export const getPublicManualCourse = cache((slug: string, subject: string, course: string) =>
-  readPublic<import('@/lib/api/manualCourses').PublicManualCourse>(`manual course ${course} of ${subject} in ${slug}`, (c) => c.manualCourse(slug, subject, course)),
+  readPublic<import('@/lib/api/manualCourses').PublicManualCourse>('/classes', `manual course ${course} of ${subject} in ${slug}`, (c) => c.manualCourse(slug, subject, course)),
 );
 
 /** The Knowledge Hub page (/knowledge): enabled categories, the featured row and one page of articles. */
 export const getPublicKnowledge = cache((search = '') =>
-  readPublic<import('@/lib/api/knowledge').PublicKnowledgeHub>(`knowledge hub${search ? ` (${search})` : ''}`, (c) => c.knowledge(queryOf(search))),
+  readPublic<import('@/lib/api/knowledge').PublicKnowledgeHub>('/knowledge', `knowledge hub${search ? ` (${search})` : ''}`, (c) => c.knowledge(queryOf(search))),
 );
 
 /** One public Knowledge Hub article, with related ones. */
-export const getPublicArticle = cache((slug: string) => readPublic<import('@/lib/api/knowledge').PublicKnowledgeArticle>(`knowledge article ${slug}`, (c) => c.article(slug)));
+export const getPublicArticle = cache((slug: string) => readPublic<import('@/lib/api/knowledge').PublicKnowledgeArticle>('/knowledge', `knowledge article ${slug}`, (c) => c.article(slug)));

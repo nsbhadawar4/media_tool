@@ -7,6 +7,8 @@ import { cn } from '@/utils/cn';
 import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH, roleHintFromToken } from '@/lib/auth/routes';
 import { MarketingHeader } from './MarketingHeader';
 import { getServerCatalog } from '@/lib/server/contentCatalog';
+import { getPageAccess } from '@/lib/server/pageAccess';
+import { isPathOpen } from '@/lib/navigation/pageAccess';
 import { getServerAppearance } from '@/lib/server/appearance';
 import { effectivePolicy, policyBootScript } from '@/lib/theme/policy';
 import { LEGAL_LINKS, linksFor, navForViewer, navItemsFor, withLandingSections, type MarketingLink, type Viewer } from './nav';
@@ -178,10 +180,12 @@ export async function MarketingShell({
   /** Extra classes for the root, e.g. a page's own font variable. */
   className?: string;
 }) {
-  const [catalog, appearance] = await Promise.all([getServerCatalog(), getServerAppearance()]);
+  const [catalog, appearance, pages] = await Promise.all([getServerCatalog(), getServerAppearance(), getPageAccess()]);
   const viewer = await currentViewer();
   // Switched-off sections lose their links; Games and Kid Games point where this viewer can go.
-  const items = navForViewer(withLandingSections(linksFor(navItemsFor(catalog), catalog), landingSections(catalog)), viewer);
+  const items = navForViewer(withLandingSections(linksFor(navItemsFor(catalog), catalog), isPathOpen(pages, '/') ? landingSections(catalog) : new Set()), viewer)
+    // Links leave with the page they lead to, when it is hidden in Admin → Manage Pages.
+    .filter((item) => isPathOpen(pages, item.app ? `/${item.key}` : item.href));
   const nav = items.filter((item) => !item.button);
   const buttons = items.filter((item) => item.button);
   // Contact also closes the header's links (the footer lists it under Company), while its section is on.

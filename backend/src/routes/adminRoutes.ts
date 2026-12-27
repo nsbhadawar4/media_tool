@@ -99,6 +99,8 @@ import {
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { getAdminAppearance, updateAppearance } from '../controllers/settingsController';
 import { updateAppearanceSchema } from '../validators/settingsValidators';
+import { listPages, setPageEnabled } from '../controllers/pageController';
+import { pageKeyParamSchema, setPageEnabledSchema } from '../validators/pageValidators';
 import { validate } from '../middleware/validate';
 import { uploadContentImageFile } from '../middleware/upload';
 import {
@@ -199,6 +201,10 @@ router.use(requireAuth, requireAdmin);
 // Site settings (appearance): read with its history, saved and audited.
 router.get('/settings/appearance', getAdminAppearance);
 router.patch('/settings/appearance', validate({ body: updateAppearanceSchema }), updateAppearance);
+
+// Manage Pages: which user-facing pages normal users can open (visibility only — sections are content below).
+router.get('/pages', listPages);
+router.patch('/pages/:pageKey', validate({ params: pageKeyParamSchema, body: setPageEnabledSchema }), setPageEnabled);
 
 router.get('/stats', validate({ query: adminStatsQuerySchema }), getAdminStats);
 router.get('/activity', validate({ query: listActivityQuerySchema }), listActivity);

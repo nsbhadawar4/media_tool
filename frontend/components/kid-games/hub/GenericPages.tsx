@@ -5,6 +5,7 @@ import { BookOpen, BookOpenCheck, GraduationCap } from 'lucide-react';
 import { ClassPictureThumb } from '../cards/ClassCourseCard';
 import { useContentCatalog } from '@/lib/content/useContentCatalog';
 import type { ClassView, SubjectView } from '@/lib/content/catalog';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { useKidProgress } from '@/lib/kid-games/progress';
 import { KidGameCard } from '../cards/KidCards';
 import { ANY_SUBJECT_STYLE, CourseCard, GenericSubjectCard, anyClassStyle } from '../cards/GenericCards';
@@ -19,7 +20,9 @@ import { KidBackLink, KidEmptyState, KidFloatingShapes } from '../shared/KidUi';
 /** "Courses" for one class and subject, listed in the administrator's order. Nothing when there are none. */
 export function CoursesSection({ level, subject, emptyHint }: { level: number; subject: string; emptyHint?: boolean }) {
   const catalog = useContentCatalog();
-  const courses = catalog.coursesFor(level, subject);
+  // Each card opens /courses/…: nothing to list while that page is hidden.
+  const { isOpen } = usePageAccess();
+  const courses = isOpen('/courses') ? catalog.coursesFor(level, subject) : [];
   if (courses.length === 0) {
     return emptyHint ? (
       <KidEmptyState icon={BookOpenCheck} title="Courses are on their way" description="New lessons for this subject will appear here soon." />

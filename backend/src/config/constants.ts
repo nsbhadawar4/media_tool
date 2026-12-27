@@ -151,6 +151,9 @@ export const ACTIVITY_ACTIONS = [
   'section_reordered',
   'content_bulk_updated',
   'settings_updated',
+  // Admin → Manage Pages: a user-facing page shown to or hidden from normal users.
+  'page_enabled',
+  'page_disabled',
   'course_created',
   'course_updated',
   'course_enabled',
@@ -211,7 +214,7 @@ export const ACTIVITY_CATEGORIES = {
   reviews: ['review_submitted', 'review_updated', 'review_approved', 'review_rejected', 'review_published', 'review_unpublished', 'review_deleted'],
   cms: [
     'content_created', 'content_updated', 'content_enabled', 'content_disabled', 'content_shown', 'content_hidden', 'content_reordered', 'content_archived', 'content_restored', 'content_trashed', 'content_permanently_deleted',
-    'section_enabled', 'section_disabled', 'section_reordered', 'content_bulk_updated', 'settings_updated',
+    'section_enabled', 'section_disabled', 'section_reordered', 'content_bulk_updated', 'settings_updated', 'page_enabled', 'page_disabled',
     'course_created', 'course_updated', 'course_enabled', 'course_disabled', 'course_shown', 'course_hidden', 'course_reordered', 'course_archived', 'course_restored', 'course_trashed', 'course_permanently_deleted',
     'manual_course_created', 'manual_course_updated', 'manual_course_published', 'manual_course_unpublished', 'manual_course_duplicated', 'manual_course_trashed', 'manual_course_restored', 'manual_course_permanently_deleted',
     'knowledge_article_created', 'knowledge_article_updated', 'knowledge_article_published', 'knowledge_article_unpublished', 'knowledge_article_enabled', 'knowledge_article_disabled',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { PageLink } from '@/components/navigation/PageLink';
 import { useQuery } from '@tanstack/react-query';
 import { SlidersHorizontal, ArrowUpRight, HardDrive, KeyRound, LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -179,13 +179,13 @@ export default function SettingsPage() {
                   <p className="truncate text-sm font-semibold text-foreground">{user?.name}</p>
                   <p className="truncate text-xs text-muted">{user?.email}</p>
                 </div>
-                <Link
+                <PageLink
                   href="/profile"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3.5 text-[13px] font-medium text-foreground transition hover:border-border-strong hover:bg-surface-hover"
                 >
                   Edit profile
                   <ArrowUpRight className="h-3.5 w-3.5 text-muted" />
-                </Link>
+                </PageLink>
               </div>
               {user?.createdAt && (
                 <SettingRow title="Member since" description="When this account was created.">
@@ -268,14 +268,14 @@ export default function SettingsPage() {
                 <span className="text-sm tabular-nums text-foreground-soft">{stats?.totalDocuments ?? '…'}</span>
               </SettingRow>
               <SettingRow title="Breakdown and largest files" description="See what's using your space and tidy up.">
-                <Link href="/manage-storage" className="text-sm font-medium text-accent hover:underline">
+                <PageLink href="/manage-storage" className="text-sm font-medium text-accent hover:underline">
                   Manage storage
-                </Link>
+                </PageLink>
               </SettingRow>
               <SettingRow title="In trash" description="Recoverable until you delete it permanently.">
-                <Link href="/trash" className="text-sm font-medium text-accent hover:underline">
+                <PageLink href="/trash" className="text-sm font-medium text-accent hover:underline">
                   {stats?.trashItems ?? '…'} {stats?.trashItems === 1 ? 'item' : 'items'}
-                </Link>
+                </PageLink>
               </SettingRow>
             </CardBody>
           </Card>
@@ -296,13 +296,13 @@ export default function SettingsPage() {
                 title="Password"
                 description="Change it from your profile; your current password is required."
               >
-                <Link
+                <PageLink
                   href="/profile"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3.5 text-[13px] font-medium text-foreground transition hover:border-border-strong hover:bg-surface-hover"
                 >
                   <KeyRound className="h-3.5 w-3.5 text-[#F59E0B]" />
                   Change password
-                </Link>
+                </PageLink>
               </SettingRow>
               <SettingRow
                 title="Email"

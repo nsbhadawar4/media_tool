@@ -26,6 +26,9 @@ import { useMediaViewer } from '@/hooks/useMediaViewer';
 import { useFolderCrud } from '@/hooks/useFolderCrud';
 import { useUploads } from '@/lib/upload/UploadContext';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { PageLink } from '@/components/navigation/PageLink';
+import { WIDGET_PAGE } from '@/lib/navigation/pageAccess';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { dashboardApi } from '@/lib/api/dashboard';
 import { foldersApi } from '@/lib/api/folders';
 import { formatBytes, formatRelativeTime } from '@/utils/format';
@@ -84,10 +87,12 @@ export default function DashboardPage() {
   // Games and Kid Games come and go with their website sections (/admin/content/sections).
   const catalog = useContentCatalog();
   // The dashboard's blocks, in the administrator's order (enabled ones only).
-  const widgets = catalog.dashboardWidgets;
+  // Blocks and shortcuts of a page hidden in Admin → Manage Pages go with it.
+  const { isOpen } = usePageAccess();
+  const widgets = catalog.dashboardWidgets.filter((key) => !WIDGET_PAGE[key] || isOpen(WIDGET_PAGE[key]));
   const showGames = catalog.arcadeGames.length > 0;
 
-  const quickActions: QuickAction[] = [
+  const allQuickActions: QuickAction[] = [
     { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#6BB3E2', href: '/media' },
     { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', onClick: () => requestUpload(null) },
     { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', onClick: () => crud.setIsCreateOpen(true) },
@@ -96,6 +101,7 @@ export default function DashboardPage() {
     ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#F59E0B', href: '/games' }] : []),
     ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#F59E0B', href: '/kid-games' }] : []),
   ];
+  const quickActions = allQuickActions.filter((a) => !a.href || isOpen(a.href));
 
   /**
    * Every block of the dashboard, by its widget key (/admin/content/dashboard). Only the enabled
@@ -184,9 +190,9 @@ export default function DashboardPage() {
       <Card className="min-w-0 xl:col-span-2">
         <CardHeader className="flex items-center justify-between gap-3">
           <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent files</h2>
-          <Link href="/media" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+          <PageLink href="/media" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
-          </Link>
+          </PageLink>
         </CardHeader>
         <CardBody>
           {recentQuery.isError ? (
@@ -260,9 +266,9 @@ export default function DashboardPage() {
       <Card className="flex min-w-0 flex-col">
         <CardHeader className="flex items-center justify-between gap-3">
           <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent activity</h2>
-          <Link href="/activity" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+          <PageLink href="/activity" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
-          </Link>
+          </PageLink>
         </CardHeader>
         {/* padded={false} rather than a p-0 override — see CardBody for why. */}
         <CardBody padded={false} className="max-h-[28rem] min-h-0 flex-1 overflow-y-auto">
@@ -328,9 +334,9 @@ export default function DashboardPage() {
       <section aria-label="Recent folders">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Recent folders</h2>
-          <Link href="/folders" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+          <PageLink href="/folders" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-accent transition hover:underline lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
             View all
-          </Link>
+          </PageLink>
         </div>
 
         {recentFoldersQuery.isError ? (
@@ -487,19 +493,19 @@ function StorageOverview({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* Trash's way in now that it has left the sidebar. */}
-          <Link
+          <PageLink
             href="/trash"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-foreground lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Trash{trashItems > 0 ? ` (${trashItems})` : ''}
-          </Link>
-          <Link
+          </PageLink>
+          <PageLink
             href="/manage-storage"
             className="inline-flex min-h-10 items-center rounded-lg px-2 py-1 text-xs font-medium text-accent transition hover:bg-accent/10 lg:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             Manage
-          </Link>
+          </PageLink>
         </div>
       </CardHeader>
       <CardBody>

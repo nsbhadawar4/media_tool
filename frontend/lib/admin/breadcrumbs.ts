@@ -10,6 +10,7 @@ const LABELS: Record<string, string> = {
   trash: 'Trash / Deleted',
   content: 'Content',
   sections: 'Landing page',
+  pages: 'Manage Pages',
   classes: 'Classes',
   subjects: 'Subjects',
   courses: 'Courses',

@@ -1062,10 +1062,6 @@ a,
 .nav-indicator {
   box-shadow: 0 0 12px var(--accent);
 }
-.btn-danger-glow:hover:not(:disabled) {
-  box-shadow: 0 8px 22px -8px var(--danger);
-}
-
 .zone-glow {
   box-shadow: 0 0 40px -10px var(--accent);
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PageGate } from '@/components/content/PageGate';
 import { MarketingShell } from '@/components/marketing/MarketingShell';
 
 /**
@@ -6,5 +7,9 @@ import { MarketingShell } from '@/components/marketing/MarketingShell';
  * and chapter page — kept in place while the next page loads (each segment's loading.tsx).
  */
 export default function ClassesLayout({ children }: { children: ReactNode }) {
-  return <MarketingShell>{children}</MarketingShell>;
+  return (
+    <PageGate route="/classes">
+      <MarketingShell>{children}</MarketingShell>
+    </PageGate>
+  );
 }

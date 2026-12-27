@@ -4,6 +4,7 @@ import { ChevronDown, Globe, LayoutDashboard, LogOut, Settings, User } from 'luc
 import { accountLabel } from '@/lib/auth/account';
 import { ADMIN_HOME_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { useLogoutPrompt } from '@/components/auth/LogoutPrompt';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
@@ -22,27 +23,27 @@ import { Avatar } from '@/components/ui/Avatar';
 export function AccountMenu({ place, isAdminArea = false }: { place: 'app' | 'site'; isAdminArea?: boolean }) {
   const { user, isAdmin } = useAuth();
   const router = useNavigationRouter();
+  const pages = usePageAccess();
   const { requestLogout } = useLogoutPrompt();
   const name = user?.name ?? user?.email ?? 'Account';
 
   const items: DropdownMenuItem[] = [];
   if (place === 'site') {
-    items.push(
-      isAdmin
-        ? { label: 'Admin panel', icon: <LayoutDashboard className="h-4 w-4" />, onClick: () => router.push(ADMIN_HOME_PATH) }
-        : { label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, onClick: () => router.push(USER_HOME_PATH) },
-    );
+    if (isAdmin) items.push({ label: 'Admin panel', icon: <LayoutDashboard className="h-4 w-4" />, onClick: () => router.push(ADMIN_HOME_PATH) });
+    else if (pages.isOpen(USER_HOME_PATH)) items.push({ label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, onClick: () => router.push(USER_HOME_PATH) });
+    // The dashboard is hidden: the way back into the app is its first open page.
+    else items.push({ label: 'My library', icon: <LayoutDashboard className="h-4 w-4" />, onClick: () => router.push(pages.home) });
   }
-  items.push(
-    { label: 'Profile', icon: <User className="h-4 w-4" />, onClick: () => router.push('/profile') },
-    {
+  if (pages.isOpen('/profile')) items.push({ label: 'Profile', icon: <User className="h-4 w-4" />, onClick: () => router.push('/profile') });
+  if (pages.isOpen('/settings')) {
+    items.push({
       label: 'Settings',
       icon: <Settings className="h-4 w-4" />,
       // Each area's own settings: the admin panel keeps the administrator inside it.
       onClick: () => router.push(isAdminArea || (place === 'site' && isAdmin) ? '/admin/settings' : '/settings'),
-    },
-  );
-  if (place === 'app') {
+    });
+  }
+  if (place === 'app' && pages.isOpen('/')) {
     // The public website, open to signed-in users and administrators alike (proxy.ts).
     items.push({ label: 'Visit website', icon: <Globe className="h-4 w-4" />, onClick: () => router.push('/') });
   }

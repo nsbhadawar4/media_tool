@@ -16,6 +16,7 @@ import { formatBytes } from '@/utils/format';
 import { ADMIN_HOME_PATH, ADMIN_LIBRARY_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
 import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, isNavParentActive, openNavGroups, type NavItem } from './navItems';
 import { useContentCatalog } from '@/lib/content/useContentCatalog';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { BADGE_MEANING, badgeText, useNavBadges } from './navBadges';
 import { cn } from '@/utils/cn';
 
@@ -75,8 +76,9 @@ export function SidebarContent({
 
   // Planned entries are rendered too, as disabled "Soon" rows (the user nav has none).
   const catalog = useContentCatalog();
+  const pages = usePageAccess();
   const groups = [
-    ...(isAdminArea ? ADMIN_NAV_GROUPS : openNavGroups(USER_NAV_GROUPS, catalog.isSectionOn)),
+    ...(isAdminArea ? ADMIN_NAV_GROUPS : openNavGroups(USER_NAV_GROUPS, catalog.isSectionOn, pages.isOpen)),
     // The cross-link is the menu's last section, styled like every other entry.
     ...(crossLink ? [{ label: isAdminArea ? 'Your files' : 'Admin', items: [crossLink] }] : []),
   ];
@@ -274,7 +276,7 @@ export function SidebarContent({
 
       {/* Footer: storage, account, sign out (the cross-link is the menu's last section) */}
       <div className="app-safe-bottom shrink-0 border-t border-border px-3 pb-4 pt-3">
-        {storageUsed !== null && (
+        {storageUsed !== null && (isAdminArea || pages.isOpen('/manage-storage')) && (
           // The storage card folds away (height and fade) in the closed rail.
           <div className={cn('grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none', collapsed ? 'mb-0 grid-rows-[0fr] opacity-0' : 'mb-2 grid-rows-[1fr] opacity-100')} inert={collapsed}>
             <div className="min-h-0 overflow-hidden">

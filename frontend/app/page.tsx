@@ -19,6 +19,7 @@ import {
   SecuritySection,
 } from '@/components/marketing/sections';
 import { getServerCatalog } from '@/lib/server/contentCatalog';
+import { enforcePage } from '@/lib/server/pageAccess';
 import { resolveCatalog, type ResolvedCatalog } from '@/lib/content/catalog';
 import { homeBlocks, isSectionOn, type HomeBlock } from '@/lib/content/sections';
 import { classCards } from '@/lib/content/learnPaths';
@@ -67,8 +68,8 @@ const FAQ_JSON_LD = {
 };
 
 /**
- * The public website. Only signed-out visitors see it: proxy.ts sends anyone with a session
- * cookie on to their own area (/dashboard or /admin/dashboard) before this renders.
+ * The public website, open to everyone — unless an administrator hid it (Admin → Manage Pages): then
+ * visitors get the sign-in page and signed-in users their own area.
  */
 /**
  * Rendered per request: which sections show, and in what order, is set by administrators
@@ -154,6 +155,7 @@ function CustomSection({ block }: { block: HomeBlock }) {
 }
 
 export default async function HomePage() {
+  await enforcePage('/');
   const raw = await getServerCatalog();
   const blocks = homeBlocks(raw);
   const shown = new Set(blocks.map((b) => b.key));

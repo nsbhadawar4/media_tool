@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { getPageAccess } from '@/lib/server/pageAccess';
+import { isPathOpen } from '@/lib/navigation/pageAccess';
 import { ContentUnavailableError } from '@/lib/server/contentErrors';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -65,7 +67,7 @@ export default async function PublicClassPage({ params, searchParams }: Params) 
   // The Kid Games switch doesn't matter here; it only decides whether the class's games can be played.
   const view = catalog.classViews.find((c) => c.key === slug);
   if (!view || curriculum.status === 'missing') notFound();
-  const kidGamesOpen = catalog.isSectionOn('kid-games');
+  const kidGamesOpen = catalog.isSectionOn('kid-games') && isPathOpen(await getPageAccess(), '/kid-games');
 
   const viewer = await currentViewer();
   const signedIn = viewer !== 'visitor';

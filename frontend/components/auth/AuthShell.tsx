@@ -1,8 +1,24 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Check } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
+import { isPathOpen } from '@/lib/navigation/pageAccess';
+import { getPageAccess } from '@/lib/server/pageAccess';
+
+/** The way back to the website; gone while the landing page is hidden, since it would only lead back here. */
+async function BackToHome() {
+  if (!isPathOpen(await getPageAccess(), '/')) return null;
+  return (
+    <Link
+      href="/"
+      className="auth-shell-back inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Back to home
+    </Link>
+  );
+}
 
 /**
  * Frame for the sign-in, sign-up and password-recovery pages, in the home page's theme.
@@ -77,13 +93,9 @@ export function AuthShell({
             <Logo className="h-8 w-8" />
             <span className="text-[15px] font-semibold tracking-tight text-foreground">media_tool</span>
           </Link>
-          <Link
-            href="/"
-            className="auth-shell-back inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to home
-          </Link>
+          <Suspense fallback={null}>
+            <BackToHome />
+          </Suspense>
         </div>
         <div className="flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4 sm:px-6 lg:px-10">{children}</div>
       </main>

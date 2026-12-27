@@ -40,6 +40,7 @@ import reviewRoutes from '../src/routes/reviewRoutes';
 import contentRoutes from '../src/routes/contentRoutes';
 import progressRoutes from '../src/routes/progressRoutes';
 import settingsRoutes from '../src/routes/settingsRoutes';
+import pageRoutes from '../src/routes/pageRoutes';
 
 const PASSWORD = 'audit-password-123';
 
@@ -86,6 +87,7 @@ const MOUNTS: ReadonlyArray<[string, Router]> = [
   ['/content', contentRoutes],
   ['/progress', progressRoutes],
   ['/settings', settingsRoutes],
+  ['/pages', pageRoutes],
 ];
 
 /** Reachable without a session, by design. Everything else must answer 401 when signed out. */

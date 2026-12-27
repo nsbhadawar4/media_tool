@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { requirePage } from '../middleware/pageAccess';
 import { translationRateLimiter } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import { getCatalog, getPublishedCourse, listPublishedCourses } from '../controllers/contentController';
@@ -15,6 +16,9 @@ import { publicManualCourseParamSchema, publicManualCoursesParamSchema } from '.
 
 const router = Router();
 
+// requirePage: what a page hidden in Admin → Manage Pages would show is refused here too. The class
+// curriculum and schedule stay open: the public home page's class picker reads them.
+
 // Public: the home page reads it signed out. Holds no private data.
 router.get('/catalog', getCatalog);
 // Public: pictures administrators uploaded for classes (shown on the home page signed out).
@@ -24,21 +28,21 @@ router.get('/classes/:slug/curriculum', validate({ params: slugParamSchema, quer
 // Public: which academic years and months of that class have published content (counts only).
 router.get('/classes/:slug/schedule', validate({ params: slugParamSchema }), publicClassSchedule);
 // Public: one subject of such a class (checked to belong to it), with its chapters (no quiz answers).
-router.get('/classes/:slug/subjects/:subject', validate({ params: classSubjectParamSchema, query: publicScheduleQuerySchema }), publicClassSubject);
+router.get('/classes/:slug/subjects/:subject', requirePage('classes'), validate({ params: classSubjectParamSchema, query: publicScheduleQuerySchema }), publicClassSubject);
 // Public: one chapter of it in full — lessons with their questions and practice; the quiz without answers.
-router.get('/classes/:slug/subjects/:subject/chapters/:chapter', validate({ params: classChapterParamSchema }), publicChapter);
+router.get('/classes/:slug/subjects/:subject/chapters/:chapter', requirePage('classes'), validate({ params: classChapterParamSchema }), publicChapter);
 // Public: that subject's published, visible manual courses, and one of them (published chapters and lessons only).
-router.get('/classes/:slug/subjects/:subject/manual-courses', validate({ params: publicManualCoursesParamSchema }), publicManualCourses);
-router.get('/classes/:slug/subjects/:subject/manual-courses/:course', validate({ params: publicManualCourseParamSchema }), publicManualCourse);
+router.get('/classes/:slug/subjects/:subject/manual-courses', requirePage('classes'), validate({ params: publicManualCoursesParamSchema }), publicManualCourses);
+router.get('/classes/:slug/subjects/:subject/manual-courses/:course', requirePage('classes'), validate({ params: publicManualCourseParamSchema }), publicManualCourse);
 
 // Public: the Knowledge Hub (/knowledge) — only published, enabled articles in enabled categories.
-router.get('/knowledge', validate({ query: publicArticlesQuerySchema }), publicKnowledge);
-router.get('/knowledge/articles/:slug', validate({ params: publicArticleParamSchema }), publicArticle);
+router.get('/knowledge', requirePage('knowledge'), validate({ query: publicArticlesQuerySchema }), publicKnowledge);
+router.get('/knowledge/articles/:slug', requirePage('knowledge'), validate({ params: publicArticleParamSchema }), publicArticle);
 // Public: its description in Hindi — translated once, when the first reader asks, then kept.
-router.post('/knowledge/articles/:slug/hindi', translationRateLimiter, validate({ params: publicArticleParamSchema }), publicArticleHindi);
+router.post('/knowledge/articles/:slug/hindi', requirePage('knowledge'), translationRateLimiter, validate({ params: publicArticleParamSchema }), publicArticleHindi);
 
 // Courses are for signed-in users.
-router.get('/courses', requireAuth, validate({ query: publicCoursesQuerySchema }), listPublishedCourses);
-router.get('/courses/:slug', requireAuth, validate({ params: courseSlugParamSchema }), getPublishedCourse);
+router.get('/courses', requireAuth, requirePage('courses'), validate({ query: publicCoursesQuerySchema }), listPublishedCourses);
+router.get('/courses/:slug', requireAuth, requirePage('courses'), validate({ params: courseSlugParamSchema }), getPublishedCourse);
 
 export default router;

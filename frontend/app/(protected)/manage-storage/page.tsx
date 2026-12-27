@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
@@ -140,6 +141,7 @@ function Overview({ summary }: { summary: StorageSummary | undefined }) {
 }
 
 function Breakdown({ summary, className }: { summary: StorageSummary | undefined; className?: string }) {
+  const { isOpen } = usePageAccess();
   const used = summary?.usedBytes ?? 0;
   const rows = summary
     ? [
@@ -202,7 +204,7 @@ function Breakdown({ summary, className }: { summary: StorageSummary | undefined
                 );
                 return (
                   <li key={r.key}>
-                    {r.href ? (
+                    {r.href && isOpen(r.href) ? (
                       <Link href={r.href} className="-mx-2 flex min-h-12 items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
                         {inner}
                       </Link>
@@ -221,7 +223,8 @@ function Breakdown({ summary, className }: { summary: StorageSummary | undefined
 }
 
 function QuickActions({ summary, className }: { summary: StorageSummary | undefined; className?: string }) {
-  const actions: Array<{ href: string; label: string; detail: string; icon: LucideIcon }> = [
+  const { isOpen } = usePageAccess();
+  const actions = ([
     { href: '/media', label: 'Open Media', detail: summary ? plural(summary.byType.image.count + summary.byType.video.count, 'photo or video', 'photos & videos') : '…', icon: ImageIcon },
     { href: '/documents', label: 'Open Documents', detail: summary ? plural(summary.byType.document.count, 'document', 'documents') : '…', icon: FileText },
     { href: '/folders', label: 'Open Folders', detail: summary ? plural(summary.totalFolders, 'folder', 'folders') : '…', icon: FolderClosed },
@@ -231,7 +234,7 @@ function QuickActions({ summary, className }: { summary: StorageSummary | undefi
       detail: summary ? (summary.trash.count ? `Free up ${formatBytes(summary.trash.bytes)}` : 'Empty') : '…',
       icon: Trash2,
     },
-  ];
+  ] as Array<{ href: string; label: string; detail: string; icon: LucideIcon }>).filter((a) => isOpen(a.href));
   return (
     <Card className={cn('min-w-0', className)}>
       <CardHeader className="flex items-center gap-3">

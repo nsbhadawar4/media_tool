@@ -11,6 +11,7 @@ import { useLogoutPrompt } from '@/components/auth/LogoutPrompt';
 import { ADMIN_HOME_PATH, ADMIN_LIBRARY_PATH } from '@/lib/auth/routes';
 import { ADMIN_NAV_GROUPS, TAB_SLOTS, USER_NAV_GROUPS, isNavItemActive, liveNavItems, openNavGroups, type NavItem } from './navItems';
 import { useContentCatalog } from '@/lib/content/useContentCatalog';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { BADGE_MEANING, badgeText, useNavBadges } from './navBadges';
 import { cn } from '@/utils/cn';
 
@@ -29,7 +30,8 @@ export function MobileTabBar({ variant = 'user' }: { variant?: 'user' | 'admin' 
 
   const isAdminArea = variant === 'admin';
   const catalog = useContentCatalog();
-  const nav = liveNavItems(isAdminArea ? ADMIN_NAV_GROUPS : openNavGroups(USER_NAV_GROUPS, catalog.isSectionOn));
+  const pages = usePageAccess();
+  const nav = liveNavItems(isAdminArea ? ADMIN_NAV_GROUPS : openNavGroups(USER_NAV_GROUPS, catalog.isSectionOn, pages.isOpen));
   const tabs = nav.slice(0, TAB_SLOTS);
   const overflow = nav.slice(TAB_SLOTS);
 
