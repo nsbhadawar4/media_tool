@@ -77,11 +77,13 @@ export function dateErrors(d: Pick<KnowledgeArticleDraft, 'eventDate' | 'endDate
   return e;
 }
 
-/** What publishing needs on top (mirrors the server). */
+/** The description's words alone, for looking up its dates. */
+export const wordsOf = (content: Array<Pick<KnowledgeBlock, 'text' | 'items'>>): string => content.flatMap((b) => [b.text, ...b.items]).filter((t) => t.trim()).join('\n').slice(0, 20_000);
+
+/** What publishing needs on top (mirrors the server). Dates are optional. */
 export function publishErrors(d: KnowledgeArticleDraft): FieldErrors {
   const e = saveErrors(d);
   if (!d.content.some(blockHasContent)) e.content = 'Write the description';
-  if (!d.eventDate && !d.eventDateLabel.trim()) e.eventDate = 'Choose the start date';
   return e;
 }
 

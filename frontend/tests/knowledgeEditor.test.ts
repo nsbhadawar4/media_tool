@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyBlock, type KnowledgeArticle } from '../lib/api/knowledge';
-import { draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors } from '../lib/knowledge/editor';
+import { draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, wordsOf } from '../lib/knowledge/editor';
 
-test('a new draft needs a title and a category to save; publishing needs a date and a description', () => {
+test('a new draft needs a title and a category to save; publishing needs a description, and no date', () => {
   const d = emptyDraft();
   assert.deepEqual(Object.keys(saveErrors(d)).sort(), ['category', 'title']);
-  assert.deepEqual(Object.keys(publishErrors(d)).sort(), ['category', 'content', 'eventDate', 'title']);
+  assert.deepEqual(Object.keys(publishErrors(d)).sort(), ['category', 'content', 'title']);
 
   const ready = { ...emptyDraft('a'.repeat(24)), title: 'World War II', eventDate: '1939-09-01', endDate: '1945-09-02', content: [{ ...emptyBlock('paragraph'), text: 'It began in 1939.' }] };
   assert.deepEqual(publishErrors(ready), {});
   assert.deepEqual(publishErrors({ ...ready, content: [emptyBlock('list')] }), { content: 'Write the description' }, 'an empty list item is not content');
-  assert.deepEqual(publishErrors({ ...ready, eventDate: '', endDate: '', eventDateLabel: 'c. 300 BCE' }), {}, 'a date in words is a date');
+  assert.deepEqual(publishErrors({ ...ready, eventDate: '', endDate: '' }), {}, 'dates are optional');
+  assert.equal(wordsOf([{ text: 'It began.', items: [] }, { text: '', items: ['One', 'Two'] }]), 'It began.\nOne\nTwo');
   assert.ok(saveErrors({ ...ready, endDate: '1939-08-31' }).endDate, 'an end before the start');
   assert.ok(saveErrors({ ...ready, eventDate: '' }).eventDate, 'an end without a start');
   assert.equal(saveErrors({ ...ready, sourceUrl: 'javascript:alert(1)' }).sourceUrl, 'Enter a full link starting with https://');

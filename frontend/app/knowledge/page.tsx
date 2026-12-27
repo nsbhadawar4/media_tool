@@ -31,9 +31,11 @@ function searchOf(sp: Record<string, string | string[] | undefined>) {
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
   const category = one(sp.category);
+  const read = await getPublicKnowledge(searchOf(sp));
+  const page = read.status === 'ok' ? read.data : null;
   return {
     title: 'Knowledge Hub — History, events and stories — media_tool',
-    description: 'Wars, independence, discoveries, songs and the stories behind them — with dates, places, people and timelines.',
+    description: page?.activeCategory?.description || page?.page?.intro,
     alternates: { canonical: category ? `/knowledge?category=${encodeURIComponent(category)}` : '/knowledge' },
     metadataBase: await siteMetadataBase(),
   };
@@ -72,10 +74,10 @@ export default async function HistoryPage({ searchParams }: Props) {
             Knowledge Hub
           </p>
           <h1 className="brand-title mt-4 text-balance text-[34px] leading-[1.08] text-foreground sm:text-[52px]">
-            {data?.activeCategory ? data.activeCategory.name : 'Stories that shaped the world'}
+            {data?.activeCategory ? data.activeCategory.name : (data?.page?.heading ?? 'Knowledge Hub')}
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-muted sm:text-[18px]">
-            {data?.activeCategory?.description || 'Which war happened when, how a nation won its freedom, what happened at Hiroshima and Nagasaki, who wrote a song and when — explained with dates, places, people and timelines.'}
+            {data?.activeCategory?.description || data?.page?.intro}
           </p>
           <div className="mt-8 max-w-3xl">
             <HubSearch q={q} sort={sort} category={category} />

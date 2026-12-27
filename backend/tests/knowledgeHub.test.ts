@@ -21,7 +21,8 @@ import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeA
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { describeArticle, unsupportedFacts } from '../src/services/knowledge/describe';
-import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
+import { checkedDates, findDates } from '../src/services/knowledge/eventDates';
+import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, suggestImages, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
 import { fromHinglish, matchesTitle, setTitleSearchProvider, suggestTitles, WikipediaTitleProvider } from '../src/services/knowledge/titleSearch';
 import { publicContent } from '../src/services/publicContent';
@@ -117,6 +118,9 @@ test('normal accounts and visitors cannot reach any Knowledge Hub admin endpoint
     ['POST', '/api/admin/knowledge/articles'],
     ['POST', '/api/admin/knowledge/categories'],
     ['GET', '/api/admin/knowledge/image-suggestions?q=war'],
+    ['POST', '/api/admin/knowledge/description'],
+    ['POST', '/api/admin/knowledge/dates'],
+    ['GET', '/api/admin/knowledge/page'],
   ] as const) {
     assert.equal((await call(method, path, method === 'POST' ? {} : undefined, member)).status, 403, `${method} ${path} as a normal account`);
     assert.equal((await call(method, path, method === 'POST' ? {} : undefined)).status, 401, `${method} ${path} signed out`);
@@ -187,7 +191,7 @@ test('publishing checks completeness; unpublish, archive, restore and delete fol
   assert.equal(refused.error?.code, 'ARTICLE_INCOMPLETE');
   assert.deepEqual(
     refused.error?.details.map((d: any) => d.path),
-    ['content', 'eventDate'],
+    ['content'],
   );
 
   const saved = await as.patch(`/api/admin/knowledge/articles/${ww2}`, article(history));
@@ -535,6 +539,77 @@ test('generated description: only from a source, and never with a date or figure
   assert.equal((await as.post('/api/admin/knowledge/description', { title: 'a' })).status, 400);
 });
 
+test('dates from the title: only as precise as the source, never one it lacks; and an article needs none', async () => {
+  const dates = (start: string, end: string, text: string, words = '') => {
+    const d = checkedDates({ start, end, words }, text);
+    return d && [d.eventDate, d.endDate, d.eventDateLabel];
+  };
+  const war = 'It lasted from 1 September 1939 to 2 September 1945.';
+  assert.deepEqual(dates('1939-09-01', '1945-09-02', war), ['1939-09-01', '1945-09-02', '']);
+  assert.deepEqual(dates('1576-06-18', '1576-06-18', '{{Start date|1576|6|18}}'), ['1576-06-18', '', ''], 'one day has no end');
+  assert.deepEqual(dates('1576-06-21', '', 'on 18 June 1576'), ['', '', '1576'], 'a day it does not state is dropped');
+  assert.deepEqual(dates('1556-02-14', '1605', 'from 14 February 1556 to 1605'), ['', '', '14 February 1556 – 1605']);
+  assert.deepEqual(dates('1919-04', '', 'in April 1919'), ['', '', 'April 1919']);
+  assert.deepEqual(dates('', '', 'c. 300 BCE', 'c. 300 BCE'), ['', '', 'c. 300 BCE']);
+  assert.deepEqual(dates('c. 321 BCE', '185 BCE', '321 to 185 BCE'), ['', '', 'c. 321 BCE – 185 BCE']);
+  assert.equal(dates('1939-09-01', '1950', war), null, 'an end that is not in the source');
+  assert.equal(dates('1945-09-02', '1939-09-01', war), null, 'the wrong way round');
+  assert.equal(dates('1939-02-31', '', war), null);
+  assert.equal(dates('', '', war), null);
+
+  const wiki = (async (input: string) => {
+    const known = new URL(input).searchParams.get('titles') === 'World War II';
+    return new Response(JSON.stringify({ query: { pages: known ? [{ title: 'World War II', extract: war.repeat(6), fullurl: 'https://en.wikipedia.org/wiki/World_War_II' }] : [{ title: 'x', missing: true }] } }));
+  }) as unknown as typeof fetch;
+  const ai = { name: 'gemini' as const, model: 'fake', json: async (req: { name: string }) => (req.name === 'article_names' ? { articles: [] } : { start: '1939-09-01', end: '1945-09-02' }) };
+  assert.deepEqual(await findDates({ title: 'World War II', description: '' }, undefined, { ai, fetchImpl: wiki }), { eventDate: '1939-09-01', endDate: '1945-09-02', eventDateLabel: '', source: { name: 'Wikipedia', title: 'World War II', url: 'https://en.wikipedia.org/wiki/World_War_II' } });
+  assert.equal((await findDates({ title: 'My own words', description: '' }, undefined, { ai, fetchImpl: wiki })).eventDate, '', 'nothing to read it from');
+  const own = await findDates({ title: 'My own words', description: war }, undefined, { ai, fetchImpl: wiki });
+  assert.deepEqual([own.eventDate, own.source], ['1939-09-01', null], 'from the description');
+  assert.equal((await as.post('/api/admin/knowledge/dates', { title: 'a' })).status, 400);
+
+  const category = (await as.post('/api/admin/knowledge/categories', { name: 'Undated' })).data.id as string;
+  const undated = await as.post('/api/admin/knowledge/articles', { title: 'No dates', category, content: [{ type: 'paragraph', text: 'Text.' }], status: 'published' });
+  assert.equal(undated.status, 201);
+  assert.equal((await call('GET', `/api/content/knowledge/articles/${undated.data.slug}`)).data.article.eventDate, null);
+});
+
+test('a generated article goes round: saved as a draft, listed under Drafts, published, and shown to visitors as saved', async () => {
+  const category = (await as.post('/api/admin/knowledge/categories', { name: 'Round trip' })).data.id as string;
+  const credit = { provider: 'Flickr', author: 'A', license: 'CC BY 2.0', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/', sourceUrl: 'https://www.flickr.com/photos/1/2' };
+  const input = {
+    title: 'Battle of Haldighati',
+    category,
+    eventDate: '1576-06-18',
+    images: [{ url: `/api/content/images/${'d'.repeat(32)}.webp`, alt: 'Haldighati', credit }],
+    content: [{ type: 'paragraph', text: 'Fought on 18 June 1576.' }, { type: 'heading', text: 'Outcome', level: 2 }, { type: 'list', items: ['One', 'Two'] }],
+    source: 'Wikipedia — Battle of Haldighati',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Battle_of_Haldighati',
+  };
+  const drafts = async () => (await as.get('/api/admin/knowledge/articles?view=draft')).data.map((a: any) => a.title);
+  const made = await as.post('/api/admin/knowledge/articles', { ...input, status: 'draft' });
+  assert.equal(made.status, 201);
+  assert.ok((await drafts()).includes(input.title));
+  assert.equal((await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).status, 404, 'a draft is not public');
+  assert.equal((await as.post(`/api/admin/knowledge/articles/${made.data.id}/publish`)).status, 200);
+  assert.ok(!(await drafts()).includes(input.title));
+  const shown = (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  assert.deepEqual(shown.content.map((b: any) => [b.type, b.text, b.items]), [['paragraph', 'Fought on 18 June 1576.', []], ['heading', 'Outcome', []], ['list', '', ['One', 'Two']]]);
+  assert.deepEqual([shown.coverImage, shown.imageCredit, shown.source, shown.sourceUrl], [input.images[0].url, credit, input.source, input.sourceUrl]);
+});
+
+test('the public page heading and introduction are set by an administrator; emptied, they go back to the default', async () => {
+  const shown = async () => (await call('GET', '/api/content/knowledge')).data.page;
+  const original = await shown();
+  assert.ok(original.heading && original.intro);
+  assert.equal((await call('PUT', '/api/admin/knowledge/page', { heading: 'x', intro: '' }, member)).status, 403);
+  assert.equal((await call('PUT', '/api/admin/knowledge/page', { heading: 'x'.repeat(121), intro: '' }, admin)).status, 400);
+  assert.equal((await call('PUT', '/api/admin/knowledge/page', { heading: '<b>Our</b> history', intro: '' }, admin)).status, 200);
+  assert.deepEqual(await shown(), { heading: 'Our history', intro: original.intro });
+  assert.equal((await call('PUT', '/api/admin/knowledge/page', { heading: '', intro: '' }, admin)).status, 200);
+  assert.deepEqual(await shown(), original);
+});
+
 test('image fallback: Openverse answers when Commons is busy or finds little', async () => {
   const image = (title: string, over = {}) => ({ id: title, title, url: `https://live.staticflickr.com/1/${encodeURIComponent(title)}.jpg`, thumbnail: 'https://api.openverse.org/t/', foreign_landing_url: `https://www.flickr.com/${encodeURIComponent(title)}`, creator: 'A', license: 'by-sa', license_version: '2.0', source: 'flickr', width: 1024, height: 768, tags: [], ...over });
   const answer = [image('Human brain'), image('Human brain', { id: 'again' }), image('Brain model'), image('Red flowers'), image('Brain elsewhere', { url: 'https://example.com/brain.jpg' }), image('Tiny brain', { width: 200 })];
@@ -551,6 +626,23 @@ test('image fallback: Openverse answers when Commons is busy or finds little', a
   const down = { name: 'Down', imageHosts: [], search: async () => Promise.reject(new Error('offline')) };
   assert.equal((await new FallbackImageProvider(few, down).search('Human brain', 12)).length, 1);
   await assert.rejects(new FallbackImageProvider(down, down).search('Human brain', 12), /offline/);
+  // The first answered "nothing": a second that is out of its allowance doesn't turn that into a failure to retry.
+  const none = { name: 'None', imageHosts: [], search: async () => [] };
+  assert.deepEqual(await new FallbackImageProvider(none, down).search('Batwara 1947', 12), []);
+
+  // A title that means a subject of another name gets that subject's pictures; a plain one doesn't ask.
+  try {
+    const asked: string[] = [];
+    const byName = { name: 'Named', imageHosts: [], search: async (q: string) => (q === 'Partition of India' ? found : q === 'World War II' ? Array.from({ length: 6 }, (_, i) => ({ ...found[0], id: String(i) })) : []) };
+    setImageSearchProvider(byName, async (title) => (asked.push(title), ['Partition of India']));
+    assert.deepEqual(await suggestImages('Batwara 1947', 12), found);
+    assert.equal((await suggestImages('World War II', 12)).length, 6);
+    assert.deepEqual(asked, ['Batwara 1947']);
+    setImageSearchProvider(byName, async () => Promise.reject(new Error('AI down')));
+    assert.deepEqual(await suggestImages('Batwara 1947', 12), []);
+  } finally {
+    setImageSearchProvider(new WikimediaCommonsProvider());
+  }
 
   // Search is busy, but the article and the category named like the title can still be read.
   const page = (name: string) => ({ pageid: 1, title: `File:${name}`, imageinfo: [{ url: `https://upload.wikimedia.org/wikipedia/commons/a/ab/${name}`, width: 2000, height: 1500, mime: 'image/jpeg' }] });

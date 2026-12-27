@@ -2,16 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, ChevronDown, ExternalLink, Eye, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowUp, CalendarSearch, CheckCircle2, ChevronDown, ExternalLink, Eye, Loader2, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticle, type KnowledgeArticleDraft } from '@/lib/api/knowledge';
 import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError } from '@/lib/api/client';
 import { eventWhen } from '@/lib/knowledge/dates';
 import { isDay } from '@/lib/knowledge/calendar';
 import { generatedBlocks } from '@/lib/knowledge/richText';
-import { dateErrors, draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, type FieldErrors } from '@/lib/knowledge/editor';
+import { dateErrors, draftFrom, emptyDraft, previewOf, publishErrors, saveErrors, serverErrors, wordsOf, type FieldErrors } from '@/lib/knowledge/editor';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Input, Label, Textarea } from '@/components/ui/Input';
 import { Toggle } from '@/components/ui/Toggle';
@@ -36,7 +36,7 @@ import { TitleField } from './TitleField';
 type Visibility = 'draft' | 'published';
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Something went wrong');
 /** Where a field's error takes the admin, in page order. */
-const FIELD_ID: Record<string, string> = { title: 'ka-title', images: 'ka-images', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
+const FIELD_ID: Record<string, string> = { title: 'ka-title', images: 'ka-images', content: 'ka-description', category: 'ka-category', eventDate: 'ka-date', endDate: 'ka-enddate', eventDateLabel: 'ka-datelabel', location: 'ka-location', people: 'ka-people', tags: 'ka-tags', source: 'ka-source', sourceUrl: 'ka-sourceurl' };
 
 /** /admin/knowledge/new and /admin/knowledge/<id>/edit. */
 export function ArticleEditor({ id }: { id?: string }) {
@@ -60,6 +60,9 @@ export function ArticleEditor({ id }: { id?: string }) {
 }
 
 const snapshot = (draft: KnowledgeArticleDraft, visibility: Visibility) => JSON.stringify([draft, visibility]);
+type Dates = Pick<KnowledgeArticleDraft, 'eventDate' | 'endDate' | 'eventDateLabel'>;
+const NO_DATES: Dates = { eventDate: '', endDate: '', eventDateLabel: '' };
+const datesOf = (d: Dates) => [d.eventDate, d.endDate, d.eventDateLabel].join('|');
 const visibilityOf = (a: KnowledgeArticle | null): Visibility => (a?.status === 'published' ? 'published' : 'draft');
 
 function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
@@ -80,6 +83,9 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const [browsingTitles, setBrowsingTitles] = useState(false);
   /** Pictures still being copied: a save now would leave them out. */
   const [addingImages, setAddingImages] = useState(0);
+  const [dateSearch, setDateSearch] = useState<{ state: 'busy' | 'found' | 'none' | 'failed'; text: string } | null>(null);
+  /** Once an article has a date in words, its field stays. */
+  const [wordedDate, setWordedDate] = useState(Boolean(initial.eventDateLabel));
   const now = snapshot(draft, visibility);
   const dirty = now !== baseline;
   const status = current?.status ?? 'draft';
@@ -93,10 +99,12 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   const checkDates = () => setErrors((e) => ({ ...e, ...dateErrors(draft) }));
   const when = isDay(draft.endDate) && isDay(draft.eventDate) && !dates.endDate ? eventWhen({ eventDate: draft.eventDate, endDate: draft.endDate, eventDateLabel: '' }) : '';
   // Seldom used extras: shown only for an article that already has them, so nothing it holds is out of reach.
-  const extras = Boolean(initial.timeline.length || initial.eventDateLabel || initial.featured);
+  const extras = Boolean(initial.timeline.length || initial.featured);
 
   const set = <K extends keyof KnowledgeArticleDraft>(key: K, value: KnowledgeArticleDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
+    // What was said about the dates found no longer describes a date changed by hand.
+    if (key in NO_DATES) setDateSearch((s) => (s?.state === 'busy' ? s : null));
     setErrors((e) => {
       // The two dates are checked against each other.
       const keys = key === 'eventDate' || key === 'endDate' || key === 'eventDateLabel' ? ['eventDate', 'endDate'] : [key as string];
@@ -140,6 +148,55 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
   useEffect(() => {
     asked.current = draft;
   }, [draft]);
+
+  /** The title the dates were last looked up for, the dates that were filled in, and the latest lookup. */
+  const datesFor = useRef(initial.title.trim());
+  const filled = useRef('');
+  const lookup = useRef(0);
+  /**
+   * Fills in when the title's subject began and ended. On its own it never touches dates the admin
+   * entered, only empty ones or those it filled in for an earlier title; `replace` is the button.
+   */
+  const findDates = async (description: string, replace = false) => {
+    const title = asked.current.title.trim();
+    const mine = () => datesOf(asked.current) === datesOf(NO_DATES) || datesOf(asked.current) === filled.current;
+    if (!replace && !mine()) return;
+    const turn = ++lookup.current;
+    datesFor.current = title;
+    const put = (dates: Dates) => {
+      filled.current = datesOf(dates);
+      setDraft((d) => ({ ...d, ...dates }));
+      setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in NO_DATES))));
+    };
+    // Dates of the previous title must not stay while the new ones are looked up.
+    if (!replace && filled.current && datesOf(asked.current) !== datesOf(NO_DATES)) put(NO_DATES);
+    setDateSearch({ state: 'busy', text: 'Looking up the dates for this title…' });
+    try {
+      const { data } = await knowledgeApi.findDates(title, description);
+      if (turn !== lookup.current) return;
+      // Changed while we were asking: a new title gets its own lookup, and typed dates stay.
+      if (asked.current.title.trim() !== title || (!replace && !mine())) return setDateSearch(null);
+      const { source, ...dates } = data;
+      if (datesOf(dates) === datesOf(NO_DATES)) return setDateSearch({ state: 'none', text: 'No clear date was found for this title. You can enter one, or leave it empty.' });
+      put(dates);
+      if (dates.eventDateLabel) setWordedDate(true);
+      const from = source ? `${source.name}: ${source.title}` : 'the description';
+      setDateSearch({ state: 'found', text: dates.eventDateLabel ? `No exact day is known, so the date is given in words. From ${from}.` : `Filled in from ${from}. You can change or clear them.` });
+    } catch (err) {
+      if (turn === lookup.current) setDateSearch({ state: 'failed', text: `${errorText(err)} The dates are optional.` });
+    }
+  };
+  // Once a title is settled (chosen, or typed and left), its dates are looked up.
+  const titleSettled = useEffectEvent((title: string) => {
+    if (title !== datesFor.current && !archived) void findDates(wordsOf(asked.current.content));
+  });
+  const settledTitle = browsingTitles ? '' : draft.title.trim();
+  useEffect(() => {
+    if (settledTitle.length < 3) return;
+    const timer = setTimeout(() => titleSettled(settledTitle), 800);
+    return () => clearTimeout(timer);
+  }, [settledTitle]);
+
   const generateDescription = async () => {
     const title = draft.title.trim();
     try {
@@ -154,6 +211,8 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
       if (source) toast.success(`Description generated from ${source.name}: ${source.title}. Read it through before publishing.`);
       else toast.error('Description generated, but no source was found to check it against. Verify its dates and facts before publishing.');
       if (data.unrelatedImages.length) toast.error(`Selected image ${data.unrelatedImages.map((i) => i + 1).join(', ')} may not match this title. Please check.`);
+      // What was written may say when it happened, even where the title alone didn't.
+      if (datesOf(asked.current) === datesOf(NO_DATES)) void findDates(wordsOf(data.blocks));
       return generatedBlocks(data.blocks);
     } catch (err) {
       toast.error(errorText(err));
@@ -291,7 +350,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
             <Field label="Category" required error={errors.category} htmlFor="ka-category" className="sm:col-span-2">
               <CategorySelect id="ka-category" value={draft.category} onChange={(v) => set('category', v)} creatable invalid={Boolean(errors.category)} />
             </Field>
-            <Field label="Start Date" required error={errors.eventDate ?? dates.eventDate} htmlFor="ka-date" hint="When it happened, or began.">
+            <Field label="Start Date" error={errors.eventDate ?? dates.eventDate} htmlFor="ka-date" hint="Optional — when it happened, or began.">
               <DateField id="ka-date" label="Start Date" value={draft.eventDate} onChange={(v) => set('eventDate', v)} onLeave={checkDates} invalid={Boolean(errors.eventDate ?? dates.eventDate)} describedBy="ka-date-hint" />
             </Field>
             <Field label="End Date" error={errors.endDate ?? dates.endDate} htmlFor="ka-enddate" hint="Optional — use this when the event continued for multiple days/years.">
@@ -307,6 +366,19 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
                 describedBy="ka-enddate-hint"
               />
             </Field>
+            <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-2">
+              <Button type="button" variant="secondary" size="sm" className="h-9" onClick={() => void findDates(wordsOf(draft.content), true)} disabled={archived || draft.title.trim().length < 3 || dateSearch?.state === 'busy'}>
+                {dateSearch?.state === 'busy' ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <CalendarSearch aria-hidden className="h-4 w-4" />} Find dates
+              </Button>
+              <p role="status" className="min-w-0 flex-1 text-xs text-muted">
+                {dateSearch?.text ?? 'Looks up when it began and ended from the title and description.'}
+              </p>
+            </div>
+            {wordedDate && (
+              <Field label="Date in words" error={errors.eventDateLabel} htmlFor="ka-datelabel" hint="For when the exact day isn’t known, e.g. 1556 – 1605 or c. 300 BCE." className="sm:col-span-2">
+                <Input id="ka-datelabel" value={draft.eventDateLabel} onChange={(e) => set('eventDateLabel', e.target.value)} maxLength={120} placeholder="c. 300 BCE" />
+              </Field>
+            )}
             {when && <p className="-mt-2 text-sm font-medium text-foreground sm:col-span-2">{when}</p>}
             <Field label="Location" error={errors.location} htmlFor="ka-location" className="sm:col-span-2">
               <LocationField id="ka-location" value={draft} onChange={({ location, place }) => (set('location', location), set('place', place))} invalid={Boolean(errors.location)} />
@@ -332,16 +404,11 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
         </Section>
 
         {extras && (
-        <MoreOptions startOpen={Boolean(errors.timeline || errors.eventDateLabel)}>
+        <MoreOptions startOpen={Boolean(errors.timeline)}>
           <div>
             <Label>Timeline events</Label>
             <p className="mb-3 text-xs text-subtle">Key moments in order. Without any, an article with a start and an end date shows when it began and ended.</p>
             <TimelineEditor entries={draft.timeline} onChange={(v) => set('timeline', v)} />
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Date in words" error={errors.eventDateLabel} htmlFor="ka-datelabel" hint="Only for dates the calendar can’t hold, e.g. c. 300 BCE. Shown instead of the start date.">
-              <Input id="ka-datelabel" value={draft.eventDateLabel} onChange={(e) => set('eventDateLabel', e.target.value)} maxLength={120} placeholder="c. 300 BCE" />
-            </Field>
           </div>
           <SwitchRow label="Featured" description="Highlighted at the top of the public Knowledge page." checked={draft.featured} onChange={(v) => set('featured', v)} disabled={archived} />
         </MoreOptions>
@@ -437,7 +504,7 @@ function MoreOptions({ startOpen, children }: { startOpen: boolean; children: Re
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)} className="flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left sm:px-6">
         <span>
           <span className="block text-base font-semibold text-foreground">More options</span>
-          <span className="block text-sm text-muted">Optional: timeline events, a date in words, featured</span>
+          <span className="block text-sm text-muted">Optional: timeline events, featured</span>
         </span>
         <ChevronDown aria-hidden className={cn('h-5 w-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
       </button>

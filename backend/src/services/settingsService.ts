@@ -10,6 +10,23 @@ export interface PublicAppearance {
 /** Until an administrator saves anything: both themes allowed, dark first (the brand's own look). */
 export const DEFAULT_APPEARANCE: PublicAppearance = { themeMode: 'both', defaultTheme: 'light' };
 
+/** The public Knowledge Hub page's own words (Admin → Knowledge Articles → Page text). */
+export interface KnowledgePageText {
+  heading: string;
+  intro: string;
+}
+
+/** Until an administrator writes their own; also what an emptied field goes back to. */
+export const DEFAULT_KNOWLEDGE_PAGE: KnowledgePageText = {
+  heading: 'Stories that shaped the world',
+  intro: 'Which war happened when, how a nation won its freedom, what happened at Hiroshima and Nagasaki, who wrote a song and when — explained with dates, places, people and timelines.',
+};
+
+export async function getKnowledgePage(): Promise<KnowledgePageText> {
+  const doc = await SiteSetting.findOne({ key: 'knowledge' }, { heading: 1, intro: 1 }).lean();
+  return { heading: doc?.heading || DEFAULT_KNOWLEDGE_PAGE.heading, intro: doc?.intro || DEFAULT_KNOWLEDGE_PAGE.intro };
+}
+
 /** Milliseconds a read is served from memory; every save clears it at once on this instance. */
 const CACHE_MS = 30_000;
 let cache: { at: number; value: PublicAppearance } | null = null;

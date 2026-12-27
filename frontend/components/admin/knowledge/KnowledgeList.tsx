@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArchiveRestore, CalendarDays, Eye, EyeOff, ExternalLink, FileClock, FilterX, Landmark, Library, PencilLine, Plus, SearchX, Send, Star, ToggleLeft, ToggleRight, Trash2, type LucideIcon } from 'lucide-react';
+import { ArchiveRestore, CalendarDays, Eye, EyeOff, ExternalLink, FileClock, FilterX, Landmark, Library, PencilLine, Plus, SearchX, Send, Star, Type, ToggleLeft, ToggleRight, Trash2, type LucideIcon } from 'lucide-react';
 import { KNOWLEDGE_KEY, knowledgeApi, type KnowledgeArticleRow, type KnowledgeListQuery, type KnowledgeView } from '@/lib/api/knowledge';
 import { LIFECYCLE_KEY } from '@/lib/api/contentLifecycle';
 import { ApiError, resolveAssetUrl } from '@/lib/api/client';
@@ -26,6 +26,7 @@ import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
 import { CategorySelect } from './CategorySelect';
 import { KnowledgeStatCards, useKnowledgeStats, viewHref } from './KnowledgeStatCards';
+import { PageTextDialog } from './PageTextDialog';
 import { StatusBadge } from './StatusBadge';
 
 const PAGE_SIZE = 20;
@@ -46,7 +47,7 @@ const EMPTY_COPY: Record<KnowledgeView, [LucideIcon, string, string]> = {
 
 type Action = 'publish' | 'enable' | 'disable' | 'restore' | 'trash';
 
-/** An action's message, with the first field that stopped it ("… — Choose the start date"). */
+/** An action's message, with the first field that stopped it ("… — Write the description"). */
 function errorText(err: unknown): string {
   const message = err instanceof Error && err.message ? err.message : 'Something went wrong';
   const field = err instanceof ApiError ? Object.values(serverErrors(err.details))[0] : undefined;
@@ -70,6 +71,7 @@ export function KnowledgeList({ drafts = false }: { drafts?: boolean }) {
   const [category, setCategory] = useState('');
   const [range, setRange] = useState({ from: '', to: '' });
   const [paging, setPaging] = useState({ view, page: 1 });
+  const [editingPage, setEditingPage] = useState(false);
   const [deleting, setDeleting] = useState<KnowledgeArticleRow | null>(null);
   // Another tab starts again at its first page.
   const page = paging.view === view ? paging.page : 1;
@@ -142,10 +144,18 @@ export function KnowledgeList({ drafts = false }: { drafts?: boolean }) {
               <ExternalLink aria-hidden className="h-4 w-4" />
               Public page
             </Link>
+            {!drafts && (
+              <button type="button" onClick={() => setEditingPage(true)} className="inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground">
+                <Type aria-hidden className="h-4 w-4" />
+                Page text
+              </button>
+            )}
             {addNew}
           </>
         }
       />
+
+      <PageTextDialog isOpen={editingPage} onClose={() => setEditingPage(false)} />
 
       {!drafts && <KnowledgeStatCards active={view} />}
 

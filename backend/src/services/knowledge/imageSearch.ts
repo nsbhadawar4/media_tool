@@ -1,5 +1,7 @@
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { articleNames } from './describe';
+import { fromHinglish } from './titleSearch';
 
 /**
  * Picture suggestions for Knowledge Hub articles, behind one small interface so the source can be
@@ -519,13 +521,59 @@ export class FallbackImageProvider implements ImageSearchProvider {
         if (more.length) return [...found, ...more].slice(0, limit);
       } catch (err) {
         signal?.throwIfAborted();
-        failure ??= err;
+        // The first one's answer stands: a second that is out of its allowance (for a day, at times) adds no doubt.
+        if (failure) logger.info(`[knowledge] pictures from elsewhere failed too: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    // "Nothing found" is only certain when everyone has answered.
+    // "Nothing found" is only certain when the first one has answered.
     if (!found.length && failure) throw failure;
     return found;
   }
+}
+
+/** Names of the articles a title means ("Batwara 1947" → Partition of India). */
+type Recogniser = (title: string, signal?: AbortSignal) => Promise<string[]>;
+const byAi: Recogniser = (title, signal) => articleNames(title, undefined, signal);
+let recogniser: Recogniser = byAi;
+/** A search under the title's own words that takes longer than this is unlikely to find much. */
+const HEAD_START_MS = 2_500;
+
+/**
+ * Pictures for a title as it is worded and, when those are few, for the subject it means. Both run side
+ * by side, so an unusual title costs little more time than a plain one.
+ */
+async function searchTitle(query: string, limit: number, signal?: AbortSignal): Promise<ImageSuggestion[]> {
+  const plenty = Math.min(limit, 6);
+  const stop = new AbortController();
+  const within = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  const words = keywords(query);
+  const direct = provider.search(query, limit, within);
+  // Hindi in Latin letters is seldom an article's name: ask at once what it means.
+  const start = fromHinglish(words) !== words ? Promise.resolve() : Promise.race([direct.then((r) => r.length >= plenty && stop.abort(), () => undefined), new Promise((r) => setTimeout(r, HEAD_START_MS).unref())]);
+  const meant = start.then(async () => {
+    within.throwIfAborted();
+    const names = (await recogniser(query, within)).filter((n) => n.toLowerCase() !== query.toLowerCase());
+    for (const name of names.slice(0, 2)) {
+      const found = await provider.search(name, limit, within);
+      if (found.length) return found;
+    }
+    return [];
+  });
+  meant.catch(() => undefined);
+  const [found, failure] = await direct.then((r) => [r, null] as const, (err: unknown) => [[] as ImageSuggestion[], err] as const);
+  if (found.length >= plenty) {
+    stop.abort();
+    return found;
+  }
+  signal?.throwIfAborted();
+  const others = await meant.catch((err: unknown) => {
+    logger.info(`[knowledge] pictures for what "${query}" means: ${err instanceof Error ? err.message : String(err)}`);
+    return [] as ImageSuggestion[];
+  });
+  const have = new Set(others.map(fileKey));
+  const all = [...others, ...found.filter((s) => !have.has(fileKey(s)))].slice(0, limit);
+  if (!all.length && failure) throw failure;
+  return all;
 }
 
 let provider: ImageSearchProvider = new FallbackImageProvider(new WikimediaCommonsProvider(), new OpenverseProvider());
@@ -539,7 +587,7 @@ export async function suggestImages(query: string, limit: number, signal?: Abort
   const key = `${limit}:${query.toLowerCase().replace(/\s+/g, ' ').trim()}`;
   const hit = recent.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.results;
-  const results = await provider.search(query, limit, signal);
+  const results = await searchTitle(query, limit, signal);
   if (results.length) {
     recent.delete(key);
     recent.set(key, { at: Date.now(), results });
@@ -552,9 +600,10 @@ export function getImageSearchProvider(): ImageSearchProvider {
   return provider;
 }
 
-/** Swaps the provider (tests use a fake; another service can be plugged in the same way). */
-export function setImageSearchProvider(next: ImageSearchProvider): void {
+/** Swaps the provider (tests use a fake, and no AI unless they bring one; another service can be plugged in the same way). */
+export function setImageSearchProvider(next: ImageSearchProvider, recognise: Recogniser = async () => []): void {
   provider = next;
+  recogniser = recognise;
   recent.clear();
 }
 

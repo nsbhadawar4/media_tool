@@ -212,8 +212,8 @@ export const listArticlesQuerySchema = z
   .object({
     q: z.string().trim().max(120).default(''),
     /**
-     * The tab. Every article is in exactly one besides "all": archived, else disabled (switched off),
-     * else published or draft — so the counts add up to "all". Articles in Trash are in none.
+     * The tab. Every article is in exactly one besides "all": archived, draft, published, or
+     * disabled (published but switched off) — so the counts add up to "all". Articles in Trash are in none.
      */
     view: z.enum(['all', 'published', 'draft', 'disabled', 'archived']).default('all'),
     category: objectId.optional(),
@@ -278,6 +278,10 @@ export const locationSearchQuerySchema = z
   })
   .strict();
 
+/** The public page's heading and introduction; an empty one goes back to the default. */
+export const knowledgePageSchema = z.object({ heading: text(120), intro: text(400) }).strict();
+export type KnowledgePageInput = z.output<typeof knowledgePageSchema>;
+
 /** What a description is generated from: the title and the selected pictures. */
 export const describeArticleSchema = z
   .object({
@@ -286,6 +290,15 @@ export const describeArticleSchema = z
   })
   .strict();
 export type DescribeArticleInput = z.output<typeof describeArticleSchema>;
+
+/** What dates are looked up from: the title, and the description as plain text when there is one. */
+export const articleDatesSchema = z
+  .object({
+    title: text(200).pipe(z.string().min(3, 'Enter a title first')),
+    description: text(20_000),
+  })
+  .strict();
+export type ArticleDatesInput = z.output<typeof articleDatesSchema>;
 
 /** A suggested picture to keep: fetched by the server from the provider's own image host only. */
 export const importImageSchema = z

@@ -227,6 +227,19 @@ export interface GeneratedDescription {
   unrelatedImages: number[];
 }
 
+/** When a title's subject began and ended ("YYYY-MM-DD"), or in words when no exact day is known; all empty when nothing was found. */
+export interface FoundDates {
+  eventDate: string;
+  endDate: string;
+  eventDateLabel: string;
+  source: { name: string; title: string; url: string } | null;
+}
+
+export interface KnowledgePageText {
+  heading: string;
+  intro: string;
+}
+
 /** Everything the Knowledge Hub admin shows — invalidated after any change. */
 export const KNOWLEDGE_KEY = ['admin', 'knowledge'] as const;
 
@@ -246,6 +259,8 @@ const ref = (id: string) => ({ kind: 'knowledge' as const, id });
 
 export const knowledgeApi = {
   stats: (signal?: AbortSignal) => api.get<KnowledgeStats>('/api/admin/knowledge/stats', undefined, signal),
+  page: (signal?: AbortSignal) => api.get<KnowledgePageText>('/api/admin/knowledge/page', undefined, signal),
+  updatePage: (text: KnowledgePageText) => api.put<KnowledgePageText>('/api/admin/knowledge/page', text),
   list: (query: KnowledgeListQuery, signal?: AbortSignal) => api.get<KnowledgeArticleRow[]>('/api/admin/knowledge/articles', listQuery(query), signal),
   get: (id: string, signal?: AbortSignal) => api.get<KnowledgeArticle>(`/api/admin/knowledge/articles/${id}`, undefined, signal),
   create: (draft: KnowledgeArticleDraft, status: 'draft' | 'published') => api.post<KnowledgeArticle>('/api/admin/knowledge/articles', { ...body(draft), status }),
@@ -277,6 +292,8 @@ export const knowledgeApi = {
   /** Written by AI from the title's own source; nothing is saved. */
   generateDescription: (title: string, images: KnowledgePicture[]) =>
     api.post<GeneratedDescription>('/api/admin/knowledge/description', { title, images: images.map((p) => ({ alt: p.alt, sourceUrl: p.credit?.sourceUrl ?? '' })) }),
+  /** Read from the title's own source and the description; nothing is saved. */
+  findDates: (title: string, description: string) => api.post<FoundDates>('/api/admin/knowledge/dates', { title, description }),
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append('image', file);
@@ -305,6 +322,8 @@ export interface PublicKnowledgeCard {
 }
 
 export interface PublicKnowledgeHub {
+  /** The page's heading and introduction, set in the admin panel. Absent from a compiled backend older than this. */
+  page?: KnowledgePageText;
   categories: Array<{ name: string; slug: string; description: string; count: number }>;
   activeCategory: { name: string; slug: string; description: string } | null;
   featured: PublicKnowledgeCard[];

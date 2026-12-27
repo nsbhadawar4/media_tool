@@ -32,7 +32,7 @@ export function timelineOf(a: When & { timeline: KnowledgeTimelineEntry[] }): Kn
   if (own.length) return own;
   if (!isRange(a)) return [];
   return [
-    { date: formatDay(a.eventDate), title: 'It begins', description: '' },
-    { date: formatDay(a.endDate), title: 'It ends', description: '' },
+    { date: formatDay(a.eventDate), title: 'Start', description: '' },
+    { date: formatDay(a.endDate), title: 'End', description: '' },
   ];
 }

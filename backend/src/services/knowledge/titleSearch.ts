@@ -34,7 +34,7 @@ export function matchesTitle(typed: string[], title: string): boolean {
 }
 
 /** Common words of Hindi titles typed in Latin letters, in English ("Haldighati ka yuddh" → haldighati battle). */
-const HINGLISH: Record<string, string> = { yuddh: 'battle', yudh: 'battle', yudhh: 'battle', ladai: 'battle', jung: 'battle', jang: 'battle', andolan: 'movement', vidroh: 'rebellion', kranti: 'revolution', samrajya: 'empire', vansh: 'dynasty', itihas: 'history', mandir: 'temple', kila: 'fort', qila: 'fort', nadi: 'river', vishwa: 'world', bharat: 'india', khoj: 'discovery' };
+const HINGLISH: Record<string, string> = { yuddh: 'battle', yudh: 'battle', yudhh: 'battle', ladai: 'battle', jung: 'battle', jang: 'battle', andolan: 'movement', vidroh: 'rebellion', kranti: 'revolution', samrajya: 'empire', vansh: 'dynasty', itihas: 'history', mandir: 'temple', kila: 'fort', qila: 'fort', nadi: 'river', vishwa: 'world', bharat: 'india', khoj: 'discovery', batwara: 'partition', bantwara: 'partition', vibhajan: 'partition' };
 const PARTICLES = new Set(['ka', 'ki', 'ke', 'ko', 'aur', 'mein', 'me', 'se', 'ne', 'hai', 'tha', 'thi', 'kab', 'kya', 'hua']);
 export function fromHinglish(words: string[]): string[] {
   if (!words.some((w) => HINGLISH[w] || PARTICLES.has(w))) return words;

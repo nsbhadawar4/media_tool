@@ -58,6 +58,8 @@ import {
   getArticle,
   imageSuggestions,
   importKnowledgeImage,
+  knowledgePage,
+  lookUpDates,
   knowledgeStats,
   listArticles,
   listCategories,
@@ -69,6 +71,7 @@ import {
   setArticleFeatured,
   unpublishArticle,
   updateArticle,
+  updateKnowledgePage,
   updateCategory,
   titleSuggestions,
   uploadKnowledgeImage,
@@ -83,6 +86,8 @@ import {
   describeArticleSchema,
   imageSuggestionsQuerySchema,
   importImageSchema,
+  knowledgePageSchema,
+  articleDatesSchema,
   listArticlesQuerySchema,
   locationSearchQuerySchema,
   titleSuggestionsQuerySchema,
@@ -311,6 +316,8 @@ router.delete('/manual-courses/:id', validate(manualId), trashManualCourse);
 const articleId = { params: articleIdParamSchema };
 const categoryId = { params: categoryIdParamSchema };
 router.get('/knowledge/stats', knowledgeStats);
+router.get('/knowledge/page', knowledgePage);
+router.put('/knowledge/page', validate({ body: knowledgePageSchema }), updateKnowledgePage);
 router.get('/knowledge/categories', listCategories);
 router.get('/knowledge/categories/options', categoryOptions);
 router.post('/knowledge/categories', validate({ body: createCategorySchema }), createCategory);
@@ -319,6 +326,7 @@ router.patch('/knowledge/categories/:id', validate({ ...categoryId, body: update
 router.delete('/knowledge/categories/:id', validate(categoryId), deleteCategory);
 router.get('/knowledge/locations', validate({ query: locationSearchQuerySchema }), locationSuggestions);
 router.post('/knowledge/description', validate({ body: describeArticleSchema }), generateDescription);
+router.post('/knowledge/dates', validate({ body: articleDatesSchema }), lookUpDates);
 router.get('/knowledge/title-suggestions', validate({ query: titleSuggestionsQuerySchema }), titleSuggestions);
 router.get('/knowledge/image-suggestions', validate({ query: imageSuggestionsQuerySchema }), imageSuggestions);
 router.post('/knowledge/images', uploadContentImageFile, uploadKnowledgeImage);

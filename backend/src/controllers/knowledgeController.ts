@@ -11,13 +11,18 @@ import { logActivity } from '../services/activityService';
 import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
 import { describeArticle, DescribeError } from '../services/knowledge/describe';
+import { findDates } from '../services/knowledge/eventDates';
 import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
 import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
 import { suggestTitles, titleProviderName } from '../services/knowledge/titleSearch';
+import { getKnowledgePage } from '../services/settingsService';
+import { SiteSetting } from '../models/SiteSetting';
 import { NOT_TRASHED_FILTER } from '../services/archive';
 import { storeContentImage } from './adminClassController';
 import type {
   DescribeArticleInput,
+  KnowledgePageInput,
+  ArticleDatesInput,
   CreateArticleInput,
   CreateCategoryInput,
   KnowledgeBlockInput,
@@ -115,18 +120,14 @@ interface Problem {
   message: string;
 }
 
-/** What stops an article from being published. A draft may be anything; a published article is complete. */
+/** What stops an article from being published: it needs a title and a description. Dates are optional. */
 export function publishProblems(a: {
   title: string;
   content: Array<Pick<KnowledgeBlockInput, 'text' | 'items' | 'url' | 'rows'>>;
-  eventDate: Date | null;
-  eventDateLabel: string;
 }): Problem[] {
   const problems: Problem[] = [];
   if (!a.title.trim()) problems.push({ path: 'title', message: 'Enter a title' });
   if (!a.content.some(blockHasContent)) problems.push({ path: 'content', message: 'Write the description' });
-  // A date in words ("c. 300 BCE") stands in for one the calendar can't hold.
-  if (!a.eventDate && !a.eventDateLabel.trim()) problems.push({ path: 'eventDate', message: 'Choose the start date' });
   return problems;
 }
 
@@ -354,6 +355,23 @@ const VIEW_FILTER: Record<ListArticlesQuery['view'], QueryFilter<IKnowledgeArtic
   disabled: { ...NOT_TRASHED_FILTER, status: 'published', isEnabled: false },
   archived: { ...NOT_TRASHED_FILTER, status: 'archived' },
 };
+
+/** GET /admin/knowledge/page — the public page's heading and introduction, as shown now. */
+export const knowledgePage = asyncHandler(async (_req: Request, res: Response) => {
+  sendSuccess(res, await getKnowledgePage());
+});
+
+/** PUT /admin/knowledge/page — changes them; visitors see it on their next page load. */
+export const updateKnowledgePage = asyncHandler(async (req: Request, res: Response) => {
+  const { heading, intro } = req.body as KnowledgePageInput;
+  const before = await getKnowledgePage();
+  await SiteSetting.findOneAndUpdate({ key: 'knowledge' }, { $set: { heading, intro, updatedBy: userId(req) }, $setOnInsert: { key: 'knowledge' } }, { upsert: true, runValidators: true });
+  const page = await getKnowledgePage();
+  if (page.heading !== before.heading || page.intro !== before.intro) {
+    await logActivity(req, { action: 'settings_updated', targetType: 'settings', targetName: 'Knowledge Hub page', message: 'Changed the Knowledge Hub page text', metadata: { setting: 'knowledge', previousHeading: before.heading, heading: page.heading } });
+  }
+  sendSuccess(res, page, 200, undefined, 'Page text saved');
+});
 
 /** GET /admin/knowledge/stats — the tab and dashboard counts, straight from the database. */
 export const knowledgeStats = asyncHandler(async (_req: Request, res: Response) => {
@@ -663,7 +681,7 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
   const { q, limit } = req.query as unknown as { q: string; limit: number };
   const provider = getImageSearchProvider();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
+  const timer = setTimeout(() => controller.abort(), 15_000);
   // The admin kept typing and the browser dropped this request: stop asking the provider.
   const gone = () => !res.writableEnded && controller.abort();
   res.on('close', gone);
@@ -682,25 +700,36 @@ export const imageSuggestions = asyncHandler(async (req: Request, res: Response)
 /** POST /admin/knowledge/description — a description written from the title's own source, its dates checked. Saves nothing. */
 export const generateDescription = asyncHandler(async (req: Request, res: Response) => {
   const { title, images } = req.body as DescribeArticleInput;
+  await answerFromAi(res, 'description', 'The description could not be generated right now. Please try again in a minute.', (signal) => describeArticle({ title, pictures: images }, signal));
+});
+
+/** POST /admin/knowledge/dates — when the title's subject began and ended, as its source states it. Saves nothing. */
+export const lookUpDates = asyncHandler(async (req: Request, res: Response) => {
+  const input = req.body as ArticleDatesInput;
+  await answerFromAi(res, 'dates', 'The dates could not be looked up right now. Please try again in a minute.', (signal) => findDates(input, signal));
+});
+
+/** Sends what `run` finds, within the time a hosted request may take; stops it when the browser leaves. */
+async function answerFromAi(res: Response, what: string, failed: string, run: (signal: AbortSignal) => Promise<unknown>) {
   const controller = new AbortController();
   // Below the minute a hosted request may take.
   const timer = setTimeout(() => controller.abort(), 55_000);
   res.on('close', () => !res.writableEnded && controller.abort());
   const stopped = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('stopped')), { once: true }));
   try {
-    sendSuccess(res, await Promise.race([describeArticle({ title, pictures: images }, controller.signal), stopped]));
+    sendSuccess(res, await Promise.race([run(controller.signal), stopped]));
   } catch (err) {
     if (res.destroyed) return;
     if (err instanceof DescribeError) {
       if (err.code === 'NO_SOURCE') throw new AppError(err.message, 422, undefined, err.code);
       throw AppError.unavailable(err.message, err.code);
     }
-    logger.warn(`[knowledge] description failed: ${err instanceof Error ? err.message : String(err)}`);
-    throw AppError.unavailable('The description could not be generated right now. Please try again in a minute.', 'AI_FAILED');
+    logger.warn(`[knowledge] ${what} failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw AppError.unavailable(failed, 'AI_FAILED');
   } finally {
     clearTimeout(timer);
   }
-});
+}
 
 /** GET /admin/knowledge/title-suggestions?q= — names of real subjects matching what was typed. */
 export const titleSuggestions = asyncHandler(async (req: Request, res: Response) => {
@@ -816,12 +845,14 @@ export async function loadPublicKnowledge(query: PublicArticlesQuery) {
   if (query.category) and.push({ category: active ? active._id : new Types.ObjectId() });
   if (query.q) and.push(await searchFilter(query.q));
   const match: QueryFilter<IKnowledgeArticle> = { $and: and };
-  const [rows, total, featured] = await Promise.all([
+  const [page, rows, total, featured] = await Promise.all([
+    getKnowledgePage(),
     sortedPage(match, PUBLIC_SORT[query.sort], (query.page - 1) * query.limit, query.limit),
     KnowledgeArticle.countDocuments(match),
     KnowledgeArticle.find({ ...base, featured: true }, LIST_PROJECTION).sort({ publishedAt: -1, _id: -1 }).limit(MAX_FEATURED),
   ]);
   return {
+    page,
     categories: categories
       .map((c) => ({ name: c.name, slug: c.slug, description: c.description, count: countOf.get(String(c._id)) ?? 0 }))
       .filter((c) => c.count > 0 || c.slug === query.category),

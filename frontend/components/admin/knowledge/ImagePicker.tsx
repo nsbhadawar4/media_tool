@@ -66,15 +66,15 @@ export function ImagePicker({
     enabled: query.length >= 3,
     staleTime: 30 * 60_000,
     retry: false,
-    // The provider limits how often it can be asked: when it says no, look again by itself.
-    refetchInterval: (q) => (q.state.status === 'error' ? 8_000 : false),
+    // The provider limits how often it can be asked: when it says no, look again by itself, for two minutes.
+    refetchInterval: (q) => (q.state.status === 'error' && q.state.errorUpdateCount < 12 ? 10_000 : false),
   });
   const results = suggestions.data?.results ?? [];
-  // A pause the provider asks for lasts a minute at most: until then this is still "searching".
-  const waiting = suggestions.failureCount > 0 || suggestions.errorUpdateCount > 0;
-  const retrying = !suggestions.data && waiting && suggestions.errorUpdateCount < 9;
+  // A search that failed says so at once; looking again happens behind that message.
+  const failed = !suggestions.data && suggestions.errorUpdateCount > 0;
+  const stopped = suggestions.errorUpdateCount >= 12;
   // Also while the admin is still typing a different title: what is shown belongs to the old one.
-  const searching = typed.length >= 3 && (typed !== query || suggestions.isLoading || retrying);
+  const searching = typed.length >= 3 && (typed !== query || (suggestions.isLoading && !failed));
 
   const taken = value.length + adding.length;
   const full = taken >= MAX_PICTURES;
@@ -137,12 +137,11 @@ export function ImagePicker({
               <Skeleton key={i} className="aspect-[4/3] w-full rounded-xl" />
             ))}
           </div>
-          {typed === query && retrying && <p className="mt-2 text-xs text-muted">Still finding images — this can take up to a minute.</p>}
         </div>
-      ) : suggestions.isError ? (
+      ) : failed ? (
         <div className={EMPTY}>
           <ImageOff aria-hidden className="h-5 w-5" />
-          <p>Image suggestions are busy right now — trying again shortly. You can also upload your own image.</p>
+          <p>{stopped ? 'Image suggestions are not available right now.' : 'The image library is busy — images will appear here by themselves as soon as it answers.'} You can also upload your own image.</p>
           <Button size="sm" variant="secondary" onClick={() => void suggestions.refetch()} isLoading={suggestions.isFetching}>
             Try now
           </Button>
