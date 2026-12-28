@@ -7,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 import { serializeMedia } from '../utils/mediaUrls';
 import { env } from '../config/env';
+import { closedPageKeys } from '../services/pageVisibility';
 import { FILE_TYPES } from '../config/constants';
 
 /**
@@ -44,11 +45,14 @@ export const getStats = asyncHandler(async (req: Request, res: Response) => {
 
 export const getRecent = asyncHandler(async (req: Request, res: Response) => {
   const ownerId = req.user!.id;
+  // Only what this viewer's pages show: no files or activity while those pages are closed to them.
+  const closed = await closedPageKeys(req.user!);
+  const files = !closed.has('manage-storage');
 
   const [recentUploads, recentFolders, recentActivity] = await Promise.all([
-    Media.find({ ownerId, isDeleted: false }).sort({ createdAt: -1 }).limit(12),
-    Folder.find({ ownerId, isDeleted: false }).sort({ createdAt: -1 }).limit(8).populate('coverImage'),
-    ActivityLog.find({ performedBy: ownerId }).sort({ createdAt: -1 }).limit(15),
+    files ? Media.find({ ownerId, isDeleted: false }).sort({ createdAt: -1 }).limit(12) : [],
+    files ? Folder.find({ ownerId, isDeleted: false }).sort({ createdAt: -1 }).limit(8).populate('coverImage') : [],
+    closed.has('activity') ? [] : ActivityLog.find({ performedBy: ownerId }).sort({ createdAt: -1 }).limit(15),
   ]);
 
   sendSuccess(res, {

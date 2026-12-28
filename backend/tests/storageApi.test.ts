@@ -28,7 +28,7 @@ let alice: { id: string; cookie: string };
 let bob: { id: string; cookie: string };
 
 async function signIn(email: string) {
-  const user = await User.create({ name: email, email, passwordHash: await bcrypt.hash(PASSWORD, 4) });
+  const user = await User.create({ age: 30, name: email, email, passwordHash: await bcrypt.hash(PASSWORD, 4) });
   const res = await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
   return { id: user._id.toString(), cookie: (res.headers.get('set-cookie') ?? '').match(/mt_session=[^;]+/)![0] };
 }

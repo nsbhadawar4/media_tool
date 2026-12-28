@@ -8,7 +8,7 @@ import { authApi } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useToast } from '@/lib/toast/ToastContext';
-import { postLoginPath } from '@/lib/auth/routes';
+import { needsSetup, postLoginPath } from '@/lib/auth/routes';
 import type { GoogleConfig } from '@/types/api';
 import { FormAlert } from './FormFeedback';
 
@@ -112,7 +112,7 @@ export function GoogleSignInButton({
         if (passwordDisabled) {
           toast.info('Signed in with Google. For your security, the password previously set on this account was turned off — use “Forgot password” if you want a new one.');
         }
-        router.replace(postLoginPath(user.role, from, user.onboardingRequired));
+        router.replace(postLoginPath(user.role, from, needsSetup(user)));
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Google sign-in failed. Please try again.');
         setBusy(false);

@@ -15,7 +15,7 @@ interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'cl
  * The single input style shared by the login and signup forms, so the two pages cannot
  * drift apart. A password field gets a show/hide toggle automatically.
  */
-export function AuthField({ id, label, icon, error, type = 'text', ...rest }: AuthFieldProps) {
+export function AuthField({ id, label, icon, error, type = 'text', required, ...rest }: AuthFieldProps) {
   const [revealed, setRevealed] = useState(false);
   const isPassword = type === 'password';
   const inputType = isPassword && revealed ? 'text' : type;
@@ -24,12 +24,14 @@ export function AuthField({ id, label, icon, error, type = 'text', ...rest }: Au
     <div>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-foreground-soft">
         {label}
+        {required && <span aria-hidden className="ml-0.5 text-danger">*</span>}
       </label>
       <div className="group relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted transition-colors duration-200 group-focus-within:text-accent">{icon}</span>
         <input
           id={id}
           type={inputType}
+          required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={`min-h-11 w-full rounded-xl border bg-surface-elevated py-2.5 pl-9 text-sm text-foreground outline-none placeholder:text-muted/60 hover:border-border-strong focus-glow disabled:cursor-not-allowed disabled:opacity-60 ${

@@ -58,7 +58,7 @@ let bob: Actor;
 let admin: Actor;
 
 async function makeActor(email: string, role: 'user' | 'admin'): Promise<Actor> {
-  const user = await User.create({ email, name: email.split('@')[0]!, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
+  const user = await User.create({ age: 30, email, name: email.split('@')[0]!, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
   const token = signSessionToken({ sub: user._id.toString(), role, email, name: user.name, tokenVersion: 0 });
   return { id: user._id.toString(), email, cookie: `${env.COOKIE_NAME}=${token}` };
 }

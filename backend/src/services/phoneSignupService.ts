@@ -131,6 +131,7 @@ export async function startPhoneSignup(input: {
   phoneE164: string;
   phoneDisplay: string;
   password: string;
+  age: number;
 }): Promise<StartedSignup> {
   const now = new Date();
   // Every caller gets a token of the same shape. One that doesn't match a stored signup (the
@@ -157,6 +158,7 @@ export async function startPhoneSignup(input: {
       $set: {
         phoneDisplay: input.phoneDisplay,
         name: input.name,
+        age: input.age,
         passwordHash: await bcrypt.hash(input.password, BCRYPT_ROUNDS),
         clientTokenHash: sha256(signupToken),
         // A registered number gets no usable code — verify can never create a second account.
@@ -279,6 +281,7 @@ export async function verifyPhoneSignup(phoneE164: string, otp: string, signupTo
       phoneE164,
       phoneVerifiedAt: now,
       mobile: pending.phoneDisplay,
+      ...(pending.age ? { age: pending.age, ageRecordedAt: now } : {}),
       authProvider: 'mobile',
       // New accounts choose a plan before using the app.
       onboardingRequired: true,

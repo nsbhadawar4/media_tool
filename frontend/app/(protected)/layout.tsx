@@ -6,7 +6,7 @@ import { useNavigationRouter } from '@/lib/navigation/progress';
 import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { sessionEndedUrl } from '@/lib/auth/session';
-import { ADMIN_HOME_PATH, LOGIN_PATH, ONBOARDING_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
+import { ADMIN_HOME_PATH, LOGIN_PATH, ONBOARDING_PATH, USER_HOME_PATH, needsSetup } from '@/lib/auth/routes';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { GameLoading, isGameLoaderVariant } from '@/components/games/shared/GameLoading';
 import { SessionCheckFailed } from '@/components/auth/SessionCheckFailed';
@@ -42,8 +42,8 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
   // instead: signing someone out over a backend that is merely down would be a lie.
   const shouldRedirect = !isLoading && !user && sessionError !== 'unreachable';
 
-  // A new account with onboarding still to do finishes it before using the app.
-  const needsOnboarding = Boolean(user?.onboardingRequired);
+  // An account with setup still to do (its age, or a new one's plan) finishes it before using the app.
+  const needsOnboarding = Boolean(user && needsSetup(user));
   useEffect(() => {
     if (needsOnboarding) router.replace(ONBOARDING_PATH);
   }, [needsOnboarding, router]);

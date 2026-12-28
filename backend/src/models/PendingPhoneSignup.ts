@@ -15,6 +15,8 @@ export interface IPendingPhoneSignup extends Document {
   phoneDisplay: string;
   name: string;
   passwordHash: string;
+  /** Copied to the account on success. Absent on signups started before it was asked for. */
+  age?: number;
   /**
    * SHA-256 of the random token handed to the browser that started this signup. Resend and
    * verify require it, so someone restarting a signup for another person's number (replacing
@@ -41,6 +43,7 @@ const pendingPhoneSignupSchema = new Schema<IPendingPhoneSignup>(
     phoneDisplay: { type: String, required: true },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     passwordHash: { type: String, required: true },
+    age: { type: Number },
     clientTokenHash: { type: String, required: true },
     otpHash: { type: String, default: null },
     otpExpiresAt: { type: Date, required: true },

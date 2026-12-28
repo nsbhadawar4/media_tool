@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
 import sharp from 'sharp';
 import type { Request, Response } from 'express';
-import { User, accountLabel, toPublicUser, type IUser } from '../models/User';
+import { User, accountLabel, toSessionUser, type IUser } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
@@ -42,6 +42,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   ResetPasswordInput,
+  SetAgeInput,
   SignupInput,
   UpdateProfileInput,
   VerifyOtpInput,
@@ -133,7 +134,7 @@ async function recordSignIn(req: Request, user: IUser): Promise<void> {
 }
 
 export const signup = asyncHandler(async (req: Request, res: Response) => {
-  const { name, email, password, mobile } = req.body as SignupInput;
+  const { name, email, password, mobile, age } = req.body as SignupInput;
 
   const existing = await User.findOne({ email });
   if (existing) {
@@ -145,6 +146,8 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
     email,
     passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
     mobile: mobile ?? null,
+    age,
+    ageRecordedAt: new Date(),
     // Hard-coded, never read from the request: a public endpoint must not be able to
     // mint an administrator, whatever the client sends.
     role: 'user',
@@ -170,7 +173,7 @@ export const signup = asyncHandler(async (req: Request, res: Response) => {
   startSession(res, user, true);
   await recordSignIn(req, user);
 
-  sendSuccess(res, toPublicUser(user), 201, undefined, 'Account created');
+  sendSuccess(res, toSessionUser(user), 201, undefined, 'Account created');
 });
 
 /**
@@ -214,7 +217,7 @@ const passwordLogin = (portal: LoginPortal) => asyncHandler(async (req: Request,
     subjectIdentifier: user.email ?? null,
   });
 
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Logged in');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Logged in');
 });
 
 /** The public sign-in page (/login): normal accounts only. */
@@ -250,7 +253,7 @@ export const me = asyncHandler(async (req: Request, res: Response) => {
   const user = await User.findById(req.user!.id);
   if (!user) throw AppError.unauthorized('Session no longer valid');
 
-  sendSuccess(res, toPublicUser(user));
+  sendSuccess(res, toSessionUser(user));
 });
 
 /**
@@ -291,7 +294,7 @@ export const updateProfile = asyncHandler(async (req: Request, res: Response) =>
     message: `${user.email} updated their profile`,
   });
 
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Profile updated');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Profile updated');
 });
 
 /**
@@ -328,7 +331,7 @@ export const uploadAvatar = asyncHandler(async (req: Request, res: Response) => 
     message: `${user.email} changed their profile photo`,
   });
 
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Profile photo updated');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Profile photo updated');
 });
 
 /** Drops the profile photo, so the initials stand-in shows again. */
@@ -347,7 +350,7 @@ export const removeAvatar = asyncHandler(async (req: Request, res: Response) => 
     message: `${user.email} removed their profile photo`,
   });
 
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Profile photo removed');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Profile photo removed');
 });
 
 /**
@@ -496,7 +499,7 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
   startSession(res, user, false);
   await recordSignIn(req, user);
 
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Password reset successfully');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Password reset successfully');
 });
 
 /* -------------------------------------------------------------------------------------------
@@ -531,11 +534,11 @@ const VERIFY_FAILURES: Record<VerifyFailure, { message: string; code: string }> 
  */
 export const startMobileSignup = asyncHandler(async (req: Request, res: Response) => {
   assertSmsAvailable();
-  const { name, country, mobile, password } = req.body as MobileSignupStartInput;
+  const { name, country, mobile, password, age } = req.body as MobileSignupStartInput;
   const phone = normalizePhone(country, mobile);
   if (!phone) throw AppError.badRequest(INVALID_MOBILE, [{ path: 'mobile', message: INVALID_MOBILE }]);
 
-  const state = await startPhoneSignup({ name, phoneE164: phone.e164, phoneDisplay: phone.international, password });
+  const state = await startPhoneSignup({ name, phoneE164: phone.e164, phoneDisplay: phone.international, password, age });
   await logActivity(req, {
     action: 'otp_requested',
     targetType: 'auth',
@@ -617,7 +620,7 @@ export const verifyMobileSignup = asyncHandler(async (req: Request, res: Respons
 
   startSession(res, user, true);
   await recordSignIn(req, user);
-  sendSuccess(res, toPublicUser(user), 201, undefined, 'Account created');
+  sendSuccess(res, toSessionUser(user), 201, undefined, 'Account created');
 });
 
 /** Password login for accounts identified by a verified mobile number. Mirrors `login` (normal accounts only). */
@@ -656,7 +659,7 @@ export const loginWithMobile = asyncHandler(async (req: Request, res: Response) 
     actor: actorOf(user),
     subjectIdentifier: user.phoneE164 ?? null,
   });
-  sendSuccess(res, toPublicUser(user), 200, undefined, 'Logged in');
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Logged in');
 });
 
 /* -------------------------------------------------------------------------------------------
@@ -770,11 +773,31 @@ export const googleSignIn = asyncHandler(async (req: Request, res: Response) => 
   await recordSignIn(req, user);
   sendSuccess(
     res,
-    { user: toPublicUser(user), created, passwordDisabled },
+    { user: toSessionUser(user), created, passwordDisabled },
     created ? 201 : 200,
     undefined,
     created ? 'Account created' : 'Signed in',
   );
+});
+
+/**
+ * Stores the age of an account that has none (created before it was asked for, or with Google), once.
+ * After that it can't be changed here: it decides what the account may open.
+ */
+export const setAge = asyncHandler(async (req: Request, res: Response) => {
+  const { age } = req.body as SetAgeInput;
+  if (req.user!.role === 'admin') throw AppError.forbidden('Administrators have no age to add');
+  // Conditional on there being none (a missing field matches null), so two requests can't both write.
+  const user = await User.findOneAndUpdate({ _id: req.user!.id, age: null }, { $set: { age, ageRecordedAt: new Date() } }, { returnDocument: 'after' });
+  if (!user) throw AppError.conflict('Your age is already saved and can’t be changed');
+  await logActivity(req, {
+    action: 'profile_updated',
+    targetType: 'auth',
+    targetId: user._id,
+    targetName: accountLabel(user),
+    message: `${accountLabel(user)} added their age`,
+  });
+  sendSuccess(res, toSessionUser(user), 200, undefined, 'Age saved');
 });
 
 /**
@@ -825,7 +848,7 @@ export const completeOnboarding = asyncHandler(async (req: Request, res: Respons
 
   sendSuccess(
     res,
-    toPublicUser(user),
+    toSessionUser(user),
     200,
     undefined,
     isPaid ? 'Plan saved — payment is required before it becomes active.' : 'You’re all set',

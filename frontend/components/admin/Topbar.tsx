@@ -5,6 +5,7 @@ import { Menu, Search } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { AccountMenu } from '@/components/auth/AccountMenu';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { cn } from '@/utils/cn';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { AdminBreadcrumbs } from './AdminBreadcrumbs';
@@ -21,6 +22,8 @@ export function Topbar({
   const [isMac, setIsMac] = useState(false);
 
   const isAdminArea = variant === 'admin';
+  // The search covers files and folders only: it goes when storage is closed to this account.
+  const canSearch = usePageAccess().isOpen('/manage-storage');
 
   useEffect(() => {
     // navigator is browser-only, so the hint renders as Ctrl until this resolves.
@@ -30,12 +33,12 @@ export function Topbar({
     const handleKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsSearchOpen(true);
+        if (canSearch) setIsSearchOpen(true);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, []);
+  }, [canSearch]);
 
   return (
     <>
@@ -79,7 +82,7 @@ export function Topbar({
           <AdminBreadcrumbs area={isAdminArea ? 'admin' : 'user'} />
 
           {/* The full search field from `lg` up — the user application's. */}
-          {!isAdminArea && (
+          {!isAdminArea && canSearch && (
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
@@ -99,7 +102,7 @@ export function Topbar({
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {/* On a phone the field is replaced by its icon: the width belongs to the brand,
                 and the search opens full-screen anyway. */}
-            <button
+            {canSearch && <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
               className={cn(
@@ -110,7 +113,7 @@ export function Topbar({
               data-tooltip={isAdminArea ? `Search my library (${isMac ? '⌘' : 'Ctrl+'}K)` : undefined}
             >
               <Search className="h-5 w-5" />
-            </button>
+            </button>}
 
             {/* Hidden when the administrator allows one theme only (Settings → Appearance). */}
             <ThemeToggle className="h-10 w-10 lg:h-9 lg:w-9" />
@@ -125,7 +128,7 @@ export function Topbar({
         </div>
       </header>
 
-      <GlobalSearchModal key={isSearchOpen ? 'search-open' : 'search-closed'} isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      {canSearch && <GlobalSearchModal key={isSearchOpen ? 'search-open' : 'search-closed'} isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />}
     </>
   );
 }

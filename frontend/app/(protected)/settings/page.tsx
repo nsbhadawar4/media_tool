@@ -13,6 +13,7 @@ import { Toggle } from '@/components/ui/Toggle';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useTheme } from '@/lib/theme/ThemeContext';
 import { useLogoutPrompt } from '@/components/auth/LogoutPrompt';
+import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { dashboardApi } from '@/lib/api/dashboard';
 import { formatBytes, formatDate } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -76,6 +77,7 @@ function writeStored(key: string, value: string) {
 
 /** Device-level preferences, kept in this browser like the theme. */
 function PreferencesPanel() {
+  const { isOpen } = usePageAccess();
   const [reduceMotion, setReduceMotion] = useState(false);
   const [views, setViews] = useState<{ media: string; documents: string }>({ media: 'grid', documents: 'grid' });
 
@@ -131,12 +133,16 @@ function PreferencesPanel() {
         <SettingRow title="Reduce motion" description="Turns off page transitions and hover animations.">
           <Toggle checked={reduceMotion} onChange={changeMotion} label="Reduce motion" />
         </SettingRow>
-        <SettingRow title="Media layout" description="How photos and videos are shown by default.">
-          {renderViewPicker('media')}
-        </SettingRow>
-        <SettingRow title="Documents layout" description="How documents are shown by default.">
-          {renderViewPicker('documents')}
-        </SettingRow>
+        {isOpen('/media') && (
+          <SettingRow title="Media layout" description="How photos and videos are shown by default.">
+            {renderViewPicker('media')}
+          </SettingRow>
+        )}
+        {isOpen('/documents') && (
+          <SettingRow title="Documents layout" description="How documents are shown by default.">
+            {renderViewPicker('documents')}
+          </SettingRow>
+        )}
       </CardBody>
     </Card>
   );
@@ -147,9 +153,13 @@ export default function SettingsPage() {
   const { theme, setTheme, canSwitch, policy } = useTheme();
   const [section, setSection] = useState<Section>('account');
 
+  // Storage and file layouts go with the storage pages (Admin → Manage Pages, and age).
+  const { isOpen } = usePageAccess();
+  const storageOpen = isOpen('/manage-storage');
   const statsQuery = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => dashboardApi.stats(),
+    enabled: storageOpen,
   });
   const stats = statsQuery.data?.data;
 
@@ -164,7 +174,7 @@ export default function SettingsPage() {
         description="Manage your account and how media_tool looks on this device."
       />
 
-      <Tabs tabs={SECTIONS} value={section} onChange={setSection} aria-label="Settings sections" className="mb-6" />
+      <Tabs tabs={storageOpen ? SECTIONS : SECTIONS.filter((s) => s.value !== 'storage')} value={section} onChange={setSection} aria-label="Settings sections" className="mb-6" />
 
       <div key={section} className="app-content-enter">
         {section === 'account' && (
@@ -244,7 +254,7 @@ export default function SettingsPage() {
           </Card>
         )}
 
-        {section === 'storage' && (
+        {section === 'storage' && storageOpen && (
           <Card>
             <CardHeader className="flex items-center gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">

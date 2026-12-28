@@ -81,7 +81,7 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
 
-  const user = await User.create({
+  const user = await User.create({ age: 30,
     email: 'category@example.com',
     name: 'Category',
     passwordHash: 'not-used-by-these-tests',

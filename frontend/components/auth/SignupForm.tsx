@@ -7,10 +7,12 @@ import { Info, Lock, Mail, Smartphone, UserRound } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { ApiError } from '@/lib/api/client';
 import { authApi } from '@/lib/api/auth';
-import { postLoginPath } from '@/lib/auth/routes';
+import { needsSetup, postLoginPath } from '@/lib/auth/routes';
+import { ageProblem } from '@/lib/auth/age';
 import { passwordProblem } from '@/lib/auth/passwordRules';
 import { DEFAULT_COUNTRY, looksLikeNationalNumber } from '@/lib/phone/countries';
 import type { MobileSignupStarted, UserProfile } from '@/types/api';
+import { AgeField } from './AgeField';
 import { AuthField } from './AuthField';
 import { AuthTabs } from './AuthTabs';
 import { PhoneField } from './PhoneField';
@@ -43,7 +45,7 @@ function serverFieldErrors(err: unknown): Errors {
 
 function EmailSignupPanel({ onSignedUp }: { onSignedUp: (user: UserProfile) => void }) {
   const { signup } = useAuth();
-  const [v, setV] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [v, setV] = useState({ name: '', email: '', age: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,8 @@ function EmailSignupPanel({ onSignedUp }: { onSignedUp: (user: UserProfile) => v
     if (!v.name.trim()) e.name = 'Please enter your name';
     if (!v.email.trim()) e.email = 'Please enter your email';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = 'Enter a valid email address';
+    const age = ageProblem(v.age);
+    if (age) e.age = age;
     const pw = passwordProblem(v.password);
     if (pw) e.password = pw;
     if (!v.confirmPassword) e.confirmPassword = 'Please confirm your password';
@@ -75,7 +79,7 @@ function EmailSignupPanel({ onSignedUp }: { onSignedUp: (user: UserProfile) => v
 
     setBusy(true);
     try {
-      const user = await signup({ name: v.name.trim(), email: v.email.trim(), password: v.password, confirmPassword: v.confirmPassword });
+      const user = await signup({ name: v.name.trim(), email: v.email.trim(), age: Number(v.age), password: v.password, confirmPassword: v.confirmPassword });
       setDone(true);
       onSignedUp(user);
     } catch (err) {
@@ -94,6 +98,15 @@ function EmailSignupPanel({ onSignedUp }: { onSignedUp: (user: UserProfile) => v
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <AuthField id="email-name" label="Full name" icon={<UserRound className="h-4 w-4" />} autoComplete="name" value={v.name} onChange={set('name')} error={errors.name} placeholder="Your name" />
       <AuthField id="email-email" label="Email" icon={<Mail className="h-4 w-4" />} type="email" autoComplete="email" value={v.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
+      <AgeField
+        id="email-age"
+        value={v.age}
+        onChange={(age) => {
+          setV((prev) => ({ ...prev, age }));
+          setErrors((prev) => (prev.age ? { ...prev, age: undefined } : prev));
+        }}
+        error={errors.age}
+      />
       <div className="flex flex-col gap-2.5 pb-1">
         <AuthField id="email-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={set('password')} error={errors.password} placeholder="Create a password" />
       </div>
@@ -118,7 +131,7 @@ function MobileSignupPanel({
   onSignedUp: (user: UserProfile) => void;
 }) {
   const { verifyMobileSignup } = useAuth();
-  const [v, setV] = useState({ name: '', country: DEFAULT_COUNTRY, mobile: '', password: '', confirmPassword: '' });
+  const [v, setV] = useState({ name: '', country: DEFAULT_COUNTRY, mobile: '', age: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,6 +162,8 @@ function MobileSignupPanel({
     if (!v.name.trim()) e.name = 'Please enter your name';
     if (!v.mobile.trim()) e.mobile = 'Please enter your mobile number';
     else if (!looksLikeNationalNumber(v.mobile, v.country)) e.mobile = 'Enter a valid mobile number';
+    const age = ageProblem(v.age);
+    if (age) e.age = age;
     const pw = passwordProblem(v.password);
     if (pw) e.password = pw;
     if (!v.confirmPassword) e.confirmPassword = 'Please confirm your password';
@@ -168,6 +183,7 @@ function MobileSignupPanel({
         name: v.name.trim(),
         country: v.country,
         mobile: v.mobile.trim(),
+        age: Number(v.age),
         password: v.password,
         confirmPassword: v.confirmPassword,
       });
@@ -214,6 +230,7 @@ function MobileSignupPanel({
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <AuthField id="mobile-name" label="Full name" icon={<UserRound className="h-4 w-4" />} autoComplete="name" value={v.name} onChange={(e) => update('name', e.target.value)} error={errors.name} placeholder="Your name" />
       <PhoneField id="mobile-number" country={v.country} onCountryChange={(c) => update('country', c)} number={v.mobile} onNumberChange={(n) => update('mobile', n)} error={errors.mobile ?? errors.country} />
+      <AgeField id="mobile-age" value={v.age} onChange={(age) => update('age', age)} error={errors.age} />
       <div className="flex flex-col gap-2.5 pb-1">
         <AuthField id="mobile-password" label="Password" icon={<Lock className="h-4 w-4" />} type="password" autoComplete="new-password" value={v.password} onChange={(e) => update('password', e.target.value)} error={errors.password} placeholder="Create a password" />
       </div>
@@ -238,7 +255,7 @@ export function SignupForm() {
   const [mobileStarted, setMobileStarted] = useState<MobileSignupStarted | null>(null);
 
   // Signup sets the session cookie, so there is nothing left to sign in to.
-  const onSignedUp = (user: UserProfile) => router.replace(postLoginPath(user.role, null, user.onboardingRequired));
+  const onSignedUp = (user: UserProfile) => router.replace(postLoginPath(user.role, null, needsSetup(user)));
   const verifying = method === 'mobile' && mobileStarted !== null;
 
   return (

@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { verifyMediaToken, verifySessionToken } from '../services/tokenService';
 import { User, accountLabel } from '../models/User';
+import { audienceOf } from '../utils/audience';
 import { isSessionRevoked } from '../services/sessionService';
 
 /**
@@ -33,12 +34,13 @@ export const requireMediaAccess = asyncHandler(async (req: Request, _res: Respon
     }
     // A signed link outlives the request that minted it (MEDIA_TOKEN_EXPIRES_IN), so it must
     // stop working the moment its account is suspended, not when it happens to expire.
-    if (!(await User.exists({ _id: payload.sub, isActive: true }))) {
+    const owner = await User.findOne({ _id: payload.sub, isActive: true }, { role: 1, age: 1, ageRecordedAt: 1 });
+    if (!owner) {
       throw AppError.unauthorized('Link expired or invalid');
     }
     // `sub` is whoever the token was minted for; tokens are only ever minted while
     // serializing media that account already owns.
-    req.user = { id: payload.sub, email: '', name: '', role: 'user' };
+    req.user = { id: payload.sub, email: '', name: '', role: owner.role, audience: audienceOf(owner) };
     next();
     return;
   }
@@ -64,6 +66,6 @@ export const requireMediaAccess = asyncHandler(async (req: Request, _res: Respon
     throw AppError.unauthorized('Session expired or invalid, please log in again');
   }
 
-  req.user = { id: user._id.toString(), email: accountLabel(user), name: user.name, role: user.role };
+  req.user = { id: user._id.toString(), email: accountLabel(user), name: user.name, role: user.role, audience: audienceOf(user) };
   next();
 });

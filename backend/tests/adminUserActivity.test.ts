@@ -89,7 +89,7 @@ after(async () => {
 // ------------------------------------------------------------------------------------ tracking
 
 test('email signup, onboarding, login, failed login, profile, password and logout are all recorded', async () => {
-  const signup = await call('POST', '/api/auth/signup', { name: 'Ella Email', email: 'ella@example.com', password: PASSWORD, confirmPassword: PASSWORD });
+  const signup = await call('POST', '/api/auth/signup', { age: 30, name: 'Ella Email', email: 'ella@example.com', password: PASSWORD, confirmPassword: PASSWORD });
   assert.equal(signup.status, 201);
   emailUserId = signup.data.id;
   await call('POST', '/api/auth/onboarding', { plan: 'free' }, signup.cookie);
@@ -128,7 +128,7 @@ test('email signup, onboarding, login, failed login, profile, password and logou
 
 test('mobile signup records the code requested, resent, failed and verified, then the signup', async () => {
   const phone = '+919811100022';
-  const start = await call('POST', '/api/auth/signup/mobile', { name: 'Manu Mobile', country: 'IN', mobile: '9811100022', password: PASSWORD, confirmPassword: PASSWORD });
+  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Manu Mobile', country: 'IN', mobile: '9811100022', password: PASSWORD, confirmPassword: PASSWORD });
   await PendingPhoneSignup.updateOne({ phoneE164: phone }, { $set: { lastSentAt: new Date(Date.now() - 61_000) } });
   await call('POST', '/api/auth/signup/mobile/resend', { phone, signupToken: start.data.signupToken });
   const code = /\b(\d{4})\b/.exec(texts.findLast((t) => t.to === phone)!.body)![1]!;

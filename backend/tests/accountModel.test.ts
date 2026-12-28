@@ -83,7 +83,7 @@ after(async () => {
 // ---------------------------------------------------------------------------------------------
 
 test('a new email user', async () => {
-  const { status, body } = await json(await call('POST', '/api/auth/signup', { name: 'Email User', email: 'Email.User@Example.com', password: PASSWORD, confirmPassword: PASSWORD, role: 'admin' }));
+  const { status, body } = await json(await call('POST', '/api/auth/signup', { age: 30, name: 'Email User', email: 'Email.User@Example.com', password: PASSWORD, confirmPassword: PASSWORD, role: 'admin' }));
   assert.equal(status, 201);
   const u = body.data;
   assert.deepEqual(
@@ -93,7 +93,7 @@ test('a new email user', async () => {
 });
 
 test('a new mobile user', async () => {
-  const start = await json(await call('POST', '/api/auth/signup/mobile', { name: 'Mobile User', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
+  const start = await json(await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Mobile User', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
   await flushBackgroundTasks();
   const otp = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
   const { status, body } = await json(await call('POST', '/api/auth/signup/mobile/verify', { phone: start.body.data.phone, signupToken: start.body.data.signupToken, otp }));
@@ -142,7 +142,7 @@ test('an existing user from before these fields existed', async () => {
 
 test('duplicate email: refused at signup (any letter case) and by the database', async () => {
   await sessionFor('dup@example.com');
-  const res = await call('POST', '/api/auth/signup', { name: 'Again', email: 'DUP@example.com', password: PASSWORD, confirmPassword: PASSWORD });
+  const res = await call('POST', '/api/auth/signup', { age: 30, name: 'Again', email: 'DUP@example.com', password: PASSWORD, confirmPassword: PASSWORD });
   assert.equal(res.status, 409);
   await assert.rejects(User.create({ name: 'x', email: 'dup@example.com', passwordHash: 'x' }), /E11000/);
   assert.equal(await User.countDocuments({ email: 'dup@example.com' }), 1);
@@ -151,7 +151,7 @@ test('duplicate email: refused at signup (any letter case) and by the database',
 test('duplicate mobile number: impossible in the database, and a second signup can never verify', async () => {
   await assert.rejects(User.create({ name: 'x', phoneE164: '+919833300001', passwordHash: 'x' }), /E11000/);
   // Signing up again with the registered number creates nothing.
-  const again = await json(await call('POST', '/api/auth/signup/mobile', { name: 'Thief', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
+  const again = await json(await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Thief', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
   await flushBackgroundTasks();
   assert.equal(again.status, 200, 'same answer as a new number');
   const guess = await call('POST', '/api/auth/signup/mobile/verify', { phone: '+919833300001', signupToken: again.body.data.signupToken, otp: '0000' });

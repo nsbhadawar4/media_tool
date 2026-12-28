@@ -1,5 +1,6 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 import { PAGE_CATEGORIES, type PageCategory } from '../content/userPages';
+import { PAGE_AUDIENCES, type PageAudience } from '../utils/audience';
 
 /**
  * Whether one user-facing page is open to normal users (Admin → Manage Pages). Pages only: the
@@ -16,6 +17,8 @@ export interface IPageConfig extends Document {
   route: string;
   icon: string;
   category: PageCategory;
+  /** Which signed-in users the page is for, by age. */
+  audience: PageAudience;
   enabled: boolean;
   sortOrder: number;
   /** Defined by the app's code: it can be switched, never removed. */
@@ -34,6 +37,7 @@ const pageConfigSchema = new Schema<IPageConfig>(
     route: { type: String, required: true },
     icon: { type: String, default: '' },
     category: { type: String, enum: PAGE_CATEGORIES, required: true },
+    audience: { type: String, enum: PAGE_AUDIENCES, default: 'all' },
     enabled: { type: Boolean, default: true },
     sortOrder: { type: Number, required: true },
     isSystemPage: { type: Boolean, default: true },

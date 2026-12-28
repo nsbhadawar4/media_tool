@@ -96,7 +96,7 @@ test('email login is unchanged', async () => {
 // ---------------------------------------------------------------------------------------------
 
 test('a pending signup stops texting after the send cap', async () => {
-  const res = await call('/api/auth/signup/mobile', { name: 'Cap', country: 'IN', mobile: '9811100010', password: PASSWORD, confirmPassword: PASSWORD });
+  const res = await call('/api/auth/signup/mobile', { age: 30, name: 'Cap', country: 'IN', mobile: '9811100010', password: PASSWORD, confirmPassword: PASSWORD });
   const { data } = await res.json();
   await flushBackgroundTasks();
   await PendingPhoneSignup.updateOne(
@@ -114,7 +114,7 @@ test('starting signups is rate limited per address', async () => {
   // One request was already spent above; keep going until the limiter answers.
   let status = 0;
   for (let i = 0; i < 12 && status !== 429; i++) {
-    status = (await call('/api/auth/signup/mobile', { name: 'x', country: 'IN', mobile: '1', password: 'x', confirmPassword: 'x' })).status;
+    status = (await call('/api/auth/signup/mobile', { age: 30, name: 'x', country: 'IN', mobile: '1', password: 'x', confirmPassword: 'x' })).status;
   }
   assert.equal(status, 429);
 });

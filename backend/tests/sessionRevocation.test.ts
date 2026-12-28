@@ -52,7 +52,7 @@ async function login(email: string, password = PASSWORD, rememberMe = true): Pro
 const me = async (cookie: string) => (await call('GET', '/api/auth/me', cookie)).status;
 
 async function makeUser(email: string) {
-  return User.create({ email, name: email.split('@')[0]!, passwordHash: await bcrypt.hash(PASSWORD, 4) });
+  return User.create({ age: 30, email, name: email.split('@')[0]!, passwordHash: await bcrypt.hash(PASSWORD, 4) });
 }
 
 before(async () => {
@@ -213,7 +213,7 @@ async function forgot(email: string) {
 
 test('existing, non-existing and suspended addresses get the identical answer', async () => {
   await makeUser('exists@example.com');
-  await User.create({ email: 'suspended-reset@example.com', name: 's', passwordHash: 'x', isActive: false });
+  await User.create({ age: 30, email: 'suspended-reset@example.com', name: 's', passwordHash: 'x', isActive: false });
 
   const existing = await forgot('exists@example.com');
   const missing = await forgot('missing@example.com');

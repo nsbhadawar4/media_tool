@@ -61,10 +61,10 @@ after(async () => {
 });
 
 test('new email and mobile accounts must choose a plan first', async () => {
-  const email = await call('POST', '/api/auth/signup', { name: 'E', email: 'e@example.com', password: PASSWORD, confirmPassword: PASSWORD });
+  const email = await call('POST', '/api/auth/signup', { age: 30, name: 'E', email: 'e@example.com', password: PASSWORD, confirmPassword: PASSWORD });
   assert.equal((await email.json()).data.onboardingRequired, true);
 
-  const start = await (await call('POST', '/api/auth/signup/mobile', { name: 'M', country: 'IN', mobile: '9822200001', password: PASSWORD, confirmPassword: PASSWORD })).json();
+  const start = await (await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'M', country: 'IN', mobile: '9822200001', password: PASSWORD, confirmPassword: PASSWORD })).json();
   await flushBackgroundTasks();
   const code = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
   const verified = await call('POST', '/api/auth/signup/mobile/verify', { phone: start.data.phone, signupToken: start.data.signupToken, otp: code });

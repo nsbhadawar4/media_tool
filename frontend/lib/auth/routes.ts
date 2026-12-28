@@ -18,8 +18,11 @@ export const ADMIN_HOME_PATH = '/admin/dashboard';
  * an admin's dashboard is the admin one, and /dashboard sends them there.
  */
 export const ADMIN_LIBRARY_PATH = '/folders';
-/** First-time setup (welcome → plan) for new accounts that need it. Never for admins. */
+/** Setup for accounts that need it (age, where none is stored → plan, for new ones). Never for admins. */
 export const ONBOARDING_PATH = '/onboarding';
+
+/** Whether an account still has a setup step to finish: adding its age, or choosing a plan. */
+export const needsSetup = (user: { onboardingRequired: boolean; ageRequired?: boolean }): boolean => user.onboardingRequired || Boolean(user.ageRequired);
 
 /** Where a freshly signed-in account belongs when nothing more specific was asked for. */
 export function homePathForRole(role: UserRole | null | undefined): string {

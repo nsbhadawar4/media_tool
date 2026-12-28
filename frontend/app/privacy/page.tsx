@@ -30,7 +30,7 @@ export default function PrivacyPage() {
 
       <h2>What we store</h2>
       <ul>
-        <li><strong>Your account:</strong> your name, email address, an optional mobile number and an optional profile photo.</li>
+        <li><strong>Your account:</strong> your name, email address, your age (used only to decide which pages you can open, and never shown to other users), an optional mobile number and an optional profile photo.</li>
         <li><strong>Your password</strong> — only as a one-way hash. Nobody, including administrators, can read it.</li>
         <li><strong>Your files:</strong> the photos, videos and documents you upload, their names, sizes and the folders you put them in.</li>
         <li><strong>Game progress:</strong> Kid Games scores, stars, XP, streaks and achievements, so progress carries across devices.</li>

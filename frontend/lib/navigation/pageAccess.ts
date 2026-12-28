@@ -1,6 +1,6 @@
 /**
- * Which pages of the user app are closed to the person looking (Admin → Manage Pages), as the server
- * decided it. One shape and one rule for the server gate and the app's navigation. A pure module.
+ * Which pages of the user app are closed to the person looking (Admin → Manage Pages, and their
+ * age), as the server decided it. One shape and one rule for the server gate and the app's navigation. A pure module.
  */
 export interface PageAccess {
   /** Closed addresses ("/games"), with everything below them. Always empty for administrators. */
@@ -20,6 +20,10 @@ export function isPathOpen(access: PageAccess, href: string): boolean {
 
 /** The page each dashboard block belongs to: the block goes when its page is hidden. */
 export const WIDGET_PAGE: Readonly<Record<string, string>> = {
+  stats: '/manage-storage',
+  storage: '/manage-storage',
+  'recent-files': '/media',
+  'recent-activity': '/activity',
   games: '/games',
   'kid-games': '/kid-games',
   learning: '/kid-games',

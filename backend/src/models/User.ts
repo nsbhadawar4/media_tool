@@ -1,5 +1,6 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { MAX_AGE, MIN_AGE, audienceOf, type Audience } from '../utils/audience';
 
 export const USER_ROLES = ['user', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -52,6 +53,13 @@ export interface IUser extends Document {
   subscriptionExpiresAt?: Date | null;
   /** Profile photo as a small data URL (see authController.uploadAvatar), or null for initials. */
   avatarUrl?: string | null;
+  /**
+   * Age as given at signup, and when. Private: it never leaves the server — clients get the audience
+   * worked out from it (utils/audience.ts). Missing on accounts from before it was asked for and on new
+   * Google accounts, which are asked for it before they use the app (see setAge).
+   */
+  age?: number | null;
+  ageRecordedAt?: Date | null;
   role: UserRole;
   isActive: boolean;
   isEmailVerified: boolean;
@@ -117,6 +125,9 @@ const userSchema = new Schema<IUser>(
     subscriptionStartedAt: { type: Date, default: null },
     subscriptionExpiresAt: { type: Date, default: null },
     avatarUrl: { type: String, default: null },
+    // Not `required`: accounts without one must keep loading and saving. New signups are validated.
+    age: { type: Number, min: MIN_AGE, max: MAX_AGE, validate: { validator: (v: unknown) => v == null || Number.isInteger(v), message: 'Age must be a whole number' } },
+    ageRecordedAt: { type: Date },
     /**
      * Set server-side only. Signup always writes 'user' regardless of the request body —
      * see authController.signup — so there is no public path to an admin account.
@@ -170,10 +181,10 @@ userSchema.methods.comparePassword = function comparePassword(
   return bcrypt.compare(candidate, this.passwordHash);
 };
 
-// Belt and braces alongside `select: false`: strip the hash even if a query loaded it.
+// Belt and braces alongside `select: false`: strip the hash even if a query loaded it, and the private age.
 userSchema.set('toJSON', {
   transform: (_doc, ret) => {
-    const { passwordHash: _passwordHash, ...rest } = ret as unknown as Record<string, unknown>;
+    const { passwordHash: _passwordHash, age: _age, ageRecordedAt: _ageRecordedAt, ...rest } = ret as unknown as Record<string, unknown>;
     return rest;
   },
 });
@@ -231,6 +242,19 @@ export function toPublicUser(user: IUser): PublicUser {
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
   };
+}
+
+/** The account as its own owner's session sees it: what it may open, never the age behind it. */
+export interface SessionUser extends PublicUser {
+  /** Null until an age is stored (and for administrators, to whom it doesn't apply). */
+  audience: Audience | null;
+  /** The app asks for the age before anything else. Never for administrators. */
+  ageRequired: boolean;
+}
+
+export function toSessionUser(user: IUser): SessionUser {
+  const audience = user.role === 'admin' ? null : audienceOf(user);
+  return { ...toPublicUser(user), audience, ageRequired: user.role !== 'admin' && audience === null };
 }
 
 /** The stored provider, or the one implied by an account that predates the field. */

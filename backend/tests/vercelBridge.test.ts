@@ -51,7 +51,7 @@ before(async () => {
   await mongoose.connect(mongo.getUri());
   app = createApp();
 
-  const user = await User.create({
+  const user = await User.create({ age: 30,
     email: 'bridge@example.com',
     name: 'Bridge',
     passwordHash: 'not-used-by-these-tests',
@@ -115,7 +115,7 @@ test('the query string is preserved, not dropped at the boundary', async () => {
 test('logging in returns a Set-Cookie the browser can actually keep', async () => {
   const password = 'correct-horse-battery';
   const bcrypt = await import('bcryptjs');
-  await User.create({
+  await User.create({ age: 30,
     email: 'login@example.com',
     name: 'Login',
     passwordHash: await bcrypt.default.hash(password, 4),
@@ -284,7 +284,7 @@ test('a Range request comes back as a 206 with only the requested bytes', async 
 });
 
 test('owner isolation still holds when the request arrives through the adapter', async () => {
-  const stranger = await User.create({
+  const stranger = await User.create({ age: 30,
     email: 'stranger@example.com',
     name: 'Stranger',
     passwordHash: 'not-used-by-these-tests',

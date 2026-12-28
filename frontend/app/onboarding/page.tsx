@@ -6,14 +6,16 @@ import { ArrowRight, CreditCard, Loader2, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { PricingCards } from '@/components/billing/PricingCards';
+import { AgeStep } from '@/components/auth/AgeStep';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { ApiError } from '@/lib/api/client';
-import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
+import { ADMIN_HOME_PATH, LOGIN_PATH, USER_HOME_PATH, needsSetup } from '@/lib/auth/routes';
 import { formatPrice, planInfo, type PlanId } from '@/lib/billing/plans';
 
 /**
  * First-time onboarding: choose a plan → dashboard. Shown only to accounts the server marks as
- * needing it (every new signup); existing users and admins are sent straight on.
+ * needing it (every new signup); existing users and admins are sent straight on. An account with no
+ * age stored (older ones, new Google ones) is asked for it first.
  *
  * Free activates at once. Pro and Premium are saved as pending — there is no payment gateway,
  * so nothing is charged or activated — and the user sees a clear "payment required" state,
@@ -34,7 +36,7 @@ export default function OnboardingPage() {
     ? LOGIN_PATH
     : user.role === 'admin'
       ? ADMIN_HOME_PATH
-      : !user.onboardingRequired && !pendingPlan && !busyPlan
+      : !needsSetup(user) && !pendingPlan && !busyPlan
         ? USER_HOME_PATH
         : null;
   useEffect(() => {
@@ -44,6 +46,7 @@ export default function OnboardingPage() {
   if (isLoading) return <OnboardingSkeleton />;
   if (destination) return <FullPageSpinner />;
 
+  const askAge = Boolean(user!.ageRequired) && !pendingPlan;
   const firstName = user!.name.trim().split(/\s+/)[0];
 
   const choose = async (plan: PlanId) => {
@@ -71,15 +74,17 @@ export default function OnboardingPage() {
           {pendingPlan ? null : (
             <>
               <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-accent-2">Welcome, {firstName}</p>
-              <h1 className="brand-title mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Choose your plan</h1>
+              <h1 className="brand-title mt-2 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">{askAge ? 'Add your age' : 'Choose your plan'}</h1>
               <p className="mt-2 max-w-2xl text-pretty text-sm text-muted sm:text-[15px]">
-                Pick the plan that suits you. Free is ready straight away, and you can upgrade any time.
+                {askAge ? 'We use it to show you the pages that are right for you. Everything already in your account is kept.' : 'Pick the plan that suits you. Free is ready straight away, and you can upgrade any time.'}
               </p>
             </>
           )}
         </div>
 
-        {pendingPlan ? (
+        {askAge ? (
+          <AgeStep />
+        ) : pendingPlan ? (
           <PaymentRequired
             plan={pendingPlan}
             busy={busyPlan === 'free'}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_AGE, MIN_AGE } from '../utils/audience';
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
@@ -20,10 +21,18 @@ export const strongPassword = z
 
 const nameField = z.string().trim().min(1, 'Name is required').max(120, 'Name is too long');
 
+const AGE_MESSAGE = `Enter an age between ${MIN_AGE} and ${MAX_AGE}`;
+/** A whole number, as a number: text that merely starts with digits is refused, not guessed at. */
+const ageField = z.number({ error: (issue) => (issue.input === undefined ? 'Age is required' : 'Enter your age as a number') }).int('Enter your age as a whole number').min(MIN_AGE, AGE_MESSAGE).max(MAX_AGE, AGE_MESSAGE);
+
+export const setAgeSchema = z.object({ age: ageField }).strict();
+export type SetAgeInput = z.infer<typeof setAgeSchema>;
+
 export const signupSchema = z
   .object({
     name: nameField,
     email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+    age: ageField,
     password: strongPassword,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     mobile: z
@@ -32,7 +41,8 @@ export const signupSchema = z
       .regex(/^[+]?[\d\s()-]{7,20}$/, 'Enter a valid mobile number')
       .optional()
       .or(z.literal('').transform(() => undefined)),
-    // Deliberately absent: `role`. Signup always creates a 'user' — see the controller.
+    // Deliberately absent: `role`, and anything claiming to be an adult. Signup always creates a 'user',
+    // and the audience is worked out from the age — see the controller.
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
@@ -58,6 +68,7 @@ export const mobileSignupStartSchema = z
     name: nameField,
     country: countryField,
     mobile: nationalNumber,
+    age: ageField,
     password: strongPassword,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })
@@ -86,7 +97,8 @@ export const mobileLoginSchema = z.object({
 export type MobileLoginInput = z.infer<typeof mobileLoginSchema>;
 
 /**
- * The signup details an account may change afterwards.
+ * The signup details an account may change afterwards. Not the age: it decides what the account may
+ * open, so it is stored once (setAge) and can't be edited from here.
  *
  * Every field is optional and only what is sent is written, so the form can save one
  * field without having to resend the rest — and a client that omits a field can never

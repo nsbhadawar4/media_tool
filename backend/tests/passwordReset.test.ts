@@ -524,6 +524,7 @@ test('a failed reset (bad token) sets no cookie', async () => {
 test('a successful signup sets an HTTP-only session cookie that authenticates /me', async () => {
   const signup = await rawPost('/api/auth/signup', {
     name: 'Fresh User',
+    age: 30,
     email: 'fresh@example.com',
     password: 'LongEnough-Passw0rd',
     confirmPassword: 'LongEnough-Passw0rd',
@@ -544,6 +545,7 @@ test('a rejected signup (duplicate email) sets no cookie', async () => {
   await createUser({ email: 'taken@example.com' });
   const signup = await rawPost('/api/auth/signup', {
     name: 'Copycat',
+    age: 30,
     email: 'taken@example.com',
     password: 'LongEnough-Passw0rd',
     confirmPassword: 'LongEnough-Passw0rd',

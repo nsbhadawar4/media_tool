@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { requirePage } from '../middleware/pageAccess';
 import { validate } from '../middleware/validate';
 import {
   listFolders,
@@ -18,7 +19,7 @@ import {
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(requireAuth, requirePage('manage-storage'));
 
 router.get('/', validate({ query: listFoldersQuerySchema }), listFolders);
 router.get('/:id', validate({ params: folderIdParamSchema }), getFolder);

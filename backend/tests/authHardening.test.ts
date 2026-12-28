@@ -77,7 +77,7 @@ after(async () => {
 
 test('mobile signup: 30 parallel wrong guesses still get only 5 attempts', async () => {
   const phone = '+919833344455';
-  const start = await call('POST', '/api/auth/signup/mobile', { name: 'Race', country: 'IN', mobile: '9833344455', password: PASSWORD, confirmPassword: PASSWORD });
+  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Race', country: 'IN', mobile: '9833344455', password: PASSWORD, confirmPassword: PASSWORD });
   assert.equal(start.status, 200);
   const code = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
   const wrong = code === '0000' ? '1111' : '0000';

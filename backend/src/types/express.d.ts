@@ -1,4 +1,5 @@
 import type { UserRole } from '../models/User';
+import type { Audience } from '../utils/audience';
 
 declare global {
   namespace Express {
@@ -9,6 +10,8 @@ declare global {
         email: string;
         name: string;
         role: UserRole;
+        /** From the stored age, read with the account on every request; null when none is stored. */
+        audience: Audience | null;
       };
       /** The session token behind req.user, as verified by requireAuth. Never sent to clients. */
       authSession?: {

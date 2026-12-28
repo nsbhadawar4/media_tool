@@ -6,6 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { verifySessionToken } from '../services/tokenService';
 import { clearSessionCookie } from '../utils/cookies';
 import { User, accountLabel } from '../models/User';
+import { audienceOf } from '../utils/audience';
 import { isSessionRevoked } from '../services/sessionService';
 
 /**
@@ -95,6 +96,7 @@ async function authenticate(req: Request, res: Response): Promise<void> {
     name: user.name,
     // Read from the database, not the token, so a role change takes effect immediately.
     role: user.role,
+    audience: audienceOf(user),
   };
 }
 

@@ -38,6 +38,8 @@ interface AuthContextValue {
   /** Posts Google's ID token; the backend verifies it and starts the usual session. */
   loginWithGoogle: (credential: string) => Promise<GoogleSignInResult>;
   completeOnboarding: (plan: 'free' | 'pro' | 'premium') => Promise<UserProfile>;
+  /** Stores the age of an account that has none; the server then decides what it can open. */
+  setAge: (age: number) => Promise<UserProfile>;
   /** Completes a password reset; the backend sets the session cookie, this records who is signed in. */
   resetPassword: (input: ResetPasswordInput) => Promise<UserProfile>;
   logout: () => Promise<void>;
@@ -167,6 +169,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data;
   }, [setUser]);
 
+  const setAge = useCallback(async (age: number) => {
+    const { data } = await authApi.setAge(age);
+    // What this account may open has changed: nothing answered before counts.
+    queryClient.clear();
+    setUser(data);
+    return data;
+  }, [setUser, queryClient]);
+
   const resetPassword = useCallback(async (input: ResetPasswordInput) => {
     const { data } = await authApi.resetPassword(input);
     setUser(data);
@@ -200,11 +210,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithMobile,
       loginWithGoogle,
       completeOnboarding,
+      setAge,
       resetPassword,
       logout,
       refresh,
     }),
-    [user, isLoading, sessionError, login, adminLogin, signup, verifyMobileSignup, loginWithMobile, loginWithGoogle, completeOnboarding, resetPassword, logout, refresh],
+    [user, isLoading, sessionError, login, adminLogin, signup, verifyMobileSignup, loginWithMobile, loginWithGoogle, completeOnboarding, setAge, resetPassword, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

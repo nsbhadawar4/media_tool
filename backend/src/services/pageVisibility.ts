@@ -1,12 +1,14 @@
 import { PageConfig } from '../models/PageConfig';
 import { User, type UserRole } from '../models/User';
 import { LANDING_ROUTE, USER_PAGES } from '../content/userPages';
+import { allowsAudience, audienceOf, type AgeFields, type Audience } from '../utils/audience';
 import { verifySessionToken } from './tokenService';
 import { isSessionRevoked } from './sessionService';
 import { logger } from '../utils/logger';
 
 /**
- * Page visibility: the one place that decides which user pages are open, for the API middleware
+ * Page visibility: the one place that decides which user pages are open — switched on by the
+ * administrator AND meant for the viewer's age — for the API middleware
  * (middleware/pageAccess.ts), the server-rendered pages and the app's navigation alike.
  *
  * Hidden pages are read from the database every time, not cached: a page must close the moment an
@@ -38,11 +40,11 @@ export async function ensurePagesSeeded(): Promise<void> {
 export async function seedPages(): Promise<void> {
   const now = new Date();
   const result = await PageConfig.bulkWrite(
-    USER_PAGES.map(({ pageKey, title, description, route, icon, category, sortOrder }) => ({
+    USER_PAGES.map(({ pageKey, title, description, route, icon, category, sortOrder, audience }) => ({
       updateOne: {
         filter: { pageKey },
         update: {
-          $set: { title, description, route, icon, category, sortOrder, isSystemPage: true },
+          $set: { title, description, route, icon, category, sortOrder, audience, isSystemPage: true },
           $setOnInsert: { enabled: true, updatedBy: null, createdAt: now, updatedAt: now },
         },
         upsert: true,
@@ -55,10 +57,26 @@ export async function seedPages(): Promise<void> {
   if (result.upsertedCount) logger.info(`pages: added ${result.upsertedCount} page settings`);
 }
 
-/** Keys of the pages an administrator has hidden. */
+/** Keys of the pages an administrator has hidden, with the pages that belong to them (UserPage.parent). */
 export async function hiddenPageKeys(): Promise<Set<string>> {
   const rows = await PageConfig.find({ enabled: false }, { pageKey: 1 }).lean<{ pageKey: string }[]>();
-  return new Set(rows.map((r) => r.pageKey));
+  const hidden = new Set(rows.map((r) => r.pageKey));
+  for (const p of USER_PAGES) if (p.parent && hidden.has(p.parent)) hidden.add(p.pageKey);
+  return hidden;
+}
+
+/** The signed-in account a page is decided for. */
+export interface PageViewer {
+  role: UserRole;
+  audience: Audience | null;
+}
+
+/** Keys of the pages closed to this viewer (null: signed out). Administrators see every page. */
+export async function closedPageKeys(viewer: PageViewer | null): Promise<Set<string>> {
+  if (viewer?.role === 'admin') return new Set();
+  const closed = await hiddenPageKeys();
+  if (viewer) for (const p of USER_PAGES) if (!allowsAudience(p.audience, viewer.audience)) closed.add(p.pageKey);
+  return closed;
 }
 
 /** Where visitors go while the landing page is hidden. */
@@ -74,20 +92,20 @@ export interface PageAccess {
   home: string;
 }
 
-/** What is closed to someone with this role (null: not signed in). Administrators see every page. */
-export async function pageAccessFor(role: UserRole | null): Promise<PageAccess> {
-  const hidden = role === 'admin' ? new Set<string>() : await hiddenPageKeys();
+/** What is closed to this viewer (null: not signed in), as addresses. */
+export async function pageAccessFor(viewer: PageViewer | null): Promise<PageAccess> {
+  const hidden = await closedPageKeys(viewer);
   const closed = USER_PAGES.filter((p) => hidden.has(p.pageKey)).map((p) => p.route);
-  const first = role ? USER_PAGES.find((p) => isAppPage(p) && !hidden.has(p.pageKey)) : undefined;
+  const first = viewer ? USER_PAGES.find((p) => isAppPage(p) && !hidden.has(p.pageKey)) : undefined;
   return { hidden: closed, home: first?.route ?? (closed.includes(LANDING_ROUTE) ? SIGN_IN_ROUTE : LANDING_ROUTE) };
 }
 
 /**
- * The role behind a session cookie, verified the way requireAuth does (signature, active account,
+ * The account behind a session cookie, verified the way requireAuth does (signature, active account,
  * token version, not signed out) but read-only: for server-rendered pages, which have no Express
  * request. Null for anyone without a live session.
  */
-export async function sessionRole(token: string | undefined): Promise<UserRole | null> {
+export async function sessionViewer(token: string | undefined): Promise<PageViewer | null> {
   if (!token) return null;
   let payload;
   try {
@@ -95,8 +113,8 @@ export async function sessionRole(token: string | undefined): Promise<UserRole |
   } catch {
     return null;
   }
-  const user = await User.findById(payload.sub, { role: 1, isActive: 1, tokenVersion: 1 }).lean<{ role: UserRole; isActive: boolean; tokenVersion?: number } | null>();
+  const user = await User.findById(payload.sub, { role: 1, isActive: 1, tokenVersion: 1, age: 1, ageRecordedAt: 1 }).lean<(AgeFields & { role: UserRole; isActive: boolean; tokenVersion?: number }) | null>();
   if (!user?.isActive || (payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) return null;
   if (payload.sid && (await isSessionRevoked(payload.sid))) return null;
-  return user.role;
+  return { role: user.role, audience: audienceOf(user) };
 }

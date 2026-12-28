@@ -20,6 +20,7 @@ import {
   googleConfig,
   googleSignIn,
   completeOnboarding,
+  setAge,
 } from '../controllers/authController';
 import { identifyUser, requireAuth } from '../middleware/auth';
 import { uploadAvatarImage } from '../middleware/upload';
@@ -47,6 +48,7 @@ import {
   mobileLoginSchema,
   googleSignInSchema,
   completeOnboardingSchema,
+  setAgeSchema,
 } from '../validators/authValidators';
 
 const router = Router();
@@ -67,6 +69,8 @@ router.post('/login/mobile', loginRateLimiter, loginAccountRateLimiter, validate
 router.get('/google/config', googleConfig);
 router.post('/google', loginRateLimiter, validate({ body: googleSignInSchema }), googleSignIn);
 router.post('/onboarding', requireAuth, validate({ body: completeOnboardingSchema }), completeOnboarding);
+// The age of an account that has none yet; once only.
+router.post('/age', requireAuth, validate({ body: setAgeSchema }), setAge);
 router.post('/logout', requireAuth, logout);
 router.get('/me', requireAuth, me);
 router.patch('/me', requireAuth, validate({ body: updateProfileSchema }), updateProfile);

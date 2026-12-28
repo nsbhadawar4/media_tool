@@ -40,11 +40,12 @@ export function SidebarContent({
 }: SidebarContentProps) {
   const pathname = usePathname();
   const { isAdmin, user } = useAuth();
+  const pages = usePageAccess();
   // Same key the dashboard uses, so this is a cache hit rather than a second request.
   const statsQuery = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => dashboardApi.stats(),
-    enabled: variant === 'user',
+    enabled: variant === 'user' && pages.settled && pages.isOpen('/manage-storage'),
   });
   // The admin panel's equivalent: the whole installation, shared with the admin dashboard's cards.
   const adminStatsQuery = useQuery({
@@ -76,7 +77,6 @@ export function SidebarContent({
 
   // Planned entries are rendered too, as disabled "Soon" rows (the user nav has none).
   const catalog = useContentCatalog();
-  const pages = usePageAccess();
   const groups = [
     ...(isAdminArea ? ADMIN_NAV_GROUPS : openNavGroups(USER_NAV_GROUPS, catalog.isSectionOn, pages.isOpen)),
     // The cross-link is the menu's last section, styled like every other entry.

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
 import { requireMediaAccess } from '../middleware/mediaAccess';
+import { requirePage } from '../middleware/pageAccess';
 import { validate } from '../middleware/validate';
 import { uploadMedia as uploadMiddleware, uploadPosterImage } from '../middleware/upload';
 import {
@@ -30,40 +31,44 @@ import { presignUploadSchema, commitUploadSchema } from '../validators/uploadVal
 
 const router = Router();
 
+/** Every file endpoint belongs to the storage pages: closed with them, and to anyone under 18. */
+const storageOpen = requirePage('manage-storage');
+const owner = [requireAuth, storageOpen];
+
 // Streamed directly by <img>/<video> src and download links — authenticated via a
 // scoped token or the session cookie, not the standard requireAuth chain.
-router.get('/:id/raw', validate({ params: mediaIdParamSchema }), requireMediaAccess, streamMedia);
-router.get('/:id/thumb', validate({ params: mediaIdParamSchema }), requireMediaAccess, streamThumbnail);
-router.get('/:id/download', validate({ params: mediaIdParamSchema }), requireMediaAccess, downloadMedia);
+router.get('/:id/raw', validate({ params: mediaIdParamSchema }), requireMediaAccess, storageOpen, streamMedia);
+router.get('/:id/thumb', validate({ params: mediaIdParamSchema }), requireMediaAccess, storageOpen, streamThumbnail);
+router.get('/:id/download', validate({ params: mediaIdParamSchema }), requireMediaAccess, storageOpen, downloadMedia);
 
 // Registered ahead of the `/:id` routes so "bulk" is never parsed as a media id.
-router.post('/bulk/delete', requireAuth, validate({ body: bulkDeleteMediaSchema }), bulkDeleteMedia);
-router.post('/bulk/move', requireAuth, validate({ body: bulkMoveMediaSchema }), bulkMoveMedia);
+router.post('/bulk/delete', owner, validate({ body: bulkDeleteMediaSchema }), bulkDeleteMedia);
+router.post('/bulk/move', owner, validate({ body: bulkMoveMediaSchema }), bulkMoveMedia);
 
 // Direct-to-bucket upload, in two steps. Ahead of `/:id` for the same reason as `/bulk`.
-router.post('/presign', requireAuth, validate({ body: presignUploadSchema }), presignUpload);
-router.post('/commit', requireAuth, validate({ body: commitUploadSchema }), commitUpload);
+router.post('/presign', owner, validate({ body: presignUploadSchema }), presignUpload);
+router.post('/commit', owner, validate({ body: commitUploadSchema }), commitUpload);
 
-router.get('/', requireAuth, validate({ query: listMediaQuerySchema }), listMedia);
-router.get('/:id', requireAuth, validate({ params: mediaIdParamSchema }), getMedia);
-router.post('/upload', requireAuth, uploadMiddleware, uploadMedia);
+router.get('/', owner, validate({ query: listMediaQuerySchema }), listMedia);
+router.get('/:id', owner, validate({ params: mediaIdParamSchema }), getMedia);
+router.post('/upload', owner, uploadMiddleware, uploadMedia);
 router.patch(
   '/:id',
-  requireAuth,
+  owner,
   validate({ params: mediaIdParamSchema, body: updateMediaSchema }),
   updateMedia,
 );
 router.post(
   '/:id/move',
-  requireAuth,
+  owner,
   validate({ params: mediaIdParamSchema, body: moveMediaSchema }),
   moveMedia,
 );
-router.delete('/:id', requireAuth, validate({ params: mediaIdParamSchema }), deleteMedia);
-router.post('/:id/restore', requireAuth, validate({ params: mediaIdParamSchema }), restoreMedia);
+router.delete('/:id', owner, validate({ params: mediaIdParamSchema }), deleteMedia);
+router.post('/:id/restore', owner, validate({ params: mediaIdParamSchema }), restoreMedia);
 router.post(
   '/:id/thumbnail',
-  requireAuth,
+  owner,
   validate({ params: mediaIdParamSchema }),
   uploadPosterImage,
   uploadThumbnail,

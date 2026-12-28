@@ -83,7 +83,7 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
 
-  const admin = await User.create({
+  const admin = await User.create({ age: 30,
     email: 'trash-test@example.com',
     name: 'Trash Test',
     passwordHash: 'not-used-by-these-tests',
@@ -230,7 +230,7 @@ test('a live item cannot be destroyed through the bulk route either', async () =
 });
 
 test("another account's trashed item is not deletable by id", async () => {
-  const stranger = await User.create({
+  const stranger = await User.create({ age: 30,
     email: 'stranger-bulk@example.com',
     name: 'Stranger',
     passwordHash: 'not-used-by-these-tests',

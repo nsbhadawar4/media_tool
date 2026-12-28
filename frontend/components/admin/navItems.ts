@@ -91,7 +91,14 @@ export const USER_NAV_GROUPS: readonly NavGroup[] = [
       // Courses follow Manage Courses alone: never hidden by the Kid Games switch.
       { href: '/courses', label: 'Courses', icon: BookOpenCheck },
       { href: '/games', label: 'Games', icon: Gamepad2, section: 'games' },
-      { href: '/kid-games', label: 'Kid Games', icon: GraduationCap, section: 'kid-games' },
+      { href: '/knowledge', label: 'Knowledge Hub', icon: Library },
+    ],
+  },
+  {
+    label: 'Learning',
+    items: [
+      { href: '/classes', label: 'Classes', icon: GraduationCap },
+      { href: '/kid-games', label: 'Kid Games', icon: Puzzle, section: 'kid-games' },
     ],
   },
   {
@@ -167,8 +174,8 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
 ];
 
 /**
- * The groups without areas whose website section is switched off, and without pages an administrator
- * hid (`isPageOpen`, from usePageAccess). A parent stays while any of its pages is open, and opens the
+ * The groups without areas whose website section is switched off, and without pages closed to
+ * the viewer — hidden by an administrator or not for their age (`isPageOpen`, from usePageAccess). A parent stays while any of its pages is open, and opens the
  * first of them when its own page is hidden; a group with nothing left goes.
  */
 export function openNavGroups(groups: readonly NavGroup[], isSectionOn: (key: string) => boolean, isPageOpen: (href: string) => boolean = () => true): NavGroup[] {

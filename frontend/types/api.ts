@@ -22,6 +22,10 @@ export interface UserProfile {
   /** First-time onboarding (choosing a plan) still to do. Always false for admins. */
   onboardingRequired: boolean;
   onboardingCompleted: boolean;
+  /** What the account may open, decided by the server from its age; the age itself is never sent. */
+  audience?: 'minor' | 'adult' | null;
+  /** No age is stored yet: the app asks for it first. Always false for admins. */
+  ageRequired?: boolean;
   /** The plan chosen (null: never chose). A paid plan may still be awaiting payment. */
   plan: 'free' | 'pro' | 'premium' | null;
   subscriptionStatus: 'active' | 'pending' | 'cancelled' | null;
@@ -56,6 +60,7 @@ export interface ChangePasswordInput {
 export interface SignupInput {
   name: string;
   email: string;
+  age: number;
   password: string;
   confirmPassword: string;
   mobile?: string;
@@ -66,6 +71,7 @@ export interface MobileSignupStartInput {
   name: string;
   country: string;
   mobile: string;
+  age: number;
   password: string;
   confirmPassword: string;
 }

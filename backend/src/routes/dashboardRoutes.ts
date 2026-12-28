@@ -6,8 +6,8 @@ import { getStats, getRecent, getStorage } from '../controllers/dashboardControl
 const router = Router();
 router.use(requireAuth);
 
-// Totals: also shown in the sidebar and in Settings, so they belong to no single page.
-router.get('/stats', getStats);
+// File totals: the dashboard, the sidebar and Settings show them, all while storage is open.
+router.get('/stats', requirePage('manage-storage'), getStats);
 router.get('/recent', requirePage('dashboard'), getRecent);
 router.get('/storage', requirePage('manage-storage'), getStorage);
 

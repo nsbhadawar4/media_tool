@@ -36,6 +36,8 @@ export const authApi = {
   googleConfig: () => api.get<GoogleConfig>('/api/auth/google/config'),
   googleSignIn: (credential: string) => api.post<GoogleSignInResult>('/api/auth/google', { credential }),
   completeOnboarding: (plan: 'free' | 'pro' | 'premium') => api.post<UserProfile>('/api/auth/onboarding', { plan }),
+  /** Once only, for an account that has none. */
+  setAge: (age: number) => api.post<UserProfile>('/api/auth/age', { age }),
   logout: () => api.post<{ loggedOut: boolean }>('/api/auth/logout'),
   me: (signal?: AbortSignal) => api.get<UserProfile>('/api/auth/me', undefined, signal),
   updateProfile: (input: UpdateProfileInput) => api.patch<UserProfile>('/api/auth/me', input),

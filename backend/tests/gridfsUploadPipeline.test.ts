@@ -52,7 +52,7 @@ let alice: Actor;
 let bob: Actor;
 
 async function makeActor(email: string): Promise<Actor> {
-  const user = await User.create({
+  const user = await User.create({ age: 30,
     email,
     name: email.split('@')[0]!,
     passwordHash: 'not-used-by-these-tests',

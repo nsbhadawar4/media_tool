@@ -135,6 +135,7 @@ try {
     body: JSON.stringify({
       name: 'Smoke Test',
       email,
+      age: 30,
       password: 'SmokeTest123!pw',
       confirmPassword: 'SmokeTest123!pw',
     }),

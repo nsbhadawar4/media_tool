@@ -39,6 +39,7 @@ function call(path: string, body: unknown, cookie?: string) {
 async function start(mobile: string, overrides: Record<string, unknown> = {}) {
   const res = await call('/api/auth/signup/mobile', {
     name: 'Asha Rao',
+    age: 30,
     country: 'IN',
     mobile,
     password: PASSWORD,

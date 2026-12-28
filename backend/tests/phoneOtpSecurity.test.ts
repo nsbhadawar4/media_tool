@@ -36,7 +36,7 @@ function post(path: string, body: unknown) {
   return fetch(`${baseUrl}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 async function start(mobile: string) {
-  const res = await post('/api/auth/signup/mobile', { name: 'OTP Tester', country: 'IN', mobile, password: PASSWORD, confirmPassword: PASSWORD });
+  const res = await post('/api/auth/signup/mobile', { age: 30, name: 'OTP Tester', country: 'IN', mobile, password: PASSWORD, confirmPassword: PASSWORD });
   await flushBackgroundTasks();
   return { status: res.status, body: await res.json() };
 }

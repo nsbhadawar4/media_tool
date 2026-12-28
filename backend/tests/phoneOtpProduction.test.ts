@@ -58,7 +58,7 @@ test('the sign-up form is told mobile signup is unavailable', async () => {
 });
 
 test('starting or resending fails safely: a clear 503, nothing stored, nothing "sent"', async () => {
-  const startRes = await post('/api/auth/signup/mobile', { name: 'P', country: 'IN', mobile: '9855500001', password: 'Strong-Passw0rd', confirmPassword: 'Strong-Passw0rd' });
+  const startRes = await post('/api/auth/signup/mobile', { age: 30, name: 'P', country: 'IN', mobile: '9855500001', password: 'Strong-Passw0rd', confirmPassword: 'Strong-Passw0rd' });
   const start = await startRes.json();
   assert.equal(startRes.status, 503);
   assert.equal(start.error.code, 'SMS_UNAVAILABLE');

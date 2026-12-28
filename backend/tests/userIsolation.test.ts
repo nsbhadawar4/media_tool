@@ -42,7 +42,7 @@ let alice: Actor;
 let bob: Actor;
 
 async function makeActor(email: string, role: 'user' | 'admin' = 'user'): Promise<Actor> {
-  const user = await User.create({
+  const user = await User.create({ age: 30,
     email,
     name: email.split('@')[0]!,
     passwordHash: 'not-used-by-these-tests',
@@ -346,6 +346,7 @@ test('signup always creates a plain user, even when the body asks for admin', as
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       name: 'Escalation Attempt',
+      age: 30,
       email: 'escalate@example.com',
       password: 'LongEnough-Passw0rd',
       confirmPassword: 'LongEnough-Passw0rd',

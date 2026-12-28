@@ -59,7 +59,7 @@ before(async () => {
   const passwordHash = await bcrypt.hash(PASSWORD, 4);
   await User.create([
     { name: 'Root', email: 'root@example.com', role: 'admin', passwordHash },
-    { name: 'Kid', email: 'kid@example.com', role: 'user', passwordHash },
+    { name: 'Reader', age: 30, email: 'kid@example.com', role: 'user', passwordHash },
   ]);
   admin = await login('root@example.com', 'admin');
   user = await login('kid@example.com', 'user');

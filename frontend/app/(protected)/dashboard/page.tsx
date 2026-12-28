@@ -5,7 +5,7 @@ import { AdminOnlyNotice } from '@/components/auth/AdminOnlyNotice';
 import { MediaThumbnail } from '@/components/media/MediaThumbnail';
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpenCheck, FileText, FolderClosed, FolderPlus, Gamepad2, GraduationCap, HardDrive, Image as ImageIcon, Layers, Trash2, type LucideIcon, Upload, Video } from 'lucide-react';
+import { Activity, ArrowRight, BookOpenCheck, FileText, FolderClosed, FolderPlus, Gamepad2, GraduationCap, HardDrive, Library, Image as ImageIcon, Layers, Trash2, type LucideIcon, Upload, Video } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState, InlineErrorState } from '@/components/ui/ErrorState';
@@ -48,6 +48,8 @@ interface QuickAction {
   color: string;
   /** A destination, or an action run on click. */
   href?: string;
+  /** The page an action without a destination belongs to. */
+  page?: string;
   onClick?: () => void;
 }
 
@@ -60,14 +62,20 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const crud = useFolderCrud(null);
   const { addFiles, requestUpload } = useUploads();
+  // Blocks and shortcuts of a page that is closed to this account (hidden in Admin → Manage Pages, or
+  // not for their age) go with it, and nothing is asked of the server for them.
+  const { isOpen } = usePageAccess();
+  const storageOpen = isOpen('/manage-storage');
 
   const statsQuery = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => dashboardApi.stats(),
+    enabled: storageOpen,
   });
   const recentQuery = useQuery({
     queryKey: ['dashboard', 'recent'],
     queryFn: () => dashboardApi.recent(),
+    enabled: storageOpen || isOpen('/activity'),
   });
   // There is no "recent folders" endpoint, and adding one is not what this change is for.
   // The existing list endpoint sorted newest-first answers it for top-level folders, which
@@ -75,6 +83,7 @@ export default function DashboardPage() {
   const recentFoldersQuery = useQuery({
     queryKey: ['folders', 'root', '', 'newest'],
     queryFn: () => foldersApi.list({ parentFolder: null, sort: 'newest' }),
+    enabled: storageOpen,
   });
 
   const stats = statsQuery.data;
@@ -87,21 +96,20 @@ export default function DashboardPage() {
   // Games and Kid Games come and go with their website sections (/admin/content/sections).
   const catalog = useContentCatalog();
   // The dashboard's blocks, in the administrator's order (enabled ones only).
-  // Blocks and shortcuts of a page hidden in Admin → Manage Pages go with it.
-  const { isOpen } = usePageAccess();
   const widgets = catalog.dashboardWidgets.filter((key) => !WIDGET_PAGE[key] || isOpen(WIDGET_PAGE[key]));
   const showGames = catalog.arcadeGames.length > 0;
 
   const allQuickActions: QuickAction[] = [
     { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#6BB3E2', href: '/media' },
-    { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', onClick: () => requestUpload(null) },
-    { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', onClick: () => crud.setIsCreateOpen(true) },
+    { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', page: '/manage-storage', onClick: () => requestUpload(null) },
+    { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', page: '/folders', onClick: () => crud.setIsCreateOpen(true) },
     { label: 'Browse documents', hint: 'PDF, Word, Excel', icon: FileText, color: '#266569', href: '/documents' },
     { label: 'Courses', hint: 'Classes, subjects & chapters', icon: BookOpenCheck, color: '#266569', href: '/courses' },
     ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#F59E0B', href: '/games' }] : []),
     ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#F59E0B', href: '/kid-games' }] : []),
+    { label: 'Knowledge Hub', hint: 'Articles to explore', icon: Library, color: '#6BB3E2', href: '/knowledge' },
   ];
-  const quickActions = allQuickActions.filter((a) => !a.href || isOpen(a.href));
+  const quickActions = allQuickActions.filter((a) => isOpen(a.href ?? a.page ?? '/dashboard'));
 
   /**
    * Every block of the dashboard, by its widget key (/admin/content/dashboard). Only the enabled
@@ -113,22 +121,24 @@ export default function DashboardPage() {
       <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-8">
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />My library</p>
+            <p className="mb-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />{storageOpen ? 'My library' : 'My learning'}</p>
             <h1 className="brand-title text-3xl leading-tight text-foreground sm:text-[40px]">
               {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-muted sm:text-[15px]">
-              Your photos, videos, documents and games — everything you keep, in one private place.
+              {storageOpen
+                ? 'Your photos, videos, documents and games — everything you keep, in one private place.'
+                : 'Your classes, subjects, courses and games — pick up where you left off.'}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {storageOpen && <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={() => crud.setIsCreateOpen(true)}>
               <FolderPlus className="h-4 w-4" />
               <span className="hidden sm:inline">Create folder</span>
               <span className="sm:hidden">Folder</span>
             </Button>
             <UploadButton onFilesSelected={(files) => addFiles(files, null)} label="Upload files" />
-          </div>
+          </div>}
         </div>
       </section>
     ),
@@ -174,7 +184,7 @@ export default function DashboardPage() {
         )}
       </>
     ),
-    'quick-actions': (
+    'quick-actions': quickActions.length === 0 ? null : (
       <section aria-labelledby="quick-actions-title">
         <h2 id="quick-actions-title" className="brand-title mb-3 text-base font-semibold tracking-tight text-foreground">
           Quick actions
@@ -406,7 +416,7 @@ export default function DashboardPage() {
         ),
       )}
 
-      {widgets.length === 0 && <EmptyState icon={Layers} title="Nothing to show here yet" description="Your dashboard has no blocks switched on. Your files are still in Media, Documents and Folders." />}
+      {widgets.length === 0 && <EmptyState icon={Layers} title="Nothing to show here yet" description={storageOpen ? 'Your dashboard has no blocks switched on. Your files are still in Media, Documents and Folders.' : 'Your dashboard has no blocks switched on. Your courses and games are still in the menu.'} />}
 
       <MediaViewerModals viewer={viewer} />
       <FolderCrudModals crud={crud} />

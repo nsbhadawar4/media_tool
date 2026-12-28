@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Badge } from '@/components/ui/Badge';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
 import { formatDate, formatRelativeTime } from '@/utils/format';
@@ -32,8 +33,11 @@ const FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
   { value: 'hidden', label: 'Hidden' },
 ];
 
+/** Who a page is for, by age. Set by the app; switching a page never changes it. */
+const AUDIENCE_LABELS: Record<ManagedPage['audience'], string> = { all: 'Everyone', adult: '18+', minor: 'Under 18', admin: 'Administrators' };
+
 /** Row layout from `lg` up; below that each row stacks as a card. */
-const COLUMNS = 'lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_9rem_8.5rem_7.5rem] lg:items-center lg:gap-4';
+const COLUMNS = 'lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_8rem_7.5rem] lg:items-center lg:gap-4';
 
 /**
  * Admin → Manage Pages: which user-facing pages normal users can open. Visibility only — the sections of
@@ -69,7 +73,7 @@ export function PageManager() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader eyebrow="Website & content" icon={PanelsTopLeft} title="Manage Pages" description="Control which pages are available to users. Administrators can always open every page." />
+      <PageHeader eyebrow="Website & content" icon={PanelsTopLeft} title="Manage Pages" description="Control which pages are available to users. Pages marked 18+ stay closed to users under 18 even when visible. Administrators can always open every page." />
 
       <section aria-label="Page figures" className="grid grid-cols-3 gap-3 sm:gap-4">
         {list.isLoading ? (
@@ -162,6 +166,7 @@ export function PageManager() {
                   <span>Page</span>
                   <span>Description</span>
                   <span>Status</span>
+                  <span>Audience</span>
                   <span>Last updated</span>
                   <span className="text-right">Action</span>
                 </div>
@@ -213,6 +218,12 @@ function PageRow({ page, updating, disabled, onChange }: { page: ManagedPage; up
 
       <div className="min-w-0">
         <p className="text-[13px] text-foreground-soft">{page.description}</p>
+        {page.enabled && page.closedBy && (
+          <p className="mt-1 flex items-start gap-1.5 text-xs text-warning">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+            <span>Closed for users while {page.closedBy} is hidden.</span>
+          </p>
+        )}
         {page.featureOff && (
           <p className="mt-1 flex items-start gap-1.5 text-xs text-warning">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
@@ -231,6 +242,10 @@ function PageRow({ page, updating, disabled, onChange }: { page: ManagedPage; up
         <span className={cn('inline-flex items-center gap-2 text-[13px] font-semibold', page.enabled ? 'text-success' : 'text-muted')}>
           <span aria-hidden className={cn('h-2 w-2 rounded-full', page.enabled ? 'bg-success' : 'border border-muted')} />
           {page.enabled ? 'Visible' : 'Hidden'}
+        </span>
+        <span className="text-xs text-muted">
+          <span className="sr-only">Audience: </span>
+          <Badge variant={page.audience === 'all' ? 'default' : 'accent'}>{AUDIENCE_LABELS[page.audience]}</Badge>
         </span>
         <span className="min-w-0 text-right text-xs text-muted lg:text-left">
           {page.updatedBy ? (

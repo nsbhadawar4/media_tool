@@ -7,7 +7,7 @@ import { useNavigationRouter } from '@/lib/navigation/progress';
 import { Lock, Mail, Smartphone } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { ApiError } from '@/lib/api/client';
-import { ADMIN_LOGIN_PATH, postLoginPath } from '@/lib/auth/routes';
+import { ADMIN_LOGIN_PATH, needsSetup, postLoginPath } from '@/lib/auth/routes';
 import { DEFAULT_COUNTRY } from '@/lib/phone/countries';
 import { AuthField } from './AuthField';
 import { AuthTabs } from './AuthTabs';
@@ -59,7 +59,7 @@ export function LoginForm() {
           : await loginWithMobile({ country, mobile: mobile.trim(), password, rememberMe });
       // Stays in its "signed in" state while the next page loads, rather than flashing back.
       setSignedIn(true);
-      router.replace(postLoginPath(user.role, searchParams.get('from'), user.onboardingRequired));
+      router.replace(postLoginPath(user.role, searchParams.get('from'), needsSetup(user)));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       setUseAdminLogin(err instanceof ApiError && err.code === 'USE_ADMIN_LOGIN');

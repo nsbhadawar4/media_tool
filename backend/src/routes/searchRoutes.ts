@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { requirePage } from '../middleware/pageAccess';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
@@ -63,7 +64,8 @@ const globalSearch = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const router = Router();
-router.use(requireAuth);
+// Searches the account's files and folders only.
+router.use(requireAuth, requirePage('manage-storage'));
 router.get('/', validate({ query: searchQuerySchema }), globalSearch);
 
 export default router;
