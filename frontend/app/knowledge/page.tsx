@@ -5,6 +5,7 @@ import { getPublicKnowledge } from '@/lib/server/contentCatalog';
 import { ContentUnavailableError } from '@/lib/server/contentErrors';
 import { HubSearch } from '@/components/knowledge/HubSearch';
 import { KnowledgeCard } from '@/components/knowledge/KnowledgeCard';
+import type { PublicKnowledgeCard } from '@/lib/api/knowledge';
 import { siteMetadataBase } from '@/lib/site';
 import { cn } from '@/utils/cn';
 
@@ -52,10 +53,6 @@ export default async function HistoryPage({ searchParams }: Props) {
   const data = read.status === 'ok' ? read.data : null;
   const filtered = Boolean(q || category);
   const showFeatured = data && !filtered && data.meta.page === 1 && data.featured.length > 0;
-
-  // Opens the list with one wide story — unless Featured already does, or it is a list of matches.
-  const lead = data && !showFeatured && !q && data.meta.page === 1 ? data.articles[0] : undefined;
-  const rest = data ? (lead ? data.articles.slice(1) : data.articles) : [];
 
   const link = (patch: Record<string, string | number | null>) => {
     const params = new URLSearchParams(search);
@@ -107,18 +104,7 @@ export default async function HistoryPage({ searchParams }: Props) {
               <Sparkles aria-hidden className="h-5 w-5 text-accent-2" />
               Featured
             </h2>
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
-              {data.featured.slice(0, 2).map((a) => (
-                <KnowledgeCard key={a.slug} article={a} large />
-              ))}
-            </div>
-            {data.featured.length > 2 && (
-              <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {data.featured.slice(2).map((a) => (
-                  <KnowledgeCard key={a.slug} article={a} />
-                ))}
-              </div>
-            )}
+            <CardGrid articles={data.featured} />
           </section>
         )}
 
@@ -159,18 +145,7 @@ export default async function HistoryPage({ searchParams }: Props) {
             </div>
           ) : (
             <>
-              {lead && (
-                <div className="mt-6">
-                  <KnowledgeCard article={lead} wide />
-                </div>
-              )}
-              {rest.length > 0 && (
-                <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {rest.map((a) => (
-                    <KnowledgeCard key={a.slug} article={a} />
-                  ))}
-                </div>
-              )}
+              <CardGrid articles={data.articles} />
               {data.meta.totalPages > 1 && (
                 <nav aria-label="Pages" className="mt-10 flex items-center justify-between border-t border-border pt-6">
                   <p className="text-sm text-muted">
@@ -193,6 +168,17 @@ export default async function HistoryPage({ searchParams }: Props) {
         </section>
       </div>
       </div>
+    </div>
+  );
+}
+
+/** Cards three to a row on a desktop, two on a tablet, one on a phone. */
+function CardGrid({ articles }: { articles: PublicKnowledgeCard[] }) {
+  return (
+    <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {articles.map((a) => (
+        <KnowledgeCard key={a.slug} article={a} />
+      ))}
     </div>
   );
 }

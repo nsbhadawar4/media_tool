@@ -826,8 +826,8 @@ function publicCard(a: ArticleSummary, category: IKnowledgeCategory | undefined)
   return {
     slug: a.slug,
     title: a.title,
-    /** The card's text: the hand-written summary, or the opening of the description. */
-    shortDescription: a.shortDescription || a.excerpt,
+    /** The card's text: the opening of the description, or an older article's hand-written summary when it has none. */
+    shortDescription: a.excerpt || a.shortDescription,
     coverImage: a.coverImage,
     imageAlt: a.imageAlt || a.title,
     category: category ? { name: category.name, slug: category.slug } : null,

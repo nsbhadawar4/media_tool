@@ -76,8 +76,10 @@ export function ArticleView({ article: a, related = [], hrefBase = '/knowledge',
       {/* No cover → no empty placeholder: the text starts right after the header. */}
       {a.coverImage && (
       <figure className="mt-8 overflow-hidden rounded-3xl border border-border bg-surface">
-        {/* The whole picture, never larger than it is (stretching blurs it) nor taller than the screen shows. */}
-        <div className="flex justify-center bg-surface-hover">
+        {/* The whole picture, never larger than it is (stretching blurs it) nor taller than the screen shows.
+            The space beside it is filled with the same picture, blurred (scaled up so its soft edges stay outside). */}
+        <div className="relative isolate flex justify-center overflow-hidden bg-surface-hover">
+          <CoverImage src={a.coverImage} alt="" eager className="absolute inset-0 -z-10 h-full w-full scale-125 blur-2xl" />
           <CoverImage src={a.coverImage} alt={a.imageAlt} eager className="h-auto max-h-[min(70vh,520px)] w-auto max-w-full" />
         </div>
         {credit && (credit.author || credit.license) && (

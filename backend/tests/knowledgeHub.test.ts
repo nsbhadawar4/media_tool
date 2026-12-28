@@ -486,6 +486,9 @@ test('one save edits the article and its visibility; the card text follows the d
   assert.ok(up.data.publishedAt);
   const cards = (await read('/api/content/knowledge?category=save-check')).data.articles;
   assert.equal(cards[0].shortDescription, 'A new opening.');
+  await KnowledgeArticle.updateOne({ slug: made.data.slug }, { $set: { shortDescription: 'An old summary' } });
+  assert.equal((await read('/api/content/knowledge?category=save-check')).data.articles[0].shortDescription, 'A new opening.', 'the description comes first');
+  await KnowledgeArticle.updateOne({ slug: made.data.slug }, { $set: { shortDescription: '' } });
   const down = await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain(), status: 'draft' });
   assert.equal(down.data.status, 'draft');
   assert.equal((await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain({ content: [] }), status: 'published' })).status, 400);

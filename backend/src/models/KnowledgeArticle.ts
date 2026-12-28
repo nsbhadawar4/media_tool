@@ -81,7 +81,7 @@ export interface IKnowledgeArticle extends Document {
   title: string;
   /** Public address: /knowledge/<slug>. Unique; fixed once made so shared links keep working. */
   slug: string;
-  /** An optional hand-written summary for the card. Empty: the card shows `excerpt`. */
+  /** A hand-written summary older articles have. The card shows `excerpt`, and this only when that is empty. */
   shortDescription: string;
   /** The opening of the description as plain text, worked out on every save (lists never load the body). */
   excerpt: string;
