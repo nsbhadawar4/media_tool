@@ -14,6 +14,7 @@ import { Toggle } from '@/components/ui/Toggle';
 import { cn } from '@/utils/cn';
 import { useTaxonomy } from './useTaxonomy';
 import { ScheduleFields, scheduleToValue, valueToSchedule, type ScheduleValue } from './ScheduleFields';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 interface LessonDraft {
   key: string;
@@ -127,7 +128,7 @@ export function CourseEditor({ course }: { course?: Course }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6">
-      <Link href="/admin/content/courses" className="inline-flex w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+      <Link href="/admin/content/courses" className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
         <ArrowLeft className="h-4 w-4" />
         All courses
       </Link>
@@ -137,7 +138,7 @@ export function CourseEditor({ course }: { course?: Course }) {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-2">Content · Courses</p>
           <h1 className="brand-title mt-1 text-2xl font-semibold tracking-tight text-foreground">{course ? 'Edit course' : 'New course'}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {course && course.isEnabled && !course.archivedAt && (
             <a href={`/courses/${course.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-foreground-soft transition hover:bg-surface-hover">
               <ExternalLink className="h-4 w-4" />
@@ -183,6 +184,7 @@ export function CourseEditor({ course }: { course?: Course }) {
           <div>
             <label htmlFor="course-summary" className="mb-1.5 block text-[13px] font-medium text-foreground-soft">Summary</label>
             <textarea id="course-summary" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={500} rows={3} className={cn(fieldClass, 'resize-y')} />
+            <TranslateButton value={summary} onChange={setSummary} maxLength={500} />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

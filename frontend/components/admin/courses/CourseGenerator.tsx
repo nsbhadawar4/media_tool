@@ -14,6 +14,7 @@ import { useToast } from '@/lib/toast/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/utils/cn';
 import { CourseEditor, courseCounts, courseProblems, toDraftChapter, toDraftLesson, toDraftQuestion, toSaveChapters, type DraftCourse } from './CourseEditor';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 /**
  * Admin → Manage Courses → AI Course Generator. A course is one subject of one class:
@@ -392,6 +393,7 @@ export function CourseGenerator() {
             <div className="sm:col-span-2">
               <Field label="Course description (optional)" htmlFor="g-desc">
                 <textarea id="g-desc" className={cn(field, 'min-h-20 resize-y')} value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+                <TranslateButton value={description} onChange={setDescription} maxLength={500} />
               </Field>
             </div>
             <Field label="Language" htmlFor="g-lang">

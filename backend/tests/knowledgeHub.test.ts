@@ -21,7 +21,7 @@ import { excerptOf, KnowledgeArticle, plainText } from '../src/models/KnowledgeA
 import { ActivityLog } from '../src/models/ActivityLog';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { describeArticle, unsupportedFacts } from '../src/services/knowledge/describe';
-import { translateToHindi } from '../src/services/knowledge/translate';
+import { translateText, translateToHindi } from '../src/services/knowledge/translate';
 import { checkedDates, findDates } from '../src/services/knowledge/eventDates';
 import { coverage, downloadSuggestedImage, FallbackImageProvider, keywords, OpenverseProvider, setImageSearchProvider, suggestImages, WikimediaCommonsProvider } from '../src/services/knowledge/imageSearch';
 import { CombinedProvider, GazetteerProvider, PhotonProvider, setLocationSearchProvider } from '../src/services/knowledge/locationSearch';
@@ -586,6 +586,31 @@ test('Hindi: translated block by block, figures and links kept, stored beside th
   assert.equal((await live()).contentHi.length, 1, 'a save that does not mention it keeps it');
   await as.patch(`/api/admin/knowledge/articles/${made.data.id}`, article(cat, { title: 'Two languages', contentHi: [] }));
   assert.deepEqual((await live()).contentHi, [], 'emptied: removed');
+});
+
+test('a plain description to Hindi or English: lines kept, figures checked, administrators only', async () => {
+  const asked: string[] = [];
+  const ai = (answer: (text: string) => string) => ({
+    name: 'gemini' as const,
+    model: 'fake',
+    json: async ({ system, prompt }: { system: string; prompt: string }) => {
+      asked.push(system);
+      return { texts: (JSON.parse(prompt.split('\n')[1]) as Array<{ id: number; text: string }>).map((t) => ({ id: t.id, text: answer(t.text) })) };
+    },
+  });
+  const hindi = await translateText('Numbers to 100\n\n- shapes', 'hi', undefined, { ai: ai((t) => `हिंदी ${t}`) });
+  assert.deepEqual(hindi, { text: 'हिंदी Numbers to 100\n\nहिंदी - shapes', differences: [] });
+  const english = await translateText('१९४७ में', 'en', undefined, { ai: ai(() => 'In 1947') });
+  assert.deepEqual(english, { text: 'In 1947', differences: [] }, 'Devanagari digits are the same figure');
+  assert.match(asked[0], /into Hindi/);
+  assert.match(asked.at(-1)!, /into English/);
+  await assert.rejects(translateText('123', 'hi', undefined, { ai: ai((t) => t) }), { code: 'NOT_TRANSLATABLE' });
+
+  const send = (body: unknown, cookie?: string) => call('POST', '/api/admin/translation', body, cookie);
+  assert.equal((await send({ text: 'Hello', to: 'hi' })).status, 401);
+  assert.equal((await send({ text: 'Hello', to: 'hi' }, member)).status, 403);
+  assert.equal((await send({ text: '  ', to: 'hi' }, admin)).status, 400);
+  assert.equal((await send({ text: 'Hello', to: 'fr' }, admin)).status, 400);
 });
 
 test('Hindi for readers: made once for a published article without it, kept, never over an administrator’s', async () => {

@@ -299,6 +299,15 @@ export type DescribeArticleInput = z.output<typeof describeArticleSchema>;
 export const translateArticleSchema = z.object({ content: blocks.min(1, 'Write the description first') }).strict();
 export type TranslateArticleInput = z.output<typeof translateArticleSchema>;
 
+/** Any other description of the admin panel (plain text), and the language it should be in. */
+export const translateTextSchema = z
+  .object({
+    text: z.string().transform((s) => cleanText(s).trim()).pipe(z.string().min(1, 'Write the description first').max(5_000, 'At most 5000 characters')),
+    to: z.enum(['hi', 'en']),
+  })
+  .strict();
+export type TranslateTextInput = z.output<typeof translateTextSchema>;
+
 /** What dates are looked up from: the title, and the description as plain text when there is one. */
 export const articleDatesSchema = z
   .object({

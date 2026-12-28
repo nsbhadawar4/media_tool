@@ -336,7 +336,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
     <div className="w-full">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <Link href={listHref} className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
+          <Link href={listHref} className="mb-1 inline-flex min-h-8 items-center gap-1.5 text-sm text-muted hover:text-foreground">
             <ArrowLeft aria-hidden className="h-4 w-4" /> {savedDraft ? 'Drafts' : 'Knowledge Articles'}
           </Link>
           <h1 className="brand-title truncate text-[26px] leading-tight text-foreground sm:text-[32px]">{current ? 'Edit Knowledge' : 'Add New Knowledge'}</h1>
@@ -513,7 +513,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
           <div className="grid gap-5 lg:grid-cols-2">
             <fieldset disabled={archived} className="min-w-0 disabled:opacity-50">
               <legend className="mb-1.5 text-[13px] font-medium text-foreground-soft">Visibility</legend>
-              <div className="grid gap-3 min-[420px]:grid-cols-2">
+              <div className="grid gap-3 min-[420px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {VISIBILITY_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
                   const selected = visibility === value;
                   return (
@@ -555,7 +555,7 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
 
       {/* Always in reach. The offset undoes the page's bottom padding (.app-main-pad), which sticky counts from. */}
       <div className="sticky -bottom-6 z-20 -mx-4 mt-5 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-t-2xl sm:border-x">
-        <div className="flex gap-2 sm:justify-end [&>*]:flex-1 sm:[&>*]:flex-none">
+        <div className="flex gap-2 max-[359px]:flex-wrap sm:justify-end [&>*]:flex-1 sm:[&>*]:flex-none">
           <Link href={listHref} className="inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium text-foreground-soft hover:bg-surface-hover hover:text-foreground sm:order-none sm:px-5">
             Cancel
           </Link>

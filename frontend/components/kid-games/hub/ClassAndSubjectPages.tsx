@@ -59,7 +59,7 @@ export function KidClassPage({ classSlug }: { classSlug: string }) {
           <KidFloatingShapes />
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             {/* The class as administrators set it in Manage Courses: picture, title and texts. */}
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <ClassPictureThumb level={level} image={view.thumbnailUrl} title={view.title} builtIn className="kg-bob h-16 w-16 sm:h-20 sm:w-20" />
               <div className="min-w-0">
                 <p className="kg-text text-xs font-bold uppercase tracking-[0.16em]">
@@ -72,7 +72,7 @@ export function KidClassPage({ classSlug }: { classSlug: string }) {
                 {view.details && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-foreground-soft">{view.details}</p>}
               </div>
             </div>
-            <div className="flex items-center gap-4 rounded-3xl border border-border bg-surface-elevated/80 p-4 shadow-card">
+            <div className="flex items-center gap-4 rounded-3xl border border-border bg-surface-elevated/80 p-4 shadow-card lg:w-72 lg:shrink-0 lg:self-start">
               <KidProgressRing value={summary.percent} label={`Class ${level} progress`} size={84} stroke={9}>
                 <span>
                   <span className="block text-lg leading-none">{summary.percent}%</span>
@@ -189,7 +189,7 @@ export function KidSubjectPage({ classSlug, subjectSlug }: { classSlug: string; 
           <KidFloatingShapes />
           <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
-              <span aria-hidden className="kg-gradient kg-bob flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-white shadow-lift sm:h-20 sm:w-20">
+              <span aria-hidden className="kg-gradient kg-bob flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-white shadow-lift max-[359px]:hidden sm:h-20 sm:w-20">
                 <info.icon className="h-8 w-8 sm:h-10 sm:w-10" strokeWidth={1.75} />
               </span>
               <div>

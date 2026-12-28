@@ -73,7 +73,7 @@ export function MobileTabBar({ variant = 'user' }: { variant?: 'user' | 'admin' 
             onClick={() => setIsMoreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={isMoreOpen}
-            className="flex flex-1 flex-col items-center justify-center gap-1 pt-1 transition active:scale-95"
+            className="flex flex-1 flex-col items-center justify-center gap-1 pt-1 max-[359px]:min-w-0 transition active:scale-95"
           >
             <TabIconSlot isActive={isMoreActive || isMoreOpen}>
               <Ellipsis className="h-5 w-5" />
@@ -124,7 +124,7 @@ function TabLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
       href={item.href}
       aria-current={isActive ? 'page' : undefined}
       aria-label={badge ? `${item.label}, ${badge} ${BADGE_MEANING[item.href] ?? 'waiting'}` : undefined}
-      className="flex flex-1 flex-col items-center justify-center gap-1 pt-1 transition active:scale-95"
+      className="flex flex-1 flex-col items-center justify-center gap-1 pt-1 max-[359px]:min-w-0 transition active:scale-95"
     >
       <TabIconSlot isActive={isActive}>
         <span className="relative">

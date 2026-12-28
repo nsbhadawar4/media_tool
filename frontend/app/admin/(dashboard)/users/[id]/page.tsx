@@ -47,7 +47,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <dt className="shrink-0 text-xs text-muted">{label}</dt>
-      <dd className="flex min-w-0 justify-end truncate text-right text-sm text-foreground">{children}</dd>
+      <dd className="min-w-0 text-right text-sm text-foreground [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -92,7 +92,7 @@ export default function AdminUserDetailPage() {
   const backLink = (
     <Link
       href="/admin/users"
-      className="inline-flex w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground"
+      className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground"
     >
       <ArrowLeft className="h-4 w-4" />
       All users

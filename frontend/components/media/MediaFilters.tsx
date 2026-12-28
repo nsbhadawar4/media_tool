@@ -68,7 +68,7 @@ export function MediaFilters({
                 onClick={() => onFileTypeChange(filter.value)}
                 aria-pressed={fileType === filter.value}
                 className={cn(
-                  'inline-flex h-[30px] shrink-0 items-center rounded-lg px-2.5 text-[13px] sm:px-3 font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+                  'inline-flex h-[30px] shrink-0 items-center rounded-lg px-2.5 text-[13px] max-[399px]:px-1.5 sm:px-3 font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                   fileType === filter.value
                     ? 'bg-surface-hover text-foreground shadow-card'
                     : 'text-muted hover:text-foreground',

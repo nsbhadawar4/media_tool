@@ -98,11 +98,11 @@ export function KidStars({ value, max = 3, size = 'sm', animate = false }: { val
 /** One headline number with an icon: XP, streak, best score, games completed. */
 export function KidStat({ icon: Icon, label, value, tone, className }: { icon: LucideIcon; label: string; value: ReactNode; tone: string; className?: string }) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface-elevated/80 px-3.5 py-3 shadow-card', className)}>
+    <div className={cn('flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface-elevated/80 px-3.5 py-3 shadow-card max-sm:flex-col max-sm:items-start max-sm:gap-2', className)}>
       <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tone)}>
         <Icon aria-hidden className="h-5 w-5" />
       </span>
-      <div className="min-w-0">
+      <div className="min-w-0 max-w-full">
         <p className="truncate text-[11px] font-medium text-muted">{label}</p>
         <p className="truncate text-lg font-bold tabular-nums leading-tight text-foreground">{value}</p>
       </div>

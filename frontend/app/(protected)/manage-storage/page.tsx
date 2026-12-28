@@ -386,7 +386,10 @@ function FilesPanel() {
               {/* Fixed columns, so every row lines up: name and date | share of the largest | size | actions. */}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground" title={m.originalName}>{m.originalName}</p>
-                <p className="mt-0.5 text-xs text-subtle">{formatDateShort(m.createdAt)}</p>
+                <p className="mt-0.5 text-xs text-subtle">
+                  {formatDateShort(m.createdAt)}
+                  <span className="tabular-nums sm:hidden"> · {formatBytes(m.size)}</span>
+                </p>
               </div>
               <div className="hidden h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-surface-hover md:block" aria-hidden>
                 <div
@@ -394,7 +397,7 @@ function FilesPanel() {
                   style={{ width: `${Math.max(3, pct(m.size, largest))}%` }}
                 />
               </div>
-              <span className="w-16 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground sm:w-20">{formatBytes(m.size)}</span>
+              <span className="hidden w-20 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground sm:block">{formatBytes(m.size)}</span>
               <div className="flex shrink-0 items-center gap-0.5">
                 <a
                   href={m.viewUrl}

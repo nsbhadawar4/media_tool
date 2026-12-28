@@ -494,7 +494,7 @@ function StorageOverview({
 
   return (
     <Card className="min-w-0">
-      <CardHeader className="flex items-center justify-between gap-3">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <HardDrive className="h-4 w-4" />

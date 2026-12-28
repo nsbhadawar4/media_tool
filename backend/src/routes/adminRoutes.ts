@@ -75,6 +75,7 @@ import {
   updateCategory,
   titleSuggestions,
   translateDescription,
+  translatePlainText,
   uploadKnowledgeImage,
 } from '../controllers/knowledgeController';
 import {
@@ -93,6 +94,7 @@ import {
   locationSearchQuerySchema,
   titleSuggestionsQuerySchema,
   translateArticleSchema,
+  translateTextSchema,
   updateArticleSchema,
   updateCategorySchema,
 } from '../validators/knowledgeValidators';
@@ -335,6 +337,7 @@ router.delete('/knowledge/categories/:id', validate(categoryId), deleteCategory)
 router.get('/knowledge/locations', validate({ query: locationSearchQuerySchema }), locationSuggestions);
 router.post('/knowledge/description', validate({ body: describeArticleSchema }), generateDescription);
 router.post('/knowledge/translation', validate({ body: translateArticleSchema }), translateDescription);
+router.post('/translation', validate({ body: translateTextSchema }), translatePlainText);
 router.post('/knowledge/dates', validate({ body: articleDatesSchema }), lookUpDates);
 router.get('/knowledge/title-suggestions', validate({ query: titleSuggestionsQuerySchema }), titleSuggestions);
 router.get('/knowledge/image-suggestions', validate({ query: imageSuggestionsQuerySchema }), imageSuggestions);

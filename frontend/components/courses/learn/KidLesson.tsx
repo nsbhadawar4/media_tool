@@ -178,7 +178,7 @@ export function KidLesson({ lesson, total, chapterTitle, where, signedIn, young,
     <div className="flex flex-col gap-5">
       <header ref={top} className="kl-tone-0 kl-tint anim-rise scroll-mt-20 rounded-[2rem] border-2 p-5 shadow-card sm:p-7">
         <div className="flex items-start gap-4">
-          <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-white shadow-card sm:h-20 sm:w-20">
+          <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-white shadow-card max-[399px]:hidden sm:h-20 sm:w-20">
             <BookOpen className="h-8 w-8 sm:h-10 sm:w-10" />
           </span>
           <div className="min-w-0 flex-1">

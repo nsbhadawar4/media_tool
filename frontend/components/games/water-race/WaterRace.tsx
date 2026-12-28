@@ -251,7 +251,7 @@ export default function WaterRace() {
       ]}
       controls={
         <GameControls>
-          <div className="flex w-full items-center gap-2.5">
+          <div className="flex w-full items-center gap-2.5 max-[359px]:gap-1.5 max-[359px]:[&>button]:px-2.5">
             {phase === 'running' || phase === 'paused' ? (
               <Button variant="secondary" onClick={() => setPhase(phase === 'paused' ? 'running' : 'paused')}>
                 {phase === 'paused' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}

@@ -243,9 +243,9 @@ export function AdminReviewsView() {
                   <th scope="col" className="px-3 py-3">Review</th>
                   <th scope="col" className="hidden w-[10%] px-3 py-3 xl:table-cell">Category</th>
                   <th scope="col" className="hidden w-[10%] px-3 py-3 xl:table-cell">Submitted</th>
-                  <th scope="col" className="w-[13%] px-3 py-3">Status</th>
-                  <th scope="col" className="w-[12%] px-3 py-3">Visibility</th>
-                  <th scope="col" className="w-[9%] px-3 py-3 text-right">
+                  <th scope="col" className="w-32 px-3 py-3">Status</th>
+                  <th scope="col" className="w-32 px-3 py-3">Visibility</th>
+                  <th scope="col" className="w-24 px-3 py-3 text-right">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>

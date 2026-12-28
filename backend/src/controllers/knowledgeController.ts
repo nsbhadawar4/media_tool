@@ -11,7 +11,7 @@ import { logActivity } from '../services/activityService';
 import type { ActivityAction } from '../config/constants';
 import { slugify } from '../validators/classValidators';
 import { describeArticle, DescribeError } from '../services/knowledge/describe';
-import { translateToHindi, type TranslatedDescription } from '../services/knowledge/translate';
+import { translateText, translateToHindi, type TranslatedDescription } from '../services/knowledge/translate';
 import { findDates } from '../services/knowledge/eventDates';
 import { downloadSuggestedImage, getImageSearchProvider, ImageImportError, suggestImages } from '../services/knowledge/imageSearch';
 import { locationProviderName, suggestLocations } from '../services/knowledge/locationSearch';
@@ -25,6 +25,7 @@ import type {
   KnowledgePageInput,
   ArticleDatesInput,
   TranslateArticleInput,
+  TranslateTextInput,
   CreateArticleInput,
   CreateCategoryInput,
   KnowledgeBlockInput,
@@ -716,6 +717,12 @@ export const generateDescription = asyncHandler(async (req: Request, res: Respon
 export const translateDescription = asyncHandler(async (req: Request, res: Response) => {
   const { content } = req.body as TranslateArticleInput;
   await answerFromAi(res, 'translation', 'The description could not be translated right now. Please try again in a minute.', (signal) => translateToHindi(content, signal));
+});
+
+/** POST /admin/translation — any other description of the admin panel, to Hindi or English. Saves nothing. */
+export const translatePlainText = asyncHandler(async (req: Request, res: Response) => {
+  const { text, to } = req.body as TranslateTextInput;
+  await answerFromAi(res, 'translation', 'The description could not be translated right now. Please try again in a minute.', (signal) => translateText(text, to, signal));
 });
 
 /** POST /admin/knowledge/dates — when the title's subject began and ended, as its source states it. Saves nothing. */

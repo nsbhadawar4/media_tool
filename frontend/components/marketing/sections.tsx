@@ -698,7 +698,7 @@ export function DocumentsSection() {
           <path d="M120 160 C 350 150, 550 100, 800 90 L800 160 Z" fill="currentColor" opacity="0.14" />
         </svg>
 
-        <div className="relative grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
+        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
           <div className="mk-reveal">
             <Eyebrow>Documents</Eyebrow>
             <h2 className="mk-title mt-4 text-[32px] font-extrabold leading-[1.08] tracking-[-0.02em] text-foreground sm:text-[48px]">
@@ -1374,7 +1374,7 @@ export function Faq({ contactLink = true }: { contactLink?: boolean }) {
         <div className="relative grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
         <div className="mk-reveal lg:pt-2">
           <Eyebrow>FAQ</Eyebrow>
-          <h2 className="mk-title mt-5 text-[36px] font-extrabold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-[56px]">
+          <h2 className="mk-title mt-5 text-[36px] font-extrabold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-[56px] lg:text-[44px] xl:text-[56px]">
             Questions,
             <br />
             <span className="mk-mark">Answered</span>

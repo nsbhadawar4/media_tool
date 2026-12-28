@@ -255,7 +255,7 @@ export default function TrashPage() {
           <button
             type="button"
             onClick={toggleAll}
-            className="flex items-center gap-2.5 text-sm text-foreground"
+            className="flex min-h-8 items-center gap-2.5 text-sm text-foreground"
           >
             <span
               aria-hidden

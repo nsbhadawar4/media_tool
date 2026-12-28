@@ -28,7 +28,7 @@ export default function CourseRedirect() {
   }, [target, router]);
 
   const back = (
-    <Link href="/courses" className="inline-flex w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground">
+    <Link href="/courses" className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted transition hover:text-foreground">
       <ArrowLeft className="h-4 w-4" />
       All courses
     </Link>

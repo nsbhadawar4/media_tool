@@ -12,6 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/utils/cn';
 import type { ContentTypeInfo } from './contentTypes';
 import { useTaxonomy } from './useTaxonomy';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 export const fieldClass =
   'w-full rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus-glow hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-60';
@@ -242,6 +243,7 @@ export function ContentFormDialog({
 
         <Field id="cf-description" label="Description" error={errors.description}>
           <textarea id="cf-description" value={form.description} onChange={(e) => set('description')(e.target.value)} maxLength={500} rows={3} className={cn(fieldClass, 'resize-y')} />
+          <TranslateButton value={form.description} onChange={set('description')} maxLength={500} />
         </Field>
 
         {isGame && (

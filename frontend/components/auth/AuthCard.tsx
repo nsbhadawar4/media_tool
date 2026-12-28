@@ -72,4 +72,4 @@ export function StepIndicator({ current, total, label }: { current: number; tota
 
 /** Text link in the accent colour, with a visible keyboard focus ring. */
 export const authLinkClass =
-  'rounded font-medium text-accent transition hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
+  'rounded py-1 font-medium text-accent transition hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';

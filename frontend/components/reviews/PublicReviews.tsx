@@ -124,7 +124,7 @@ function RatingSummary({ stats }: { stats: PublicReviewStats }) {
                 {/* At least a sliver, so an empty row still reads as a bar. */}
                 <span className="block h-full rounded-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-700" style={{ width: `${Math.max(pct, 2)}%` }} />
               </span>
-              <span className="w-10 text-right font-medium tabular-nums text-foreground-soft">{pct}%</span>
+              <span className="w-12 text-right font-medium tabular-nums text-foreground-soft">{pct}%</span>
             </li>
           );
         })}

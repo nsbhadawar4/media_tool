@@ -242,9 +242,9 @@ export function ClassManager() {
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface/70 p-3 shadow-card sm:p-4 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput value={search} onChange={setSearch} placeholder="Search by class number, title or subject…" className="lg:max-w-sm" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Select aria-label="Filter classes" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} options={FILTERS} className="sm:w-44" />
-          <Select aria-label="Sort classes" value={sort} onChange={(e) => setSort(e.target.value as Sort)} options={SORTS} className="sm:w-44" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:w-[364px] lg:shrink-0">
+          <Select aria-label="Filter classes" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} options={FILTERS} />
+          <Select aria-label="Sort classes" value={sort} onChange={(e) => setSort(e.target.value as Sort)} options={SORTS} />
         </div>
       </div>
 
@@ -372,7 +372,7 @@ export function ClassManager() {
                   <StatusBadge cls={cls} />
                   <VisibilityBadge cls={cls} />
                 </div>
-                <dl className="grid grid-cols-4 gap-2 rounded-xl border border-border/70 bg-surface-elevated/40 p-2 text-center">
+                <dl className="grid grid-cols-2 gap-2 rounded-xl min-[400px]:grid-cols-4 border border-border/70 bg-surface-elevated/40 p-2 text-center">
                   {(
                     [
                       ['Subjects', cls.counts.subjects],

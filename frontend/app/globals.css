@@ -2944,6 +2944,10 @@ html:has(.mk-root) {
 :root .mk-home main :is(.text-\[10px\], .text-\[11px\], .text-xs) { font-size: 0.8125rem; line-height: 1.35; }
 :root .mk-home main .text-\[13px\] { font-size: 0.875rem; }
 :root .mk-home main .text-sm { font-size: 0.9375rem; }
+/* Below 16px iOS zooms the whole page in when a field is tapped. */
+@media (max-width: 767px) {
+  :root .mk-home main :is(input, select, textarea).text-sm { font-size: 16px; }
+}
 
 /* ---- Hero banner: full-width photos that slide on their own (components/marketing/HeroSlider) ---- */
 :root .mk-home .mk-hs {

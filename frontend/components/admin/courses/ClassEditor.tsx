@@ -13,6 +13,7 @@ import { useToast } from '@/lib/toast/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/utils/cn';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 const field =
   'w-full rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus-glow hover:border-border-strong';
@@ -267,6 +268,15 @@ export function ClassEditor({
               setDescription(e.target.value);
               touch();
             }}
+          />
+          <TranslateButton
+            value={description}
+            onChange={(text) => {
+              setDescription(text);
+              touch();
+            }}
+            maxLength={500}
+            disabled={busy}
           />
         </Field>
 

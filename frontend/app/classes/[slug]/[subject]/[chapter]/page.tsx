@@ -68,7 +68,7 @@ export default async function ClassChapterPage({ params }: Params) {
 
         <header className="kl-tone-0 kl-tint anim-rise rounded-[2rem] border-2 p-5 shadow-card sm:p-8">
           <div className="flex items-start gap-4">
-            <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl text-white shadow-card sm:h-20 sm:w-20">
+            <span aria-hidden className="kl-badge kl-float flex h-16 w-16 shrink-0 max-[359px]:hidden items-center justify-center rounded-3xl text-white shadow-card sm:h-20 sm:w-20">
               <BookOpen className="h-8 w-8 sm:h-10 sm:w-10" />
             </span>
             <div className="min-w-0">

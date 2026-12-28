@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ScheduleFields, scheduleToValue, valueToSchedule } from '@/components/admin/content/ScheduleFields';
 import { monthName } from '@/lib/content/academicCalendar';
 import { cn } from '@/utils/cn';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 /**
  * The course editor: a course (title, description, objectives) and its chapters → lessons →
@@ -389,6 +390,7 @@ export function CourseEditor({
           <div>
             <Label htmlFor="course-desc">Description</Label>
             <input id="course-desc" className={field} value={value.description} maxLength={500} onChange={(e) => onChange({ ...value, description: e.target.value })} />
+            <TranslateButton value={value.description} onChange={(description) => onChange({ ...value, description })} maxLength={500} />
           </div>
           <div className="lg:col-span-2">
             <LinesField id="course-objectives" label="Learning objectives" value={value.objectives} rows={2} onChange={(objectives) => onChange({ ...value, objectives })} />
@@ -416,7 +418,7 @@ export function CourseEditor({
           return (
             <li key={ch.key} className={cn('rounded-2xl border border-border bg-surface shadow-card transition-shadow', isOpen && 'shadow-lift')}>
               <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
-                <button type="button" onClick={() => toggle(ch.key)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+                <button type="button" onClick={() => toggle(ch.key)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 grow basis-full items-center gap-3 text-left sm:basis-0">
                   <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-sm font-bold text-accent">
                     {ci + 1}
                   </span>
@@ -480,6 +482,7 @@ export function CourseEditor({
                     <div>
                       <Label htmlFor={`${ch.key}-d`}>Description</Label>
                       <input id={`${ch.key}-d`} className={field} value={ch.description} maxLength={500} onChange={(e) => setChapter(ci, { description: e.target.value })} />
+                      <TranslateButton value={ch.description} onChange={(description) => setChapter(ci, { description })} maxLength={500} />
                     </div>
                     <div>
                       <Label htmlFor={`${ch.key}-df`}>Difficulty</Label>
@@ -504,6 +507,7 @@ export function CourseEditor({
                   <div>
                     <Label htmlFor={`${ch.key}-s`}>Chapter summary</Label>
                     <textarea id={`${ch.key}-s`} rows={2} className={cn(field, 'resize-y')} value={ch.summary} maxLength={1500} onChange={(e) => setChapter(ci, { summary: e.target.value })} placeholder="What learners should remember from this chapter." />
+                    <TranslateButton value={ch.summary} onChange={(summary) => setChapter(ci, { summary })} maxLength={1500} />
                   </div>
 
                   <div className="space-y-2">
@@ -516,7 +520,7 @@ export function CourseEditor({
                       return (
                         <div key={l.key} className="rounded-xl border border-border bg-surface-elevated/60">
                           <div className="flex flex-wrap items-center gap-1 p-2.5">
-                            <button type="button" onClick={() => setOpenLesson(lessonOpen ? null : l.key)} aria-expanded={lessonOpen} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left">
+                            <button type="button" onClick={() => setOpenLesson(lessonOpen ? null : l.key)} aria-expanded={lessonOpen} className="flex min-h-10 min-w-0 grow basis-full sm:basis-0 items-center gap-2 text-left">
                               <span className="text-xs font-bold tabular-nums text-muted">{li + 1}.</span>
                               <span className="truncate text-sm font-medium text-foreground">{l.title || 'Untitled lesson'}</span>
                               <span className="shrink-0 text-xs text-subtle">· {l.questions.length} Q</span>

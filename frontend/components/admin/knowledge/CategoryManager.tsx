@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/utils/cn';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Something went wrong');
 
@@ -79,7 +80,7 @@ export function CategoryManager() {
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/knowledge" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
+      <Link href="/admin/knowledge" className="inline-flex min-h-8 items-center gap-1.5 text-sm text-muted hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> All articles
       </Link>
       <PageHeader icon={FolderTree} eyebrow="Knowledge Hub" title="Categories" description="Group articles into sections. Switching a category off hides all of its articles from visitors at once." />
@@ -119,6 +120,7 @@ export function CategoryManager() {
                     >
                       <Input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} maxLength={60} aria-label="Category name" autoFocus />
                       <Textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} maxLength={300} rows={2} aria-label="Category description" placeholder="Description (optional)" />
+                      <TranslateButton value={editing.description} onChange={(description) => setEditing((now) => now && { ...now, description })} maxLength={300} />
                       <div className="flex justify-end gap-2">
                         <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
                           <X className="h-4 w-4" /> Cancel
@@ -129,7 +131,7 @@ export function CategoryManager() {
                       </div>
                     </form>
                   ) : (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                           {c.name}
@@ -186,6 +188,7 @@ export function CategoryManager() {
               <div>
                 <Label htmlFor="kc-desc">Description</Label>
                 <Textarea id="kc-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} rows={3} placeholder="Shown at the top of the category on /knowledge" />
+                <TranslateButton value={description} onChange={setDescription} maxLength={300} />
               </div>
               <Button type="submit" className="w-full" isLoading={create.isPending} disabled={!name.trim()}>
                 Create category
@@ -193,8 +196,8 @@ export function CategoryManager() {
             </div>
           </form>
           {list.length > 0 && (
-            <Button variant="secondary" className="w-full" onClick={() => suggested.mutate()} isLoading={suggested.isPending}>
-              <Sparkles className="h-4 w-4" /> Add missing suggested categories
+            <Button variant="secondary" className="h-auto! min-h-10 w-full whitespace-normal! py-2" onClick={() => suggested.mutate()} isLoading={suggested.isPending}>
+              <Sparkles className="h-4 w-4" /> Add suggested categories
             </Button>
           )}
         </div>

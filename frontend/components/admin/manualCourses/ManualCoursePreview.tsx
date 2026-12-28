@@ -40,7 +40,7 @@ export function ManualCoursePreview({ id }: { id: string }) {
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-card">
         <Link
           href={c.deletedAt ? '/admin/manual-courses/trash' : `/admin/manual-courses/${c.id}/edit`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground"
+          className="inline-flex min-h-8 items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           {c.deletedAt ? 'Back to Trash' : 'Back to editor'}

@@ -21,6 +21,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/utils/cn';
 import { ManualContentEditor } from './ManualContentEditor';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 export const manualCourseKey = (id: string) => [...MANUAL_COURSES_KEY, 'course', id] as const;
 
@@ -283,7 +284,7 @@ function BuilderForm({ initial }: { initial: ManualCourse | null }) {
 
   return (
     <div className="space-y-6 pb-6">
-      <Link href="/admin/manual-courses" onClick={back} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground">
+      <Link href="/admin/manual-courses" onClick={back} className="inline-flex min-h-8 items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground">
         <ArrowLeft aria-hidden className="h-4 w-4" />
         Manual Courses
       </Link>
@@ -398,6 +399,7 @@ function BuilderForm({ initial }: { initial: ManualCourse | null }) {
                   placeholder="What learners will get from this course"
                   onChange={(e) => set('description', e.target.value)}
                 />
+                <TranslateButton value={draft.description} onChange={(description) => set('description', description)} maxLength={2000} />
               </div>
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated px-4 py-3">
                 <div>

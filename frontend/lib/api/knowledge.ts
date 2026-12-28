@@ -301,6 +301,8 @@ export const knowledgeApi = {
     api.post<GeneratedDescription>('/api/admin/knowledge/description', { title, images: images.map((p) => ({ alt: p.alt, sourceUrl: p.credit?.sourceUrl ?? '' })) }),
   /** The description in Hindi, by AI; nothing is saved. */
   translateDescription: (content: KnowledgeBlock[]) => api.post<TranslatedDescription>('/api/admin/knowledge/translation', { content }),
+  /** Any other description of the admin panel, in Hindi or English; nothing is saved. */
+  translateText: (text: string, to: 'hi' | 'en') => api.post<{ text: string; differences: string[] }>('/api/admin/translation', { text, to }),
   /** Visitors: a published article's description in Hindi, translated and kept by the server the first time. */
   readInHindi: (slug: string) => api.post<{ content: KnowledgeBlock[] }>(`/api/content/knowledge/articles/${encodeURIComponent(slug)}/hindi`),
   /** Read from the title's own source and the description; nothing is saved. */

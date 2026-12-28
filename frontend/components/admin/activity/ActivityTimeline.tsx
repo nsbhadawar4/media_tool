@@ -21,9 +21,9 @@ export function ClientLine({ entry, className }: { entry: AdminActivityEntry; cl
   if (!parts.length && !entry.ipMasked) return null;
   const DeviceIcon = (entry.device && DEVICE_ICON[entry.device as keyof typeof DEVICE_ICON]) || Globe;
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1 text-[11px] text-subtle', className)}>
+    <span className={cn('inline-flex min-w-0 max-w-full items-center gap-1 text-[11px] text-subtle', className)}>
       <DeviceIcon className="h-3 w-3 shrink-0" aria-hidden />
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         {parts.join(' · ')}
         {entry.ipMasked && (
           <>

@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/IconButton';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { cn } from '@/utils/cn';
+import { TranslateButton } from '@/components/admin/TranslateButton';
 
 export interface ContentEditorProps {
   chapters: ManualChapter[];
@@ -270,6 +271,7 @@ function ChapterCard(p: ChapterCardProps) {
               placeholder="What this chapter covers"
               onChange={(e) => update({ ...chapter, description: e.target.value })}
             />
+            <TranslateButton value={chapter.description} onChange={(description) => update({ ...chapter, description })} maxLength={1000} />
           </Field>
 
           <div className="space-y-2.5">
@@ -423,6 +425,7 @@ function LessonCard(p: LessonCardProps) {
               placeholder="One line about this lesson"
               onChange={(e) => updateLesson({ ...lesson, description: e.target.value })}
             />
+            <TranslateButton value={lesson.description} onChange={(description) => updateLesson({ ...lesson, description })} maxLength={1000} />
           </Field>
           <Field label="Lesson content" id={`${at}.content`} hint="What learners read. Line breaks are kept.">
             <Textarea

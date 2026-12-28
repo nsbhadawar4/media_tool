@@ -238,7 +238,7 @@ function PageRow({ page, updating, disabled, onChange }: { page: ManagedPage; up
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 lg:contents">
+      <div className="flex items-center justify-between gap-3 max-[359px]:flex-wrap lg:contents">
         <span className={cn('inline-flex items-center gap-2 text-[13px] font-semibold', page.enabled ? 'text-success' : 'text-muted')}>
           <span aria-hidden className={cn('h-2 w-2 rounded-full', page.enabled ? 'bg-success' : 'border border-muted')} />
           {page.enabled ? 'Visible' : 'Hidden'}

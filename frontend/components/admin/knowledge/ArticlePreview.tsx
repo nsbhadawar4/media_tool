@@ -18,7 +18,7 @@ export function ArticlePreview({ id }: { id: string }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/admin/knowledge" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
+        <Link href="/admin/knowledge" className="inline-flex min-h-8 items-center gap-1.5 text-sm text-muted hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Knowledge Articles
         </Link>
         <Link href={`/admin/knowledge/${a.id}/edit`} className="btn-primary inline-flex h-10 items-center gap-2 self-start rounded-xl px-4 text-sm font-semibold text-accent-foreground">
