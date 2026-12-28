@@ -1,7 +1,17 @@
 # media_tool
 
-A private, multi-user media manager for photos, videos and documents. Every account gets
-its own library; an administrator manages accounts but can never see anyone's files.
+A learning platform with a private media library. It has classes and courses, a Knowledge Hub,
+learning games, and storage for each adult's photos, videos and documents. An administrator manages
+the content, pages and accounts, but can never open anyone's files.
+
+| Area | What it offers | Details |
+|---|---|---|
+| Classes and courses | Class → subject → chapter → lesson, with quizzes and saved progress; AI-generated or hand-written | [§12](#12-courseclass-management) |
+| Knowledge Hub | Articles with pictures, dates, places and a Hindi/English switch | [§13](#13-knowledge-hub) |
+| Games | Kid Games by class and subject, plus Water Race, Memory Match, Reaction Test, Target Click, Number Puzzle, Snake and Ludo (online rooms too) | [§16](#16-online-ludo-server) |
+| Media library (18+) | Folders, photos, videos, documents and Trash | [§3](#3-where-data-is-stored), [§9](#9-trash-and-data-safety) |
+| Page access | What each signed-in user can open, by age and by the administrator's switches | [§14](#14-page-access-and-age) |
+| Admin panel | Users, content, pages, reviews, activity, archive, trash, appearance | [§12](#12-courseclass-management)–[§15](#15-translate-button-in-the-admin-panel) |
 
 | | |
 |---|---|
@@ -9,10 +19,13 @@ its own library; an administrator manages accounts but can never see anyone's fi
 | Backend | Node.js, Express 4, TypeScript, Mongoose, zod |
 | Database | MongoDB (Atlas, your own server, or a built-in local one) |
 | File storage | Pluggable: `local` disk, `gridfs`, Cloudflare `r2`, or Amazon `s3` |
-| Auth | JWT in an HTTP-only cookie, bcrypt passwords, 4-digit email OTP for password reset |
+| Auth | JWT in an HTTP-only cookie, bcrypt passwords; email, Google or mobile-number sign-up; 4-digit OTP for password reset |
+| Realtime | Socket.IO server for online Ludo (`realtime/`), a separate Node process |
+| AI (optional) | Anthropic, OpenAI or Gemini, for course generation, article descriptions and translation |
 
-More detail lives in [`backend/README.md`](backend/README.md) (full API reference) and
-[`DEPLOYMENT.md`](DEPLOYMENT.md) (Vercel, R2, GridFS, email setup).
+More detail lives in [`backend/README.md`](backend/README.md) (media library API),
+[`realtime/README.md`](realtime/README.md) (Ludo server) and [`DEPLOYMENT.md`](DEPLOYMENT.md)
+(Vercel, R2, GridFS, email setup).
 
 ---
 
@@ -21,26 +34,33 @@ More detail lives in [`backend/README.md`](backend/README.md) (full API referenc
 Requires Node.js 20.9+.
 
 ```bash
-npm install                      # installs frontend + backend (npm workspaces)
+npm install                      # installs every workspace
 
 cp backend/.env.example backend/.env             # then fill it in, see section 7
 cp frontend/.env.local.example frontend/.env.local
 
 npm run create-admin -- you@example.com --prompt   # optional: first admin (asks for the password, hidden)
-npm run dev                      
+npm run dev                      # backend :5000, frontend :3000, realtime :4001
 ```
 
-Open `http://localhost:3000`, sign up, and you land on your dashboard.
+Open `http://localhost:3000`, sign up (name, email, age, password), choose a plan, and you land on
+your dashboard.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Backend and frontend together (`dev:backend` / `dev:frontend` for one) |
+| `npm run dev` | Backend, frontend and realtime together (`dev:backend` / `dev:frontend` / `dev:realtime` for one) |
 | `npm run build` | Builds the backend, then the frontend |
-| `npm run typecheck` | Typechecks both |
-| `npm test` | Backend test suite plus frontend tests |
+| `npm run typecheck` | Builds the backend, then typechecks backend and frontend |
+| `npm run lint` | Lints the frontend |
+| `npm test` | Backend and frontend tests (`test:backend` / `test:frontend` for one) |
+| `npm run test:realtime` | Realtime Ludo server tests |
 | `npm run smoke` | End-to-end check of the Vercel-shaped build (run `npm run build` first) |
 | `npm run create-admin` | Creates or updates an administrator (safe to re-run) |
 | `npm run migrate-storage` | Copies files between storage providers (dry-run by default) |
+
+Server-rendered public pages (home, classes, Knowledge Hub) run the **built** backend in
+`backend/dist`, not its TypeScript source. After changing backend code, run `npm run build:backend`
+and restart `npm run dev`, or those pages keep the old behaviour.
 
 ---
 
@@ -56,8 +76,9 @@ Browser ──► Next.js frontend ──► /api/* ──► Express API ──
 - **Production (Vercel):** one project, one domain. The Express app is mounted inside a Next.js
   Route Handler (`frontend/app/api/[...path]/route.ts`), so there is one implementation of the
   API for both modes, no CORS, and first-party cookies.
-- **Request path:** `helmet → CORS → rate limit → body parsing → cookies → Mongo-operator
-  sanitizer → route → requireAuth → zod validation → controller → error handler`.
+- **Request path:** general middleware (helmet, CORS, body parsing, cookies, Mongo-operator
+  sanitizer) → cross-site request guard → rate limit → route → `requireAuth` → `requirePage` (page
+  access, [§14](#14-page-access-and-age)) → zod validation → controller → error handler.
 - **Response format:** `{ success: true, data, meta? }` or
   `{ success: false, error: { message, details? } }`.
 
@@ -72,15 +93,21 @@ Browser ──► Next.js frontend ──► /api/* ──► Express API ──
 4. The frontend (`proxy.ts`) only checks that the cookie *exists*, to avoid a flash of
    protected UI. The real check is `GET /api/auth/me`. If the backend is merely unreachable the
    user sees a retry screen, not a sign-out.
-5. **Forgot password:** email a 4-digit code (hashed, expiring, attempt-limited, resend
+5. **Ways to sign up:** email and password, *Continue with Google* (needs `GOOGLE_CLIENT_ID`), or a
+   mobile number confirmed by a 4-digit code. Texts have only a `mock` provider so far, so mobile
+   signup is unavailable in production until a real one is added in `backend/src/services/sms/`.
+6. **Setup:** a new account chooses a plan at `/onboarding`. An account with no stored age (Google
+   sign-ups, older accounts) is asked for it there once. Administrators skip this.
+7. **Signing out** also revokes the session on the server (`revokedsessions`), so a copied cookie
+   stops working. Administrators sign in at `/admin/login`.
+8. **Forgot password:** email a 4-digit code (hashed, expiring, attempt-limited, resend
    cooldown) → `verify-otp` returns a short-lived reset token → `reset-password` requires that
    token, never the OTP → the user is signed back in.
 
 ### Data isolation
 
-Every folder and media query is filtered by `ownerId`. Admin endpoints only list, activate,
-deactivate and delete *accounts* and show aggregate statistics; they never touch another
-user's files. Covered by `backend/tests/userIsolation.test.ts`.
+Every folder and media query is filtered by `ownerId`. Admin endpoints manage accounts, site
+content and the activity log; they never open another user's files. Covered by `backend/tests/userIsolation.test.ts`.
 
 ---
 
@@ -95,6 +122,11 @@ user's files. Covered by `backend/tests/userIsolation.test.ts`.
 | Thumbnails | Same provider, `thumbnails/` prefix | 480 px WebP | `/api/media/:id/thumb` |
 | File details (name, size, type, folder) | MongoDB `media` | document | `/api/media` |
 | Folders | MongoDB `folders` | document | `/api/folders` |
+| Age | MongoDB `users.age` | number, never sent to the browser | only `minor` / `adult` leaves the server |
+| Classes, subjects, games, sections | MongoDB `contentitems` | document | `/api/content/catalog` |
+| Courses and learner progress | MongoDB `courses`, `manualcourses`, `courseprogresses` | document | `/api/content/classes/...`, `/api/progress` |
+| Knowledge Hub | MongoDB `knowledgearticles`, `knowledgecategories` | document | `/api/content/knowledge` |
+| Class and article pictures | The storage provider, `content/images/` | WebP | `/api/content/images/:name` (public) |
 | Audit log | MongoDB `activitylogs` | document | `/api/activity` |
 | Password-reset OTP | MongoDB `users` | hash + expiry only | email delivers the code |
 | Session | Browser cookie `mt_session` | signed JWT | sent automatically |
@@ -125,7 +157,7 @@ The folder segment is the folder's database id, not its name, so renaming or mov
 never moves a file. Changing `STORAGE_PROVIDER` does **not** move existing files; use
 `npm run migrate-storage` (opt-in, dry-run by default, deletes nothing).
 
-Files are never served from a public bucket URL. Every `<img>`, `<video>` and download link
+Users' files are never served from a public bucket URL. Every `<img>`, `<video>` and download link
 points at the API, carrying a short-lived token scoped to that one file; ownership is checked
 before the file is streamed or the (expiring) presigned redirect is issued.
 
@@ -140,7 +172,9 @@ before the file is streamed or the (expiring) presigned redirect is issued.
 | Files per upload request | `MAX_FILES_PER_UPLOAD`, default **25** (the UI sends one request per file regardless). |
 | Serverless + `local`/`gridfs` | Bytes pass through the function, so the effective cap is about **4.4 MB per file**. Use `r2` or `s3` on Vercel. |
 | Max number of users | **No cap in the code**; signup is open. Practical limit is your database and storage plan. Signup is throttled to 10 per IP per hour. |
-| Request rate | API: 300 requests/min per IP. Login/password change: 10 per 15 min. OTP endpoints are limited separately. |
+| Request rate | API: 300 requests/min per IP. Login/password change: 10 failed attempts per 15 min per IP, and 20 failed sign-ins per account. OTP, contact form, reviews and Hindi translation for readers are limited separately. |
+| Password | At least 3 characters (`strongPassword` in `authValidators.ts`). Raise this before opening the site widely. |
+| Age | A whole number from 1 to 120, required to sign up by email or mobile. |
 | Session length | 7 days by default. |
 | Allowed file types | Checked by extension, mimetype and content (see `backend/src/config/constants.ts`). |
 
@@ -162,14 +196,22 @@ already computes "storage used", so the aggregation exists.
 
 ## 5. Database schema
 
+The main collections in full, then the others in short. The models in `backend/src/models/` are
+the reference.
+
 ### `users`
 
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | String (≤120) | Display name |
-| `email` | String, unique, lowercase | Sign-in address |
+| `email` | String or null, unique, lowercase | Sign-in address; mobile accounts may have none |
 | `passwordHash` | String, never selected by default | bcrypt (12 rounds) |
-| `mobile` | String or null | Optional |
+| `mobile` | String or null | Optional contact number |
+| `phoneE164`, `phoneVerifiedAt` | String, Date | Verified number of a mobile account |
+| `googleId`, `authProvider` | String, `email`/`mobile`/`google` | How the account was created |
+| `age`, `ageRecordedAt` | Number, Date | Age as entered and when; never returned by the API |
+| `onboardingRequired`, `onboardingCompletedAt` | Boolean, Date | Whether a plan is still to be chosen |
+| `plan`, `subscriptionStatus`, ... | `free`/`pro`/`premium`, ... | Chosen plan and its state |
 | `avatarUrl` | String or null | Profile photo as a data URL |
 | `role` | `user` or `admin` | Admins are created only from the CLI |
 | `isActive` | Boolean | `false` blocks sign-in immediately |
@@ -214,30 +256,56 @@ already computes "storage used", so the aggregation exists.
 
 | Field | Meaning |
 |---|---|
-| `action` | `signup`, `login`, `login_failed`, `logout`, `profile_updated`, `avatar_updated`, `password_*`, `folder_*`, `media_*`, `user_*` |
+| `action` | `signup`, `login`, `login_failed`, `otp_*`, `password_*`, `folder_*`, `media_*`, `user_*`, `review_*`, `content_*`, `course_*`, `manual_course_*`, `knowledge_*`, `page_*`, ... (full list: `ACTIVITY_ACTIONS` in `constants.ts`) |
 | `targetType`, `targetId`, `targetName`, `message` | What it happened to |
 | `performedBy`, `performedByEmail` | Who did it |
 | `ip`, `userAgent`, `metadata` | Context |
+
+### Other collections
+
+| Model | Holds |
+|---|---|
+| `ContentItem` | The catalog: classes, subjects, class–subject links, games, Kid Games, home-page sections, dashboard blocks, menu links |
+| `Course` | One chapter: lessons, questions, activities, quiz, academic year and month |
+| `ManualCourse` | A hand-written course: draft chapters and lessons, plus the published copy (`live`) |
+| `CourseGenerationJob` | An AI course generation in progress, so it can be resumed |
+| `CourseProgress` | A learner's lessons, position and quiz results per chapter |
+| `KidGameRecord`, `KidGameProfile` | Scores per game; XP, streaks and achievements per learner |
+| `KnowledgeArticle`, `KnowledgeCategory` | Articles (`content` original, `contentHi` Hindi) and their categories |
+| `PageConfig` | Whether each user page is switched on, and its audience |
+| `Review` | A user's rating and text, with its moderation state |
+| `SiteSetting` | Theme settings, and the Knowledge Hub page heading and intro |
+| `RevokedSession`, `PendingPhoneSignup`, `PhoneSendQuota` | Short-lived sign-in data; expires by itself |
 
 ---
 
 ## 6. API summary
 
-All routes are under `/api` and need the session cookie unless noted. Full request and
-response details are in [`backend/README.md`](backend/README.md).
+All routes are under `/api` and need the session cookie unless noted. Endpoints of a page closed to
+the caller answer 403 ([§14](#14-page-access-and-age)). Request and response details of the media
+library are in [`backend/README.md`](backend/README.md); for the rest, see `backend/src/routes/`.
 
 | Group | Endpoints |
 |---|---|
-| Auth (no login needed) | `POST /auth/signup`, `/auth/login`, `/auth/forgot-password`, `/auth/verify-otp`, `/auth/reset-password` |
-| Auth (login needed) | `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/me/avatar`, `DELETE /auth/me/avatar`, `POST /auth/change-password` |
+| Auth (no login needed) | `POST /auth/signup`, `/auth/login`, `/auth/admin/login`, `/auth/google`, `/auth/signup/mobile` (+ `/resend`, `/verify`), `/auth/login/mobile`, `/auth/forgot-password`, `/auth/verify-otp`, `/auth/reset-password` |
+| Auth (login needed) | `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/me/avatar`, `DELETE /auth/me/avatar`, `POST /auth/change-password`, `POST /auth/onboarding` (plan), `POST /auth/age` (once, when none is stored) |
+| Page access | `GET /pages/access` (pages closed to the caller, and where to go instead) |
 | Folders | `GET /folders`, `GET /folders/:id`, `POST /folders`, `PATCH /folders/:id`, `DELETE /folders/:id`, `POST /folders/:id/restore` |
 | Media | `GET /media`, `GET /media/:id`, `POST /media/upload`, `POST /media/presign`, `POST /media/commit`, `POST /media/:id/thumbnail`, `PATCH /media/:id`, `POST /media/:id/move`, `DELETE /media/:id`, `POST /media/:id/restore`, `POST /media/bulk/delete`, `POST /media/bulk/move` |
 | Media bytes (cookie or signed `?token=`) | `GET /media/:id/raw`, `/media/:id/thumb`, `/media/:id/download` |
-| Trash | `GET /trash`, `GET /trash/:id/deletion-preview`, `POST /trash/:id/restore`, `DELETE /trash/:id/permanent` (needs `{"confirm":"DELETE PERMANENTLY"}`) |
-| Dashboard / Activity / Search | `GET /dashboard/stats`, `GET /dashboard/recent`, `GET /activity`, `GET /search?q=` |
-| Admin (admin role only) | `GET /admin/stats`, `GET /admin/users`, `GET /admin/users/:id`, `PATCH /admin/users/:id/status`, `DELETE /admin/users/:id` |
-| Classes (admin role only) | `GET /admin/classes`, `GET /admin/classes/:level`, `POST /admin/classes`, `PATCH /admin/classes/:level`, `PATCH /admin/classes/:level/visibility`, `PATCH /admin/classes/:level/order`, `DELETE /admin/classes/:level` (archive), `POST /admin/classes/:level/restore`, `POST /admin/classes/images` — see [§12](#12-courseclass-management) |
-| Content (no login needed) | `GET /content/catalog`, `GET /content/images/:name` |
+| Trash | `GET /trash`, `GET /trash/:id/deletion-preview`, `POST /trash/:id/restore`, `DELETE /trash/:id/permanent`, `DELETE /trash/permanent` (up to 200 `ids`); both need `{"confirm":"DELETE PERMANENTLY"}` |
+| Dashboard / Activity / Search | `GET /dashboard/stats`, `GET /dashboard/recent`, `GET /dashboard/storage`, `GET /activity`, `GET /search?q=` |
+| Learning | `GET /progress/classes`, `/progress/overview`, `/progress/continue`, `/progress/classes/:slug`, `POST /progress/lessons`, `POST /progress/quiz`, `GET /kid-games/progress`, `POST /kid-games/results`, `PUT /kid-games/settings` |
+| Reviews | `GET /reviews/public` (no login), `GET /reviews/me`, `POST /reviews`, `PUT /reviews/me` |
+| Admin: accounts (admin role only) | `GET /admin/stats`, `GET /admin/activity`, `GET /admin/users`, `/admin/users/stats`, `/admin/users/:id`, `/admin/users/:id/activity`, `PATCH /admin/users/:id/status`, `PATCH /admin/users/:id/subscription`, `DELETE /admin/users/:id` |
+| Admin: site | `GET /admin/pages`, `PATCH /admin/pages/:pageKey`, `GET`/`PATCH /admin/settings/appearance`, `/admin/reviews/*`, `/admin/content/*` |
+| Admin: courses | `/admin/courses/*` (editor, publishing, AI generation), `/admin/manual-courses/*` |
+| Admin: Knowledge Hub | `/admin/knowledge/*` (articles, categories, pictures, places, AI description, dates, Hindi) |
+| Admin: translation | `POST /admin/translation` `{ text, to: "hi" \| "en" }`, see [§15](#15-translate-button-in-the-admin-panel) |
+| Admin: archive and trash | `/admin/archive/*`, `/admin/trash/*`, `GET /admin/lifecycle/summary` |
+| Admin: classes | `GET /admin/classes`, `GET /admin/classes/:level`, `POST /admin/classes`, `PATCH /admin/classes/:level`, `PATCH /admin/classes/:level/visibility`, `PATCH /admin/classes/:level/order`, `DELETE /admin/classes/:level` (archive), `POST /admin/classes/:level/restore`, `POST /admin/classes/:level/duplicate`, `POST /admin/classes/images` — see [§12](#12-courseclass-management) |
+| Content (no login needed) | `GET /content/catalog`, `GET /content/images/:name`, `GET /content/classes/:slug/...` (curriculum, schedule, subjects, chapters, manual courses), `GET /content/knowledge`, `GET /content/knowledge/articles/:slug`, `POST /content/knowledge/articles/:slug/hindi` |
+| Contact form (no login needed) | `POST /enquiries` |
 | Health | `GET /api/health` |
 
 ### How an upload travels
@@ -266,12 +334,19 @@ Everything is documented inline in `backend/.env.example`. The ones that matter:
 | `STORAGE_PROVIDER` | `local`, `gridfs`, `r2`, `s3` (+ the matching `R2_*` / `S3_*` credentials) |
 | `MAX_FILE_SIZE_MB`, `MAX_FILES_PER_UPLOAD` | Upload limits |
 | `EMAIL_PROVIDER` | `console` (prints the OTP to the log), `smtp`, or `resend`, plus `EMAIL_FROM` and the provider's credentials |
+| `GOOGLE_CLIENT_ID` | Turns on *Continue with Google* |
+| `SMS_PROVIDER` | Only `mock` so far; mobile signup is refused in production with it |
+| `SUPPORT_EMAIL` | Where the contact form is delivered (default: the `EMAIL_FROM` address) |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | `anthropic`, `openai` or `gemini`. Unset: courses come from the offline template generator, and AI descriptions and new translations are unavailable |
+| `AI_FALLBACK_MODEL` | Models to use for the Knowledge Hub while `AI_MODEL` is slow or overloaded |
+| `IMAGE_SEARCH_CONTACT` | Public contact sent to Wikimedia for a higher picture-search limit |
 | `JWT_EXPIRES_IN`, `COOKIE_*` | Session lifetime and cookie settings |
 | `TRUST_PROXY` | Number of proxies in front of the app; decides which IP the rate limiters count |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Optional defaults for `npm run create-admin` (a bcrypt hash; plaintext `ADMIN_PASSWORD` is not read) |
 
 Frontend (`frontend/.env.local`): `NEXT_PUBLIC_API_URL` (e.g. `http://localhost:5000/api`) and
-`NEXT_PUBLIC_SESSION_COOKIE_NAME` (must match the backend's `COOKIE_NAME`).
+`NEXT_PUBLIC_SESSION_COOKIE_NAME` (must match the backend's `COOKIE_NAME`). Production also needs
+`NEXT_PUBLIC_REALTIME_URL` for online Ludo. The Ludo server has its own `realtime/.env.example`.
 
 Never commit `.env`.
 
@@ -288,29 +363,39 @@ the account and signs out its other sessions, after you type the email to confir
 media_tool/
 ├── package.json            # npm workspaces root
 ├── frontend/
-│   ├── app/                # pages: login, signup, forgot-password, dashboard, folders, media,
-│   │                       #   documents, trash, activity, profile, settings, admin/*
+│   ├── app/                # public pages: home, classes, knowledge, contact, login, signup, ...
+│   ├── app/(protected)/    # signed-in pages: dashboard, courses, games, kid-games, folders, media, ...
+│   ├── app/admin/          # admin panel (its own sign-in page)
 │   ├── app/api/[...path]/  # mounts the Express app on Vercel
-│   ├── components/         # admin shell, auth, folders, media, modals, profile, ui
-│   ├── lib/                # api clients, auth, upload queue, theme, toast, server bridge
+│   ├── components/         # admin, auth, courses, games, kid-games, knowledge, marketing, media, ui, ...
+│   ├── lib/                # api clients, auth, content, upload queue, theme, toast, server bridge
+│   ├── tests/              # frontend tests
 │   ├── hooks/, types/, utils/
 │   └── proxy.ts            # cookie-presence redirect
 ├── backend/
 │   ├── src/
 │   │   ├── config/         # env validation, db connection, constants
-│   │   ├── models/         # User, Folder, Media, ActivityLog
+│   │   ├── content/        # catalog seed, registry of user pages (userPages.ts)
+│   │   ├── models/         # Mongoose models (section 5)
 │   │   ├── routes/ controllers/ validators/ middleware/
-│   │   ├── services/       # storage/, email/, media, folder, token, password reset, thumbnails
+│   │   ├── services/       # storage/, email/, sms/, curriculum/ (AI courses), knowledge/, media, ...
+│   │   ├── utils/          # audience.ts (age rules), responses, errors, cookies, ...
 │   │   └── scripts/        # create-admin, migrate-storage, generate-thumbnails, ...
-│   ├── tests/              # trash safety, user isolation, uploads, storage providers, auth, email
+│   ├── tests/              # backend tests
 │   └── uploads/            # local provider's files (dev only, gitignored)
+├── realtime/               # Socket.IO server for online Ludo
+├── packages/ludo-core/     # Ludo rules shared by the browser and the realtime server
+├── render.yaml             # Render setup for realtime/
 ├── DEPLOYMENT.md
-└── scripts/dev.mjs         # runs both servers with prefixed logs
+└── scripts/dev.mjs         # runs the three servers with prefixed logs
 ```
 
 ---
 
 ## 9. Trash and data safety
+
+This section is about users' files. Site content has its own Archive and Trash
+([§12](#12-courseclass-management)).
 
 - **Deleting is soft.** It sets `isDeleted` and `deletedAt`; no bytes are removed. Items sit in
   Trash until someone permanently deletes them. There is no automatic purge.
@@ -337,8 +422,11 @@ media_tool/
 - Passwords are bcrypt-hashed; hashes and OTP data are never selected or returned by default.
 - HTTP-only session cookie; `Secure` defaults to on in production and on Vercel.
 - Rate limits on the whole API, and stricter ones on login, signup, OTP and password change.
-  The counters are in memory, so on serverless the effective limit scales with the number of
-  instances (see "Known limitations" in `DEPLOYMENT.md`).
+  Sign-in, signup, OTP, contact-form and reader-translation counters are kept in MongoDB, shared by
+  every server instance. The general API and review limits are counted per instance.
+- State-changing requests from another site are refused (`backend/src/middleware/originGuard.ts`).
+- Page access is decided on the server from the stored account, never from anything the browser
+  sends ([§14](#14-page-access-and-age)).
 - Uploads are validated by extension, mimetype and content; request bodies, params and queries
   go through zod; Mongo operator keys (`$gt`, dotted paths) are stripped.
 - Per-file signed tokens and ownership checks guard every media byte.
@@ -363,16 +451,16 @@ media_tool/
   first, then re-encoded by the server.
 - **Frontend and backend are decoupled:** the frontend never holds the JWT secret.
 
-1. This is setup for ludo runtime management.
-https://dashboard.render.com
-https://media-tool-realtime.onrender.com/health
-
+- **Responsive:** pages are laid out for 320 px phones up to 1920 px desktops, with no sideways page
+  scroll.
+- **No shadows on hover:** hover states use borders and flat fills. `frontend/tests/hoverShadow.test.ts`
+  fails if a hover shadow is added.
 
 ---
 
 ## 12. Course/Class Management
 
-Classes (Class 1–5, and any an administrator adds) live in **one place**: the content catalog
+Classes (Class 1–5, and any an administrator adds, up to Class 12) live in **one place**: the content catalog
 in MongoDB (`contentitems`). There is no separate class collection and no hard-coded class
 list on any page. Classes 1–5 are seeded into it on first start and edited there like any other.
 
@@ -387,15 +475,30 @@ list on any page. Classes 1–5 are seeded into it on first start and edited the
 - **Admin → Manage Courses** (`/admin/courses`, in the admin sidebar): every class, including
   hidden and archived ones, with search, filters and sorting. *Add Class* / *Edit*
   (`/admin/courses/new`, `/admin/courses/N`) edit the class, its image, its subjects (add,
-  rename, reorder, hide, remove), visibility and display order in one save. *Hide* / *Show* and
-  *Delete* are confirmed first; delete **archives** (soft delete) and *Restore* brings a class back
-  with its subjects. The class number is fixed after creation, because games, subject links and
+  rename, reorder, hide, remove), visibility and display order in one save. *Hide*,
+  *Archive* and *Delete* never erase anything: archived classes go to **Archive**, deleted ones to
+  **Trash / Deleted**, and both can be restored with their subjects. The class number is fixed after creation, because games, subject links and
   every learner's progress are tied to it. The admin dashboard shows a live Courses summary.
 - **Public** (signed out): the landing page's *Learn by Class* section lists the visible classes
   from the catalog (`GET /api/content/catalog`); each card opens `/classes/class-N` (picture,
-  descriptions, subjects, game counts), whose button leads on to sign-in.
-- **Users** (signed in): the dashboard's *My Classes* and the Kid Games hub list the same visible
-  classes with the learner's own progress; a card opens `/kid-games/class-N`.
+  descriptions, subjects) and leads on to its subjects, chapters and lessons, readable without
+  signing in. Its games need sign-in.
+- **Users** (signed in): the dashboard's *My Classes* and `/courses` open the class's course pages,
+  with the learner's own progress. The Kid Games hub opens the class's games (`/kid-games/class-N`).
+
+**Course content**
+
+| Kind | Where in Admin | Notes |
+|---|---|---|
+| AI Course Generator | Manage Courses → generate | Writes an outline, then chapter by chapter; a paused generation resumes from the same chapter. Saved as drafts until published. Without an AI key it uses templates, labelled as such. |
+| Course editor | Manage Courses → class → subject | Chapters, lessons, questions, quiz, and the academic year and month a chapter belongs to |
+| Manual Courses | Manual Courses | Written by hand; edits stay a draft until published, then replace the live copy |
+| Lesson courses | Website & content → Lesson courses | Stand-alone lessons |
+
+**Archive and Trash**: classes, subjects, courses, chapters, games, sections and Knowledge Hub
+articles can be archived or deleted, and restored from `/admin/archive` or `/admin/trash`. Only
+*Forever Delete* in Trash erases, after typing `DELETE`; built-in entries can't be erased. Manual
+Courses have their own trash inside Manual Courses.
 
 **Rules**
 
@@ -415,3 +518,92 @@ list on any page. Classes 1–5 are seeded into it on first start and edited the
 `frontend/components/admin/courses/`, `frontend/app/admin/(dashboard)/courses/`,
 `frontend/app/classes/[slug]/`, `frontend/lib/content/catalog.ts`. Tests:
 `backend/tests/classManagement.test.ts`, `frontend/tests/catalogResolve.test.ts`.
+
+---
+
+## 13. Knowledge Hub
+
+Articles on historical and general topics, at `/knowledge` and `/knowledge/<slug>`. Administrators
+manage them under **Admin → Knowledge Hub**.
+
+- **Articles** have a category, content blocks, pictures with credits, dates, a place, people, tags,
+  a timeline and a source. They can be drafts, published, disabled, featured, archived or deleted;
+  only published, enabled articles in enabled categories are public.
+- **Help while writing:** title, place and picture suggestions (pictures come from Wikimedia), and,
+  with an AI key, a generated description and looked-up dates. Nothing is saved until the
+  administrator saves.
+- **Hindi and English:** the original and the Hindi text are stored separately and the reader picks
+  the language. If an article has no Hindi text, it is translated by AI the first time a reader asks,
+  then kept.
+
+**Code**: `backend/src/controllers/knowledgeController.ts`, `backend/src/services/knowledge/`,
+`frontend/components/admin/knowledge/`, `frontend/components/knowledge/`. Tests:
+`backend/tests/knowledgeHub.test.ts`, `frontend/tests/knowledge*.test.ts`.
+
+---
+
+## 14. Page access and age
+
+A signed-in user can open a page when it is **switched on** by the administrator *and* **meant for
+their age**.
+
+| Signed-in user | Can open |
+|---|---|
+| Under 18 | Dashboard, Courses, Classes, Games, Kid Games, Profile, Settings |
+| 18 and over | All of the above, plus Storage, Folders, Media, Documents, Trash, Activity and the Knowledge Hub |
+| No age stored | Asked for it once at `/onboarding`; until then, only the pages open to everyone |
+| Administrator | Everything |
+
+- **The server decides.** Pages, menus and API endpoints all use the same rule
+  (`backend/src/services/pageVisibility.ts`), so a closed page's data is refused too. The age stays
+  on the server and is never taken from later requests.
+- **Moving up is automatic.** Full years since the age was entered are added to it, so a 17-year-old
+  becomes an adult after a year at the latest. Users can't change a stored age themselves.
+- **Nothing is deleted** when a page closes: files and folders stay where they are.
+- **Admin → Manage Pages** (`/admin/pages`) switches pages on and off, effective immediately. Hiding
+  Storage also closes Folders, Media, Documents, Trash and uploads. The age group of a page is fixed
+  in code.
+- **Signed-out visitors** have no known age, so the public pages, including the Knowledge Hub, are
+  open to them.
+
+**Adding a user page:** register it in `backend/src/content/userPages.ts` and give its folder a layout
+with `<PageGate route="...">`; `frontend/tests/pageVisibility.test.ts` fails until both are done.
+Tests: `ageAccess.test.ts` and `pageVisibility.test.ts` in both `backend/tests/` and `frontend/tests/`.
+
+---
+
+## 15. Translate button in the admin panel
+
+Description fields in the admin panel have a **Translate to Hindi / Translate to English** button. It
+appears once the field has text and needs an AI key ([§7](#7-configuration)).
+
+| Where | Fields |
+|---|---|
+| Manage Courses | Class description; course description, chapter description and chapter summary; AI Course Generator description |
+| Manual Courses | Course, chapter and lesson descriptions |
+| Website & content | Lesson course summary; description in the edit dialog of games, subjects and other entries |
+| Knowledge Hub | Category description (new and edit) |
+
+- The translation replaces the text in the field; **Save** is still needed.
+- These fields store **one language**, whichever is in the field when saved. Only Knowledge Hub
+  articles store both.
+- Pressing the button again brings back the previous text without another AI request.
+- A translation longer than the field allows is refused, not cut.
+
+**Code**: `frontend/components/admin/TranslateButton.tsx`, `translateText` in
+`backend/src/services/knowledge/translate.ts`, `POST /api/admin/translation`.
+
+---
+
+## 16. Online Ludo server
+
+Online Ludo rooms run on a separate Socket.IO server (`realtime/`), because Vercel functions can't
+hold WebSocket connections. Rooms live in memory: run one instance, and expect a restart to end
+running games.
+
+- Hosted on [Render](https://dashboard.render.com), set up by `render.yaml`.
+- Health check: <https://media-tool-realtime.onrender.com/health>
+- On Vercel, set `NEXT_PUBLIC_REALTIME_URL` to the server's address and redeploy. On Render, list the
+  site's address in `ALLOWED_ORIGINS`.
+
+Full steps and troubleshooting: [`realtime/README.md`](realtime/README.md).
