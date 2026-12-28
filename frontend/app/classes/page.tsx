@@ -5,7 +5,6 @@ import { resolveCatalog } from '@/lib/content/catalog';
 import { isSectionOn } from '@/lib/content/sections';
 import { classCards } from '@/lib/content/learnPaths';
 import { siteMetadataBase } from '@/lib/site';
-
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
