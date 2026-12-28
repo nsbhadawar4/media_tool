@@ -7,7 +7,7 @@ the content, pages and accounts, but can never open anyone's files.
 | Area | What it offers | Details |
 |---|---|---|
 | Classes and courses | Class → subject → chapter → lesson, with quizzes and saved progress; AI-generated or hand-written | [§12](#12-courseclass-management) |
-| Knowledge Hub | Articles with pictures, dates, places and a Hindi/English switch | [§13](#13-knowledge-hub) |
+| Knowledge Hub (18+) | Articles with pictures, dates, places and a Hindi/English switch | [§13](#13-knowledge-hub) |
 | Games | Kid Games by class and subject, plus Water Race, Memory Match, Reaction Test, Target Click, Number Puzzle, Snake and Ludo (online rooms too) | [§16](#16-online-ludo-server) |
 | Media library (18+) | Folders, photos, videos, documents and Trash | [§3](#3-where-data-is-stored), [§9](#9-trash-and-data-safety) |
 | Page access | What each signed-in user can open, by age and by the administrator's switches | [§14](#14-page-access-and-age) |
@@ -304,7 +304,8 @@ library are in [`backend/README.md`](backend/README.md); for the rest, see `back
 | Admin: translation | `POST /admin/translation` `{ text, to: "hi" \| "en" }`, see [§15](#15-translate-button-in-the-admin-panel) |
 | Admin: archive and trash | `/admin/archive/*`, `/admin/trash/*`, `GET /admin/lifecycle/summary` |
 | Admin: classes | `GET /admin/classes`, `GET /admin/classes/:level`, `POST /admin/classes`, `PATCH /admin/classes/:level`, `PATCH /admin/classes/:level/visibility`, `PATCH /admin/classes/:level/order`, `DELETE /admin/classes/:level` (archive), `POST /admin/classes/:level/restore`, `POST /admin/classes/:level/duplicate`, `POST /admin/classes/images` — see [§12](#12-courseclass-management) |
-| Content (no login needed) | `GET /content/catalog`, `GET /content/images/:name`, `GET /content/classes/:slug/...` (curriculum, schedule, subjects, chapters, manual courses), `GET /content/knowledge`, `GET /content/knowledge/articles/:slug`, `POST /content/knowledge/articles/:slug/hindi` |
+| Content (no login needed) | `GET /content/catalog`, `GET /content/images/:name`, `GET /content/classes/:slug/...` (curriculum, schedule, subjects, chapters, manual courses) |
+| Knowledge Hub (18 and over) | `GET /content/knowledge`, `GET /content/knowledge/articles/:slug`, `POST /content/knowledge/articles/:slug/hindi` |
 | Contact form (no login needed) | `POST /enquiries` |
 | Health | `GET /api/health` |
 
@@ -523,12 +524,13 @@ Courses have their own trash inside Manual Courses.
 
 ## 13. Knowledge Hub
 
-Articles on historical and general topics, at `/knowledge` and `/knowledge/<slug>`. Administrators
-manage them under **Admin → Knowledge Hub**.
+Articles on historical and general topics, at `/knowledge` and `/knowledge/<slug>`, for **signed-in
+users aged 18 and over** only: a signed-out visitor is sent to sign in, an under-18 user to their
+dashboard, and the API refuses both. Administrators manage them under **Admin → Knowledge Hub**.
 
 - **Articles** have a category, content blocks, pictures with credits, dates, a place, people, tags,
   a timeline and a source. They can be drafts, published, disabled, featured, archived or deleted;
-  only published, enabled articles in enabled categories are public.
+  only published, enabled articles in enabled categories can be read.
 - **Help while writing:** title, place and picture suggestions (pictures come from Wikimedia), and,
   with an AI key, a generated description and looked-up dates. Nothing is saved until the
   administrator saves.
@@ -563,8 +565,8 @@ their age**.
 - **Admin → Manage Pages** (`/admin/pages`) switches pages on and off, effective immediately. Hiding
   Storage also closes Folders, Media, Documents, Trash and uploads. The age group of a page is fixed
   in code.
-- **Signed-out visitors** have no known age, so the public pages, including the Knowledge Hub, are
-  open to them.
+- **Signed-out visitors** have no known age, so they can open only the public pages meant for everyone
+  (home, classes and lessons). The Knowledge Hub sends them to sign in.
 
 **Adding a user page:** register it in `backend/src/content/userPages.ts` and give its folder a layout
 with `<PageGate route="...">`; `frontend/tests/pageVisibility.test.ts` fails until both are done.

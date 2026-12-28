@@ -26,11 +26,11 @@ export interface UserPage {
   icon: string;
   category: PageCategory;
   sortOrder: number;
-  /** Which signed-in users it is for, by age. Signed-out visitors have no age: `isPublic` decides for them. */
+  /** Who it is for, by age. Anything but 'all' needs an account: a signed-out visitor has no known age. */
   audience: PageAudience;
   /** The page this one belongs to: hiding that page closes this one too. */
   parent?: string;
-  /** Visitors can open it without signing in: hidden, it closes for them as well. */
+  /** Part of the website (its header and footer), not of the user app. Visitors open it without signing in, unless `audience` limits it. */
   isPublic?: boolean;
   /** The website section that is also this feature's master switch (Content → Games / Kid Games). */
   section?: string;
@@ -49,7 +49,7 @@ export const USER_PAGES: readonly UserPage[] = [
   { pageKey: 'activity', title: 'Activity', description: 'The user’s own activity history.', route: '/activity', icon: 'activity', category: 'library', sortOrder: 70, audience: 'adult' },
   { pageKey: 'courses', title: 'Courses', description: 'Choose a class and subject to learn.', route: '/courses', icon: 'courses', category: 'learning', sortOrder: 80, audience: 'all' },
   { pageKey: 'classes', title: 'Classes & lessons', description: 'Class, subject, chapter and lesson pages. Courses opens its lessons here. Also open to visitors.', route: '/classes', icon: 'classes', category: 'learning', sortOrder: 90, audience: 'all', isPublic: true },
-  { pageKey: 'knowledge', title: 'Knowledge Hub', description: 'Published knowledge articles. Also open to visitors.', route: '/knowledge', icon: 'knowledge', category: 'learning', sortOrder: 100, audience: 'adult', isPublic: true },
+  { pageKey: 'knowledge', title: 'Knowledge Hub', description: 'Published knowledge articles. Only for signed-in users aged 18 and over.', route: '/knowledge', icon: 'knowledge', category: 'learning', sortOrder: 100, audience: 'adult', isPublic: true },
   { pageKey: 'games', title: 'Games', description: 'The games library and every game in it.', route: '/games', icon: 'games', category: 'games', sortOrder: 110, audience: 'all', section: 'games' },
   { pageKey: 'kid-games', title: 'Kid Games', description: 'Children’s learning games, by class and subject.', route: '/kid-games', icon: 'kid-games', category: 'games', sortOrder: 120, audience: 'all', section: 'kid-games' },
   { pageKey: 'profile', title: 'Profile', description: 'Name, photo and password.', route: '/profile', icon: 'profile', category: 'account', sortOrder: 130, audience: 'all' },

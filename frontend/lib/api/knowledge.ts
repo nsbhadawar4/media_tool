@@ -3,7 +3,7 @@ import { lifecycleApi } from './contentLifecycle';
 
 /**
  * Knowledge Hub (backend knowledgeController): Admin → Knowledge Hub manages articles and categories;
- * visitors read published, enabled articles at /knowledge.
+ * signed-in users of 18 and over read published, enabled articles at /knowledge.
  */
 
 export type KnowledgeStatus = 'draft' | 'published' | 'archived';

@@ -1,7 +1,7 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 
 /**
- * An article of the Knowledge Hub (Admin → Knowledge Hub; public at /knowledge). Stored as structured
+ * An article of the Knowledge Hub (Admin → Knowledge Hub; read at /knowledge). Stored as structured
  * blocks, never as HTML: the content is rendered by the site's own components, so nothing an article
  * holds can inject markup or script. Inline emphasis inside a block's text is a small marker syntax
  * (**bold**, *italic*, [text](https://…)) that the renderer turns into elements.

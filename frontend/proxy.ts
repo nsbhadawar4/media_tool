@@ -5,8 +5,8 @@ import { ADMIN_LOGIN_PATH, LOGIN_PATH, homePathForRole, loginPathFor, roleHintFr
 const SESSION_COOKIE_NAME = process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME ?? 'mt_session';
 
 /**
- * Signed-in areas of the app. Everything under these is gated: the user application, and
- * the admin panel under /admin. The public website (`/`, /privacy, /terms, /contact) is
+ * Signed-in areas of the app. Everything under these is gated: the user application, the
+ * Knowledge Hub (18 and over) and the admin panel under /admin. The public website (`/`, /privacy, /terms, /contact) is
  * deliberately absent — a signed-out visitor must be able to read it.
  */
 const PROTECTED_PREFIXES = [
@@ -17,6 +17,7 @@ const PROTECTED_PREFIXES = [
   '/games',
   '/kid-games',
   '/courses',
+  '/knowledge',
   '/trash',
   '/activity',
   '/profile',
@@ -114,6 +115,7 @@ export const config = {
     '/games/:path*',
     '/kid-games/:path*',
     '/courses/:path*',
+    '/knowledge/:path*',
     '/trash/:path*',
     '/activity/:path*',
     '/profile/:path*',

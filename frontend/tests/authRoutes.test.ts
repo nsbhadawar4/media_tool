@@ -69,7 +69,7 @@ test('only the public site and sign-in flow skip the session check', () => {
   for (const path of ['/', '/privacy', '/terms', '/contact', '/login', '/signup', '/forgot-password']) {
     assert.equal(isPublicPath(path), true, path);
   }
-  for (const path of ['/dashboard', '/media', '/games/ludo', '/admin', '/admin/dashboard', '/profile', '/privacy/x']) {
+  for (const path of ['/dashboard', '/media', '/games/ludo', '/admin', '/admin/dashboard', '/profile', '/privacy/x', '/knowledge', '/knowledge/world-war-ii']) {
     assert.equal(isPublicPath(path), false, path);
   }
 });
@@ -97,6 +97,17 @@ test('Manage Storage: signed out goes to sign-in and comes back; signed in passe
   const signedIn = proxy(new NextRequest('https://app.example.com/manage-storage', { headers: { cookie: 'mt_session=token' } }));
   assert.equal(signedIn.headers.get('location'), null);
   assert.equal(isPublicPath('/manage-storage'), false, 'never treated as public');
+});
+
+test('Knowledge Hub: signed out, the hub and its articles go to sign-in and come back', async () => {
+  const { NextRequest } = await import('next/server');
+  const { proxy, config } = await import('../proxy');
+  assert.ok(config.matcher.includes('/knowledge/:path*'));
+  for (const path of ['/knowledge', '/knowledge/world-war-ii']) {
+    const location = new URL(proxy(new NextRequest(`https://app.example.com${path}`)).headers.get('location')!);
+    assert.deepEqual([location.pathname, location.searchParams.get('from')], ['/login', path]);
+    assert.equal(postLoginPath('user', path), path);
+  }
 });
 
 test('the home page opens for everyone: visitors, signed-in users and administrators', async () => {

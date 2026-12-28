@@ -321,7 +321,7 @@ router.post('/manual-courses/:id/restore', validate(manualId), restoreManualCour
 router.delete('/manual-courses/:id/permanent', validate({ ...manualId, body: permanentDeleteManualCourseSchema }), deleteManualCourseForever);
 router.delete('/manual-courses/:id', validate(manualId), trashManualCourse);
 
-// Knowledge Hub: articles (History, General Knowledge, Science, Music, …) and their categories; public at /knowledge.
+// Knowledge Hub: articles (History, General Knowledge, Science, Music, …) and their categories; read at /knowledge (18 and over).
 // Fixed paths come before /:id, so "stats" or "suggested" is never read as an id.
 const articleId = { params: articleIdParamSchema };
 const categoryId = { params: categoryIdParamSchema };

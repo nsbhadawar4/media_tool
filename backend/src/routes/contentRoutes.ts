@@ -35,11 +35,11 @@ router.get('/classes/:slug/subjects/:subject/chapters/:chapter', requirePage('cl
 router.get('/classes/:slug/subjects/:subject/manual-courses', requirePage('classes'), validate({ params: publicManualCoursesParamSchema }), publicManualCourses);
 router.get('/classes/:slug/subjects/:subject/manual-courses/:course', requirePage('classes'), validate({ params: publicManualCourseParamSchema }), publicManualCourse);
 
-// Public: the Knowledge Hub (/knowledge) — only published, enabled articles in enabled categories.
-router.get('/knowledge', requirePage('knowledge'), validate({ query: publicArticlesQuerySchema }), publicKnowledge);
-router.get('/knowledge/articles/:slug', requirePage('knowledge'), validate({ params: publicArticleParamSchema }), publicArticle);
-// Public: its description in Hindi — translated once, when the first reader asks, then kept.
-router.post('/knowledge/articles/:slug/hindi', requirePage('knowledge'), translationRateLimiter, validate({ params: publicArticleParamSchema }), publicArticleHindi);
+// Signed-in users of 18 and over: the Knowledge Hub (/knowledge) — only published, enabled articles in enabled categories.
+router.get('/knowledge', requireAuth, requirePage('knowledge'), validate({ query: publicArticlesQuerySchema }), publicKnowledge);
+router.get('/knowledge/articles/:slug', requireAuth, requirePage('knowledge'), validate({ params: publicArticleParamSchema }), publicArticle);
+// Its description in Hindi — translated once, when the first reader asks, then kept.
+router.post('/knowledge/articles/:slug/hindi', requireAuth, requirePage('knowledge'), translationRateLimiter, validate({ params: publicArticleParamSchema }), publicArticleHindi);
 
 // Courses are for signed-in users.
 router.get('/courses', requireAuth, requirePage('courses'), validate({ query: publicCoursesQuerySchema }), listPublishedCourses);

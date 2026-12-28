@@ -75,14 +75,16 @@ export interface PageViewer {
 export async function closedPageKeys(viewer: PageViewer | null): Promise<Set<string>> {
   if (viewer?.role === 'admin') return new Set();
   const closed = await hiddenPageKeys();
-  if (viewer) for (const p of USER_PAGES) if (!allowsAudience(p.audience, viewer.audience)) closed.add(p.pageKey);
+  // Visitors have no known age: a website page with an age limit is closed to them. (Pages of the user app
+  // are not listed for them; those send visitors to sign in by themselves.)
+  for (const p of USER_PAGES) if ((viewer || p.isPublic) && !allowsAudience(p.audience, viewer?.audience ?? null)) closed.add(p.pageKey);
   return closed;
 }
 
 /** Where visitors go while the landing page is hidden. */
 const SIGN_IN_ROUTE = '/login';
 
-/** Pages a signed-in user can be sent to: public ones belong to the website, not the user app. */
+/** Pages a signed-in user can be sent to: the website's own are not part of the user app. */
 export const isAppPage = (page: { isPublic?: boolean }) => !page.isPublic;
 
 export interface PageAccess {

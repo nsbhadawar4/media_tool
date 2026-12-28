@@ -130,13 +130,13 @@ test('the page gate believes only a verified session: a forged admin cookie gets
   assert.deepEqual((await gate(admin)).hidden, []);
   const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
   const forged = `mt_session=${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: String((await User.findOne({ role: 'admin' }))!._id), role: 'admin' })}.`;
-  assert.deepEqual(await gate(forged), { hidden: ['/kid-games'], home: '/' });
-  assert.deepEqual(await gate(), { hidden: ['/kid-games'], home: '/' });
+  assert.deepEqual(await gate(forged), { hidden: ['/knowledge', '/kid-games'], home: '/' });
+  assert.deepEqual(await gate(), { hidden: ['/knowledge', '/kid-games'], home: '/' });
   // Signed out: the same token no longer counts.
   const old = await login('root@example.com', 'admin');
   assert.deepEqual((await gate(old)).hidden, []);
   await call('POST', '/api/auth/logout', old);
-  assert.deepEqual((await gate(old)).hidden, ['/kid-games']);
+  assert.deepEqual((await gate(old)).hidden, ['/knowledge', '/kid-games']);
   await set('kid-games', true);
 });
 
@@ -158,9 +158,9 @@ test('the API refuses a hidden page’s data to users and visitors, never to adm
     await set(key, true);
     assert.equal((await call('GET', path, user)).status, 200, `${path} open again`);
   }
-  await set('knowledge', false);
-  assert.equal((await call('GET', '/api/content/knowledge')).status, 403, 'visitors too');
-  await set('knowledge', true);
+  await set('classes', false);
+  assert.equal((await call('GET', '/api/content/classes/class-1/subjects/math')).status, 403, 'visitors too');
+  await set('classes', true);
 });
 
 test('Courses hidden: Admin course management is untouched', async () => {
@@ -185,11 +185,11 @@ test('pages and landing page sections are separate: neither switch moves the oth
 
 test('landing page hidden: visitors go to sign-in, signed-in users to their own area, administrators still open it', async () => {
   await set('landing', false);
-  assert.deepEqual(await gate(), { hidden: ['/'], home: '/login' });
+  assert.deepEqual(await gate(), { hidden: ['/', '/knowledge'], home: '/login' });
   assert.deepEqual(await gate(user), { hidden: ['/'], home: '/dashboard' });
   assert.deepEqual((await gate(admin)).hidden, []);
   await set('landing', true);
-  assert.deepEqual(await gate(), { hidden: [], home: '/' });
+  assert.deepEqual(await gate(), { hidden: ['/knowledge'], home: '/' });
 });
 
 test('home moves to the first open page, and the last one can’t be hidden', async () => {

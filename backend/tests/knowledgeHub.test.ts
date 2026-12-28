@@ -1,7 +1,7 @@
 /**
- * Knowledge Hub (Admin → Knowledge Hub, public at /knowledge): administrators manage categories and
+ * Knowledge Hub (Admin → Knowledge Hub, read at /knowledge): administrators manage categories and
  * articles through draft → published → draft / archived → draft → Trash → restored or deleted, switch articles and
- * categories on and off, feature them, and get picture suggestions. Visitors only ever see articles
+ * categories on and off, feature them, and get picture suggestions. Readers (signed in, 18 and over) only ever see articles
  * that are published, enabled and in an enabled category — by list, featured row, related list and
  * direct address alike. Normal accounts can reach none of the admin API.
  */
@@ -65,6 +65,9 @@ const as = {
   delete: (path: string, body?: unknown) => call('DELETE', path, body, admin),
 };
 
+/** Reads the hub as its readers do: signed in, 18 or over. */
+const read = (path: string) => call('GET', path, undefined, member);
+
 const paragraph = (text: string) => ({ type: 'paragraph', text });
 
 function article(category: string, extra: Record<string, unknown> = {}) {
@@ -94,7 +97,7 @@ before(async () => {
   const passwordHash = await bcrypt.hash(PASSWORD, 4);
   const [root] = await User.create([
     { name: 'Root', email: 'root@example.com', role: 'admin', passwordHash },
-    { name: 'Ella', email: 'ella@example.com', role: 'user', passwordHash },
+    { name: 'Ella', age: 30, email: 'ella@example.com', role: 'user', passwordHash },
   ]);
   adminId = String(root._id);
   server = createApp().listen(0);
@@ -245,17 +248,17 @@ test('publishing checks completeness; unpublish, archive, restore and delete fol
 
 test('visitors see only published + enabled articles in enabled categories, by every route', async () => {
   const draft = await as.post('/api/admin/knowledge/articles', article(history, { title: 'Hiroshima and Nagasaki', shortDescription: 'August 1945.' }));
-  const visible = async () => (await call('GET', '/api/content/knowledge')).data.articles.map((a: any) => a.title).sort();
+  const visible = async () => (await read('/api/content/knowledge')).data.articles.map((a: any) => a.title).sort();
 
   assert.deepEqual(await visible(), ['Indian Independence', 'World War II']);
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${draft.data.slug}`)).status, 404, 'a draft has no public address');
+  assert.equal((await read(`/api/content/knowledge/articles/${draft.data.slug}`)).status, 404, 'a draft has no public address');
 
   // Disabled: gone from the list and from its own address; the admin still reads it.
   const ww2Slug = (await as.get(`/api/admin/knowledge/articles/${ww2}`)).data.slug;
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${ww2Slug}`)).status, 200);
+  assert.equal((await read(`/api/content/knowledge/articles/${ww2Slug}`)).status, 200);
   assert.equal((await as.patch(`/api/admin/knowledge/articles/${ww2}/enabled`, { isEnabled: false })).data.isEnabled, false);
   assert.deepEqual(await visible(), ['Indian Independence']);
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${ww2Slug}`)).status, 404);
+  assert.equal((await read(`/api/content/knowledge/articles/${ww2Slug}`)).status, 404);
   await assert.rejects(publicContent.article(ww2Slug), (err: any) => err.statusCode === 404, 'the in-process reader agrees');
   assert.equal((await as.get(`/api/admin/knowledge/articles/${ww2}`)).status, 200);
   await as.patch(`/api/admin/knowledge/articles/${ww2}/enabled`, { isEnabled: true });
@@ -263,11 +266,11 @@ test('visitors see only published + enabled articles in enabled categories, by e
   // A disabled category hides everything in it.
   await as.patch(`/api/admin/knowledge/categories/${history}`, { isEnabled: false });
   assert.deepEqual(await visible(), []);
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${ww2Slug}`)).status, 404);
+  assert.equal((await read(`/api/content/knowledge/articles/${ww2Slug}`)).status, 404);
   await as.patch(`/api/admin/knowledge/categories/${history}`, { isEnabled: true });
 
   // The detail page: content, timeline, facts, related (shared tag / same category), no author ids.
-  const detail = await call('GET', `/api/content/knowledge/articles/${ww2Slug}`);
+  const detail = await read(`/api/content/knowledge/articles/${ww2Slug}`);
   assert.equal(detail.status, 200);
   assert.equal(detail.data.article.timeline.length, 2);
   assert.equal(detail.data.article.category.slug, 'history');
@@ -275,24 +278,24 @@ test('visitors see only published + enabled articles in enabled categories, by e
   assert.doesNotMatch(JSON.stringify(detail.data), /createdBy|updatedBy|"id"/);
 
   // Search: title, people, tags, place and category name; category filter; unknown category is empty.
-  const search = async (q: string) => (await call('GET', `/api/content/knowledge?q=${encodeURIComponent(q)}`)).data.articles.length;
+  const search = async (q: string) => (await read(`/api/content/knowledge?q=${encodeURIComponent(q)}`)).data.articles.length;
   assert.equal(await search('churchill'), 2);
   assert.equal(await search('independence'), 1);
   assert.equal(await search('history'), 2, 'by category name');
   assert.equal(await search('(['), 0, 'regex characters are searched literally');
-  assert.equal((await call('GET', '/api/content/knowledge?category=music')).data.articles.length, 0);
-  assert.equal((await call('GET', '/api/content/knowledge?category=history&sort=oldest-event')).data.articles[0].title, 'World War II');
-  assert.equal((await call('GET', '/api/content/knowledge?page=abc&utm_source=x')).status, 200, 'odd query values fall back to defaults');
+  assert.equal((await read('/api/content/knowledge?category=music')).data.articles.length, 0);
+  assert.equal((await read('/api/content/knowledge?category=history&sort=oldest-event')).data.articles[0].title, 'World War II');
+  assert.equal((await read('/api/content/knowledge?page=abc&utm_source=x')).status, 200, 'odd query values fall back to defaults');
 });
 
 test('featured: only public ones appear, archived ones are refused, archiving clears it', async () => {
   const f = await as.patch(`/api/admin/knowledge/articles/${ww2}/featured`, { featured: true });
   assert.equal(f.status, 200);
   assert.equal(f.data.featured, true);
-  assert.deepEqual((await call('GET', '/api/content/knowledge')).data.featured.map((a: any) => a.title), ['World War II']);
+  assert.deepEqual((await read('/api/content/knowledge')).data.featured.map((a: any) => a.title), ['World War II']);
 
   await as.patch(`/api/admin/knowledge/articles/${ww2}/enabled`, { isEnabled: false });
-  assert.deepEqual((await call('GET', '/api/content/knowledge')).data.featured, [], 'disabled is never featured publicly');
+  assert.deepEqual((await read('/api/content/knowledge')).data.featured, [], 'disabled is never featured publicly');
   await as.patch(`/api/admin/knowledge/articles/${ww2}/enabled`, { isEnabled: true });
 
   await as.post(`/api/admin/knowledge/articles/${independence}/archive`);
@@ -416,7 +419,7 @@ test('Trash: a deleted article leaves every list and its address, keeps its data
   const made = await as.post('/api/admin/knowledge/articles', article(cat, { title: 'Trash me', status: 'published' }));
   const id = made.data.id as string;
   const ref = { kind: 'knowledge', id };
-  const open = () => call('GET', `/api/content/knowledge/articles/${made.data.slug}`);
+  const open = () => read(`/api/content/knowledge/articles/${made.data.slug}`);
   const listed = async (view: string) => (await as.get(`/api/admin/knowledge/articles?view=${view}&category=${cat}`)).data.length;
   const before = (await as.get('/api/admin/knowledge/stats')).data;
   assert.equal((await open()).status, 200);
@@ -463,7 +466,7 @@ test('dates: the end date is optional, never before the start, and a long event 
   const dayOnly = await make({ title: 'One day', eventDate: '1945-08-06', status: 'published' });
   assert.equal(war.data.endDate.slice(0, 10), '1945-09-02');
   assert.equal(dayOnly.data.endDate, null);
-  const pub = (await call('GET', `/api/content/knowledge/articles/${war.data.slug}`)).data.article;
+  const pub = (await read(`/api/content/knowledge/articles/${war.data.slug}`)).data.article;
   assert.deepEqual([pub.eventDate.slice(0, 10), pub.endDate.slice(0, 10)], ['1939-09-01', '1945-09-02']);
   const between = async (from: string, to: string) =>
     (await as.get(`/api/admin/knowledge/articles?category=${cat}&dateField=eventDate&from=${from}&to=${to}`)).data.map((a: any) => a.title).sort();
@@ -481,7 +484,7 @@ test('one save edits the article and its visibility; the card text follows the d
   const up = await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain({ content: [paragraph('A new *opening*.')] }), status: 'published' });
   assert.equal(up.data.status, 'published');
   assert.ok(up.data.publishedAt);
-  const cards = (await call('GET', '/api/content/knowledge?category=save-check')).data.articles;
+  const cards = (await read('/api/content/knowledge?category=save-check')).data.articles;
   assert.equal(cards[0].shortDescription, 'A new opening.');
   const down = await as.patch(`/api/admin/knowledge/articles/${id}`, { ...plain(), status: 'draft' });
   assert.equal(down.data.status, 'draft');
@@ -579,9 +582,9 @@ test('Hindi: translated block by block, figures and links kept, stored beside th
   const cat = (await as.post('/api/admin/knowledge/categories', { name: 'Bilingual' })).data.id;
   const made = await as.post('/api/admin/knowledge/articles', article(cat, { title: 'Two languages', contentHi: [paragraph('युद्ध <b>1939</b> में शुरू हुआ।')], status: 'published' }));
   assert.equal(made.data.contentHi[0].text, 'युद्ध 1939 में शुरू हुआ।');
-  const live = async () => (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  const live = async () => (await read(`/api/content/knowledge/articles/${made.data.slug}`)).data.article;
   assert.equal((await live()).contentHi[0].text, 'युद्ध 1939 में शुरू हुआ।');
-  assert.equal((await call('GET', `/api/content/knowledge?q=${encodeURIComponent('युद्ध')}`)).data.articles[0].contentHi, undefined, 'found by its Hindi text; lists carry no body');
+  assert.equal((await read(`/api/content/knowledge?q=${encodeURIComponent('युद्ध')}`)).data.articles[0].contentHi, undefined, 'found by its Hindi text; lists carry no body');
   await as.patch(`/api/admin/knowledge/articles/${made.data.id}`, article(cat, { title: 'Two languages' }));
   assert.equal((await live()).contentHi.length, 1, 'a save that does not mention it keeps it');
   await as.patch(`/api/admin/knowledge/articles/${made.data.id}`, article(cat, { title: 'Two languages', contentHi: [] }));
@@ -619,7 +622,7 @@ test('Hindi for readers: made once for a published article without it, kept, nev
   let asked = 0;
   const translate = async (blocks: any[]) => (asked++, await new Promise((r) => setTimeout(r, 30)), { content: blocks.map((b) => ({ ...b, text: 'हिंदी' })), differences: [] });
   await assert.rejects(loadPublicHindi(made.slug, translate), { statusCode: 404 }, 'a draft is not translated for anyone');
-  assert.equal((await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`)).status, 404);
+  assert.equal((await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`, undefined, member)).status, 404);
   await as.post(`/api/admin/knowledge/articles/${made.id}/publish`);
   const before = await KnowledgeArticle.findById(made.id);
 
@@ -635,8 +638,8 @@ test('Hindi for readers: made once for a published article without it, kept, nev
   const after = await KnowledgeArticle.findById(made.id);
   assert.equal(after!.contentHi[0].text, 'हिंदी');
   assert.equal(after!.updatedAt.getTime(), saved!.updatedAt.getTime(), 'not an edit');
-  const read = await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`);
-  assert.deepEqual([read.status, read.data.content[0].text, asked], [200, 'हिंदी', 1], 'kept, and open to signed-out readers');
+  const read = await call('POST', `/api/content/knowledge/articles/${made.slug}/hindi`, undefined, member);
+  assert.deepEqual([read.status, read.data.content[0].text, asked], [200, 'हिंदी', 1], 'kept for the next reader');
 
   await as.patch(`/api/admin/knowledge/articles/${made.id}`, article(cat, { title: 'Asked in Hindi', contentHi: [] }));
   await loadPublicHindi(made.slug, async (b) => (await as.patch(`/api/admin/knowledge/articles/${made.id}`, article(cat, { title: 'Asked in Hindi', contentHi: [paragraph('अपना')] })), translate(b)));
@@ -675,7 +678,7 @@ test('dates from the title: only as precise as the source, never one it lacks; a
   const category = (await as.post('/api/admin/knowledge/categories', { name: 'Undated' })).data.id as string;
   const undated = await as.post('/api/admin/knowledge/articles', { title: 'No dates', category, content: [{ type: 'paragraph', text: 'Text.' }], status: 'published' });
   assert.equal(undated.status, 201);
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${undated.data.slug}`)).data.article.eventDate, null);
+  assert.equal((await read(`/api/content/knowledge/articles/${undated.data.slug}`)).data.article.eventDate, null);
 });
 
 test('a generated article goes round: saved as a draft, listed under Drafts, published, and shown to visitors as saved', async () => {
@@ -694,16 +697,16 @@ test('a generated article goes round: saved as a draft, listed under Drafts, pub
   const made = await as.post('/api/admin/knowledge/articles', { ...input, status: 'draft' });
   assert.equal(made.status, 201);
   assert.ok((await drafts()).includes(input.title));
-  assert.equal((await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).status, 404, 'a draft is not public');
+  assert.equal((await read(`/api/content/knowledge/articles/${made.data.slug}`)).status, 404, 'a draft is not public');
   assert.equal((await as.post(`/api/admin/knowledge/articles/${made.data.id}/publish`)).status, 200);
   assert.ok(!(await drafts()).includes(input.title));
-  const shown = (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  const shown = (await read(`/api/content/knowledge/articles/${made.data.slug}`)).data.article;
   assert.deepEqual(shown.content.map((b: any) => [b.type, b.text, b.items]), [['paragraph', 'Fought on 18 June 1576.', []], ['heading', 'Outcome', []], ['list', '', ['One', 'Two']]]);
   assert.deepEqual([shown.coverImage, shown.imageCredit, shown.source, shown.sourceUrl], [input.images[0].url, credit, input.source, input.sourceUrl]);
 });
 
 test('the public page heading and introduction are set by an administrator; emptied, they go back to the default', async () => {
-  const shown = async () => (await call('GET', '/api/content/knowledge')).data.page;
+  const shown = async () => (await read('/api/content/knowledge')).data.page;
   const original = await shown();
   assert.ok(original.heading && original.intro);
   assert.equal((await call('PUT', '/api/admin/knowledge/page', { heading: 'x', intro: '' }, member)).status, 403);
@@ -830,7 +833,7 @@ test('an article keeps up to four pictures: the first is its cover, none twice, 
   assert.equal(made.status, 201, JSON.stringify(made.error));
   const path = `/api/admin/knowledge/articles/${made.data.id}`;
   assert.deepEqual((await as.get(path)).data.images, [a, b, c, d]);
-  const shown = (await call('GET', `/api/content/knowledge/articles/${made.data.slug}`)).data.article;
+  const shown = (await read(`/api/content/knowledge/articles/${made.data.slug}`)).data.article;
   assert.deepEqual([shown.coverImage, shown.imageAlt, shown.imageCredit.sourceUrl], [a.url, a.alt, a.credit!.sourceUrl]);
   // Replaced, reordered, and one of them sent twice (another copy of the same Commons file).
   const changed = await as.patch(path, article(history, { images: [d, e, { ...e, url: a.url }] }));

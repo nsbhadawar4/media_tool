@@ -205,11 +205,14 @@ test('Storage hidden by the administrator closes it for adults with its pages an
   assert.ok((await hiddenFor(minor)).includes('/manage-storage'), 'showing it never opens it to a minor');
 });
 
-test('Knowledge Hub: visitors as before, adults while it is shown, minors never, administrators always', async () => {
+test('Knowledge Hub: adults while it is shown; signed-out visitors and minors never; administrators always', async () => {
   const status = async (cookie?: string) => (await call('GET', '/api/content/knowledge', cookie)).status;
-  assert.deepEqual([await status(), await status(adult), await status(minor), await status(admin)], [200, 200, 403, 200]);
+  assert.deepEqual([await status(), await status(adult), await status(minor), await status(admin)], [401, 200, 403, 200]);
+  for (const [method, path, body] of KNOWLEDGE_APIS) assert.equal((await call(method, path, undefined, body)).status, 401, `${method} ${path}`);
+  assert.deepEqual((await publicContent.pageAccess(undefined)).hidden, ['/knowledge'], 'the server-rendered page is closed to visitors too');
+  assert.deepEqual((await publicContent.pageAccess('not-a-session')).hidden, ['/knowledge']);
   await show('knowledge', false);
-  assert.deepEqual([await status(), await status(adult), await status(minor), await status(admin)], [403, 403, 403, 200]);
+  assert.deepEqual([await status(), await status(adult), await status(minor), await status(admin)], [401, 403, 403, 200]);
   assert.equal((await call('GET', '/api/admin/knowledge/stats', admin)).status, 200);
   await show('knowledge', true);
 });
