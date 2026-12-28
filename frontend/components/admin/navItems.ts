@@ -41,7 +41,7 @@ export interface NavItem {
   section?: string;
   /** Lit only on this exact path, not below it (an overview whose sub-pages have their own entries). */
   exact?: boolean;
-  /** Pages below this path that have their own entry, so this one doesn't light up with them. */
+  /** Pages below this path that have their own entry (with everything below them), so this one doesn't light up with them. */
   except?: readonly string[];
   /**
    * Makes this entry an expandable parent (e.g. Storage Management). The parent is itself a link to
@@ -156,7 +156,13 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     // The content-management pages (one per kind of entry), plus their overview.
     label: 'Website & content',
     items: [
-      { href: '/admin/content', label: 'Content overview', icon: Shapes, exact: true },
+      // Lit on its own page and on the content pages without an entry of their own (Landing page).
+      {
+        href: '/admin/content',
+        label: 'Content overview',
+        icon: Shapes,
+        except: ['/admin/content/dashboard', '/admin/content/games', '/admin/content/kid-games', '/admin/content/subjects', '/admin/content/courses', '/admin/content/navigation'],
+      },
       // Which user-facing pages are open. The home page's sections are managed under Content → Landing page.
       { href: '/admin/pages', label: 'Manage Pages', icon: PanelsTopLeft },
       { href: '/admin/content/dashboard', label: 'User dashboard', icon: LayoutDashboard },
@@ -209,6 +215,6 @@ export const TAB_SLOTS = 4;
 
 /** `/folders` must not light up for `/foldersomething`, hence the trailing slash. */
 export function isNavItemActive(pathname: string, href: string, exact = false, except: readonly string[] = []): boolean {
-  if (except.includes(pathname)) return false;
+  if (except.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return false;
   return pathname === href || (!exact && pathname.startsWith(`${href}/`));
 }

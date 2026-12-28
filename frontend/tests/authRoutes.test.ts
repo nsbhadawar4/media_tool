@@ -194,10 +194,16 @@ test('admin and user navigation stay separate; the admin panel links every manag
   const shared = ['/manage-storage', '/folders', '/media', '/documents'];
   assert.ok(admin.every((h) => h.startsWith('/admin/') || shared.includes(h)), 'no other user pages in the admin nav');
   assert.ok(user.every((h) => !h.startsWith('/admin')), 'no admin pages in the user nav');
-  // The content overview lights up on its own page only; its sub-pages have their own entries.
-  assert.equal(isNavItemActive('/admin/content', '/admin/content', true), true);
-  assert.equal(isNavItemActive('/admin/content/subjects', '/admin/content', true), false);
-  assert.equal(isNavItemActive('/admin/content/subjects', '/admin/content/subjects'), true);
+  // Every content page lights exactly one entry: its own, or the content overview when it has none.
+  const lit = (path: string) => liveNavItems(ADMIN_NAV_GROUPS).filter((i) => isNavItemActive(path, i.href, i.exact, i.except)).map((i) => i.label);
+  assert.deepEqual(lit('/admin/content'), ['Content overview']);
+  assert.deepEqual(lit('/admin/content/courses/new'), ['Lesson courses']);
+  for (const t of CONTENT_TYPES) {
+    const path = t.href ?? `/admin/content/${t.slug}`;
+    const own = liveNavItems(ADMIN_NAV_GROUPS).find((i) => i.href === path)?.label;
+    assert.deepEqual(lit(path), [own ?? 'Content overview'], path);
+  }
+  assert.deepEqual(lit('/admin/content/sections'), ['Content overview']);
   // Manage Courses lights up on its editor pages too.
   assert.equal(isNavItemActive('/admin/courses/new', '/admin/courses'), true);
   assert.equal(isNavItemActive('/admin/courses/3', '/admin/courses'), true);
