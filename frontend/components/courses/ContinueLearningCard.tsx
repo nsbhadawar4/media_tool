@@ -21,7 +21,7 @@ export function ContinueLearningCard({ next }: { next: ContinueLearning }) {
     <Link
       href={lessonPath(next.class.slug, next.subject.key, next.chapter.slug, next.lesson)}
       style={classVars(level)}
-      className="anim-rise group flex items-center gap-4 rounded-2xl border border-(--kg)/40 bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-(--kg) hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--kg) sm:p-5"
+      className="anim-rise group flex items-center gap-4 rounded-2xl border border-(--kg)/40 bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-(--kg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--kg) sm:p-5"
     >
       <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-(--kg) to-(--kg-2) text-white shadow-card">
         <PlayCircle className="h-6 w-6" />

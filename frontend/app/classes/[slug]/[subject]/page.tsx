@@ -168,7 +168,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
                 <li key={c.slug} className="anim-rise" style={{ '--i': i } as CSSProperties}>
                   <Link
                     href={chapterPath(cls.slug, subject.key, c.slug!)}
-                    className={`kl-tone-${i % 4} kl-tint group flex min-h-24 items-center gap-4 rounded-[1.75rem] border-2 p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--t1) sm:p-5`}
+                    className={`kl-tone-${i % 4} kl-tint group flex min-h-24 items-center gap-4 rounded-[1.75rem] border-2 p-4 shadow-card transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--t1) sm:p-5`}
                   >
                     <span aria-hidden className="kl-badge flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-extrabold tabular-nums text-white shadow-card">
                       {i + 1}
@@ -214,7 +214,7 @@ export default async function ClassSubjectPage({ params, searchParams }: Params)
                 <li key={c.slug}>
                   <Link
                     href={`${subjectPath(cls.slug, subject.key)}/manual/${c.slug}`}
-                    className="group flex h-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:border-(--kg) hover:shadow-lift sm:p-5"
+                    className="group flex h-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:border-(--kg) sm:p-5"
                   >
                     <span className="font-semibold text-foreground">{c.title}</span>
                     {c.description && <span className="line-clamp-2 text-sm text-muted">{c.description}</span>}

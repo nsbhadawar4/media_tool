@@ -159,7 +159,7 @@ export function ActivityCard({ q, seed, label, icon: LabelIcon, onSettled }: { q
           ? 'border-(--kg) bg-(--kg)/15 text-foreground shadow-card'
           : tried.includes(o)
             ? 'border-dashed border-border bg-surface/40 text-subtle opacity-60'
-            : 'border-border bg-surface text-foreground hover:-translate-y-0.5 hover:border-(--kg) hover:shadow-card',
+            : 'border-border bg-surface text-foreground hover:-translate-y-0.5 hover:border-(--kg)',
     );
   const mark = (o: string) => (isAnswer(o) ? <Check aria-label="Right answer" className="absolute right-2 top-2 h-5 w-5 text-(--kid-correct)" strokeWidth={3} /> : null);
 

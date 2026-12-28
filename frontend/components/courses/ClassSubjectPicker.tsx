@@ -91,7 +91,7 @@ export function ClassSubjectPicker({ classes, kidGamesOn, progress, idPrefix = '
               style={{ ...classVars(c.level), '--i': i } as CSSProperties}
               className={cn(
                 'anim-rise group relative flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-2xl border p-2.5 pr-3 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2',
-                landing ? 'focus-visible:outline-accent-2' : 'bg-surface shadow-card hover:border-(--kg) hover:shadow-lift focus-visible:outline-(--kg)',
+                landing ? 'focus-visible:outline-accent-2' : 'bg-surface shadow-card hover:border-(--kg) focus-visible:outline-(--kg)',
                 landing
                   ? on
                     ? 'border-2 border-accent-2 bg-surface-elevated shadow-[0_0_0_3px_var(--glow),0_0_28px_-6px_var(--accent-2)]'

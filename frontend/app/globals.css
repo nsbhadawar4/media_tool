@@ -597,7 +597,6 @@ a,
   .card-interactive:hover {
     transform: translateY(-3px);
     border-color: var(--border-strong);
-    box-shadow: var(--shadow-lift);
   }
 }
 
@@ -644,7 +643,6 @@ a,
   color: var(--foreground);
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-lift);
   transition:
     opacity 0.12s ease-out 0.35s,
     transform 0.12s ease-out 0.35s;
@@ -1581,7 +1579,7 @@ a,
 /* Cards lift a little and their artwork bobs on hover (pointer devices only). */
 .kg-card { transition: transform 0.25s var(--ease-out), box-shadow 0.25s ease, border-color 0.25s ease; }
 @media (hover: hover) {
-  .kg-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); border-color: color-mix(in srgb, var(--kg) 45%, transparent); }
+  .kg-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--kg) 45%, transparent); }
   .kg-card:hover .kg-bob { transform: translateY(-4px) rotate(-4deg) scale(1.06); }
 }
 .kg-bob { transition: transform 0.35s var(--ease-spring); }
@@ -1752,12 +1750,11 @@ a,
   .kg-course-card:hover {
     transform: translateY(-6px);
     border-color: color-mix(in srgb, var(--kg) 42%, transparent);
-    box-shadow: var(--shadow-lift), 0 26px 48px -26px color-mix(in srgb, var(--kg) 60%, transparent);
   }
   .kg-course-card:hover .kg-course-art { transform: scale(1.06); filter: saturate(1.1) contrast(1.04); }
   .kg-course-card:hover .kg-photo-veil::after { opacity: 0.9; }
   .kg-course-card:hover .kg-course-badge { transform: translateY(-2px); background-color: rgb(15 23 42 / 0.55); }
-  .kg-course-card:hover .kg-course-cta { box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--kg) 75%, transparent); filter: brightness(1.06); }
+  .kg-course-card:hover .kg-course-cta { filter: brightness(1.06); }
   .kg-course-card:hover .kg-course-cta-arrow { transform: translateX(3px); }
 }
 .kg-course-card:focus-within { border-color: color-mix(in srgb, var(--kg) 60%, transparent); }
@@ -1809,7 +1806,7 @@ a,
 @container (min-width: 840px) { .rv-card-slot { flex-basis: calc((100% - 2rem) / 3); } }
 .rv-card { transition: transform 0.22s var(--ease-out), border-color 0.22s ease, box-shadow 0.22s ease; }
 @media (hover: hover) {
-  .rv-card:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-lift); }
+  .rv-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
 }
 
 /* Admin: a row whose status just changed glows once. */
@@ -2031,7 +2028,6 @@ html:has(.mk-root) {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) .card-lift:hover {
     transform: translateY(-3px);
-    box-shadow: var(--shadow-lift), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 }
 
@@ -2776,7 +2772,6 @@ html:has(.mk-root) {
     transform: translateY(-1px);
     filter: none;
     background-image: linear-gradient(180deg, #6bb3e2 0%, #4a9fd6 100%);
-    box-shadow: 0 0 0 1px rgba(74, 159, 214, 0.8), 0 3px 8px -3px rgba(74, 159, 214, 0.4);
   }
 }
 :root .mk-home .mk-sheen::after {
@@ -2871,7 +2866,6 @@ html:has(.mk-root) {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) .mk-home .card-lift:hover {
     transform: translateY(-2px);
-    box-shadow: var(--shadow-lift);
   }
 }
 /* The class picker (shared with /classes): the chosen class ringed in blue, not a glow. */

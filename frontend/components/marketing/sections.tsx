@@ -233,7 +233,7 @@ function HeroClassCard({ c, index }: { c: ClassView; index: number }) {
       href={`/classes/${c.key}`}
       aria-label={`Explore ${c.title}`}
       className={cn(
-        "group relative block rounded-[1.75rem] border border-border-strong bg-surface-elevated p-1.5 shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-accent hover:shadow-[var(--shadow-lift)]",
+        "group relative block rounded-[1.75rem] border border-border-strong bg-surface-elevated p-1.5 shadow-[var(--shadow-card)] transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-accent",
         focusRing,
       )}
     >
@@ -655,7 +655,7 @@ export function Features() {
           <ul className="mk-reveal space-y-2.5">
             {FEATURES.map(({ icon: Icon, title, body }) => (
               <li key={title}>
-                <details name="features" className="mk-accordion group rounded-xl border border-border bg-surface-elevated shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-lift)] open:border-border-strong">
+                <details name="features" className="mk-accordion group rounded-xl border border-border bg-surface-elevated shadow-[var(--shadow-card)] transition-colors hover:border-border-strong open:border-border-strong">
                   <summary
                     className={cn(
                       "flex cursor-pointer list-none items-center gap-3.5 rounded-xl px-4 py-3 text-[15px] font-semibold text-foreground transition-colors hover:text-accent [&::-webkit-details-marker]:hidden",
@@ -1402,7 +1402,7 @@ export function Faq({ contactLink = true }: { contactLink?: boolean }) {
             <details
               key={q}
               name="faq"
-              className="mk-accordion group rounded-2xl border border-border bg-surface-elevated shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-lift)] open:border-border-strong"
+              className="mk-accordion group rounded-2xl border border-border bg-surface-elevated shadow-[var(--shadow-card)] transition-colors hover:border-border-strong open:border-border-strong"
             >
               <summary
                 className={cn(

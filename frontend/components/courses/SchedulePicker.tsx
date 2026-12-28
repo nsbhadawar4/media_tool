@@ -44,7 +44,7 @@ export function SchedulePicker({ classKey, schedule, selected }: { classKey: str
                         href={classPath(classKey, { year: selected.year, month: m.n })}
                         aria-current={active ? 'true' : undefined}
                         aria-label={`${m.long} ${selected.year}: ${here.subjects} ${here.subjects === 1 ? 'subject' : 'subjects'}, ${here.lessons} ${here.lessons === 1 ? 'lesson' : 'lessons'}${current === m.n ? ', this month' : ''}`}
-                        className={`${base} ${active ? 'kl-badge border-transparent text-white shadow-lift' : 'border-border bg-surface text-foreground hover:-translate-y-0.5 hover:border-(--kg) hover:shadow-card'}`}
+                        className={`${base} ${active ? 'kl-badge border-transparent text-white shadow-lift' : 'border-border bg-surface text-foreground hover:-translate-y-0.5 hover:border-(--kg)'}`}
                       >
                         {m.short}
                         {current === m.n && !active ? <span aria-hidden className="ml-1.5 h-1.5 w-1.5 rounded-full bg-(--kg)" /> : null}

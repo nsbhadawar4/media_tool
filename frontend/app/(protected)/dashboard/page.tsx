@@ -243,7 +243,7 @@ export default function DashboardPage() {
                       aria-label={`Preview ${media.originalName}`}
                       className="group block w-full min-w-0 text-left"
                     >
-                      <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-hover transition duration-200 group-hover:border-border-strong group-hover:shadow-lift">
+                      <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-hover transition duration-200 group-hover:border-border-strong">
                         {media.fileType === 'image' ? (
                           // The shared thumbnail: a placeholder rather than a broken-image icon if
                           // the picture can't be loaded.

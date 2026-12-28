@@ -149,7 +149,7 @@ export default async function ClassChapterPage({ params }: Params) {
                   <li key={lesson.number} className="anim-rise" style={{ '--i': i } as CSSProperties}>
                     <Link
                       href={lessonPath(cls.slug, subject.key, chapter.slug, i + 1)}
-                      className={`kl-tone-${i % 4} kl-tint group flex min-h-24 items-center gap-4 rounded-[1.75rem] border-2 p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--t1) sm:p-5`}
+                      className={`kl-tone-${i % 4} kl-tint group flex min-h-24 items-center gap-4 rounded-[1.75rem] border-2 p-4 shadow-card transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--t1) sm:p-5`}
                     >
                       <span aria-hidden className="kl-badge flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl font-extrabold tabular-nums text-white shadow-card">
                         {lesson.number}

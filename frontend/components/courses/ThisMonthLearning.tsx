@@ -64,7 +64,7 @@ export function ThisMonthLearning() {
               <li key={`${s.class.slug}-${s.subject.key}`} style={classVars(level)}>
                 <Link
                   href={stop && s.completed > 0 ? lessonPath(stop.class.slug, stop.subject.key, stop.chapter.slug, stop.lesson) : subjectPath(s.class.slug, s.subject.key, when)}
-                  className="group flex h-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-(--kg) hover:shadow-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--kg)"
+                  className="group flex h-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-(--kg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--kg)"
                 >
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-semibold text-foreground">{s.subject.title}</span>

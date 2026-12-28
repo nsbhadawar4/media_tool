@@ -33,7 +33,7 @@ export function SubjectCards({ classKey, subjects, kidGamesOn, signedIn = false,
         const chip = 'inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground-soft';
         return (
           <li key={s.key} className="anim-rise" style={{ '--i': i } as CSSProperties}>
-            <article className={`kl-tone-${i % 4} kl-tint group relative flex h-full min-w-0 flex-col gap-4 overflow-hidden rounded-[2rem] border-2 p-5 shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-lift focus-within:-translate-y-1 sm:p-6`}>
+            <article className={`kl-tone-${i % 4} kl-tint group relative flex h-full min-w-0 flex-col gap-4 overflow-hidden rounded-[2rem] border-2 p-5 shadow-card transition duration-200 hover:-translate-y-1 focus-within:-translate-y-1 sm:p-6`}>
               <Link
                 href={subjectPath(classKey, s.key, schedule)}
                 aria-label={`${s.title}: ${s.chapters.length} ${s.chapters.length === 1 ? 'chapter' : 'chapters'}`}
