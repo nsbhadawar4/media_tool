@@ -1,13 +1,13 @@
-import { BookOpenCheck, Gamepad2, GraduationCap, LayoutDashboard, LayoutTemplate, Library, Navigation, Puzzle, Shapes, type LucideIcon } from 'lucide-react';
+import { BookOpenCheck, Gamepad2, GraduationCap, LayoutDashboard, LayoutTemplate, Library, Navigation, Puzzle, type LucideIcon } from 'lucide-react';
 import type { ContentType } from '@/lib/api/adminContent';
 
 /** The admin content sections, their URLs and how they're described. */
 export interface ContentTypeInfo {
   type: ContentType;
-  /** URL segment under /admin/content. */
+  /** Its name in addresses and lists. */
   slug: string;
-  /** Where its page lives when that isn't /admin/content/{slug} (classes: Manage Courses). */
-  href?: string;
+  /** The one screen that manages it. */
+  href: string;
   label: string;
   singular: string;
   icon: LucideIcon;
@@ -29,6 +29,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'section',
     slug: 'sections',
+    href: '/admin/pages?page=landing',
     label: 'Landing page',
     singular: 'section',
     icon: LayoutTemplate,
@@ -39,6 +40,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'dashboard_widget',
     slug: 'dashboard',
+    href: '/admin/pages?page=dashboard',
     label: 'User dashboard',
     singular: 'dashboard block',
     icon: LayoutDashboard,
@@ -49,6 +51,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'game',
     slug: 'games',
+    href: '/admin/games',
     label: 'Games',
     singular: 'game',
     icon: Gamepad2,
@@ -61,6 +64,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'kid_game',
     slug: 'kid-games',
+    href: '/admin/games?tab=kid-games',
     label: 'Kid Games',
     singular: 'Kid Game',
     icon: Puzzle,
@@ -84,6 +88,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'subject',
     slug: 'subjects',
+    href: '/admin/content/subjects',
     label: 'Subjects',
     singular: 'subject',
     icon: Library,
@@ -94,6 +99,7 @@ export const CONTENT_TYPES: readonly ContentTypeInfo[] = [
   {
     type: 'nav_item',
     slug: 'navigation',
+    href: '/admin/pages?page=navigation',
     label: 'Navigation',
     singular: 'navigation link',
     icon: Navigation,
@@ -110,15 +116,10 @@ export const COURSES_INFO = {
   description: 'Learning content for a class and subject: lessons, and the games that practise them.',
 };
 
-export const OVERVIEW_ICON = Shapes;
+const typeInfo = (type: ContentType) => CONTENT_TYPES.find((t) => t.type === type)!;
+export const GAMES_INFO = typeInfo('game');
+export const KID_GAMES_INFO = typeInfo('kid_game');
+export const SUBJECTS_INFO = typeInfo('subject');
 
-/** Earlier addresses of the same screens, still accepted. */
-const ALIASES: Record<string, string> = { arcade: 'games' };
-
-export function contentTypeBySlug(slug: string): ContentTypeInfo | undefined {
-  const target = ALIASES[slug] ?? slug;
-  return CONTENT_TYPES.find((t) => t.slug === target);
-}
-
-/** Classes and subjects sit next to Courses in the switcher; the rest come first. */
+/** The order on the Dashboard: classes and subjects sit next to Courses. */
 export const NAV_ORDER: readonly string[] = ['sections', 'dashboard', 'games', 'kid-games', 'classes', 'subjects', 'courses', 'navigation'];

@@ -8,16 +8,10 @@ const LABELS: Record<string, string> = {
   reviews: 'Reviews',
   archive: 'Archive',
   trash: 'Trash / Deleted',
-  content: 'Content',
-  sections: 'Landing page',
   pages: 'Manage Pages',
-  classes: 'Classes',
   subjects: 'Subjects',
   courses: 'Courses',
-  games: 'Games',
-  'kid-games': 'Kid Games',
-  navigation: 'Navigation',
-  arcade: 'Games',
+  games: 'Manage Games',
   settings: 'Settings',
   new: 'New course',
 };
@@ -30,7 +24,7 @@ export interface Crumb {
   href: string;
 }
 
-/** "/admin/content/courses/abc" → Admin › Content › Courses › Edit course. Exported for tests. */
+/** "/admin/content/courses/abc" → Admin › Courses › Edit course. Exported for tests. */
 export function adminCrumbs(pathname: string): Crumb[] {
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] !== 'admin') return [];
@@ -41,6 +35,8 @@ export function adminCrumbs(pathname: string): Crumb[] {
   for (let i = 1; i < parts.length; i++) {
     const segment = parts[i];
     href += `/${segment}`;
+    // "content" only groups addresses; it has no page of its own to go back to.
+    if (i === 1 && segment === 'content') continue;
     if (classes) {
       const label =
         i === 1
@@ -72,9 +68,7 @@ export function adminCrumbs(pathname: string): Crumb[] {
       crumbs.push({ label, href: i === 2 && parts[3] && !KNOWLEDGE[segment] ? `${href}/edit` : href });
       continue;
     }
-    // /admin/content/dashboard manages the users' dashboard, not this one.
-    const label = parts[i - 1] === 'content' && segment === 'dashboard' ? 'User dashboard' : LABELS[segment];
-    crumbs.push({ label: label ?? DETAIL[parts[i - 1]] ?? 'Details', href });
+    crumbs.push({ label: LABELS[segment] ?? DETAIL[parts[i - 1]] ?? 'Details', href });
   }
   return crumbs;
 }

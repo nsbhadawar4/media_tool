@@ -1,6 +1,12 @@
+import { Suspense } from 'react';
 import { PageManager } from '@/components/admin/pages/PageManager';
 
-/** /admin/pages: Manage Pages — which user-facing pages normal users can open. */
+/** /admin/pages?page=…: Manage Pages — select a page, enable or disable it, and manage its sections. */
 export default function AdminPagesPage() {
-  return <PageManager />;
+  // The selected page is read from the address, in the browser.
+  return (
+    <Suspense>
+      <PageManager />
+    </Suspense>
+  );
 }

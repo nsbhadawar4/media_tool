@@ -10,7 +10,7 @@ import { logActivity } from '../services/activityService';
 import { ensureCatalogSeeded, invalidateCatalog, nextOrder, siblingFilter } from '../services/contentService';
 import { classSubjectKey } from '../services/learningStructure';
 import { escapeRegex, pageMeta } from '../services/adminQueries';
-import type { BulkUpdateInput, CreateContentInput, CreateCourseInput, ScheduleCoursesInput, UpdateContentInput, UpdateCourseInput } from '../validators/contentValidators';
+import type { BulkUpdateInput, CreateContentInput, CreateCourseInput, MoveContentInput, ScheduleCoursesInput, UpdateContentInput, UpdateCourseInput } from '../validators/contentValidators';
 import { assertNoDuplicateInSlot, courseStats, scheduleFilterOf, scheduleOf } from '../services/courseSchedule';
 import { scheduleProblem } from '../services/academicCalendar';
 import { ARCHIVED_FILTER, NOT_TRASHED_FILTER, archivedState, markArchived, markRestored, restoredState } from '../services/archive';
@@ -104,6 +104,8 @@ export function serializeItem(item: IContentItem) {
     showOnLanding: item.showOnLanding ?? true,
     featured: item.featured ?? false,
     source: item.source,
+    /** Classes: still being prepared in Manage Courses, shown nowhere else whatever its switches say. */
+    draft: item.type === 'class' && item.status === 'draft',
     archivedAt: item.archivedAt,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
@@ -388,12 +390,52 @@ export const updateContent = asyncHandler(async (req: Request, res: Response) =>
   sendSuccess(res, serializeItem(item), 200, undefined, 'Saved');
 });
 
-/** Swaps an entry with its neighbour among its siblings (live entries only). */
+/**
+ * Puts an entry at a position (1 = first) among its live siblings; the ones in between shift by one.
+ * The same `order` values are handed out again, so nothing outside that stretch is written.
+ */
+async function moveToPosition(req: Request, item: IContentItem, target: number): Promise<string> {
+  const siblings = await ContentItem.find({ ...siblingFilter(item), archivedAt: null }, { order: 1 }).sort({ order: 1, _id: 1 }).lean<Array<{ _id: Types.ObjectId; order: number }>>();
+  const from = siblings.findIndex((s) => s._id.equals(item._id));
+  const to = Math.min(target, siblings.length) - 1;
+  if (from === to) return 'Already there';
+
+  const slots = siblings.map((s) => s.order);
+  // Equal orders (possible after creates) would leave the sequence undecided.
+  for (let i = 1; i < slots.length; i++) if (slots[i]! <= slots[i - 1]!) slots[i] = slots[i - 1]! + 1;
+  const next = [...siblings];
+  next.splice(to, 0, ...next.splice(from, 1));
+  const changed = next.map((s, i) => ({ id: s._id, was: s.order, order: slots[i]! })).filter((s) => s.was !== s.order && !s.id.equals(item._id));
+  const previousOrder = item.order;
+  item.order = slots[to]!;
+  item.updatedBy = new Types.ObjectId(req.user!.id);
+  await Promise.all([
+    item.save(),
+    // The others only made room: they weren't edited, so their "last updated" stays.
+    changed.length ? ContentItem.bulkWrite(changed.map(({ id, order }) => ({ updateOne: { filter: { _id: id }, update: { $set: { order } }, timestamps: false } }))) : null,
+  ]);
+  invalidateCatalog();
+  await auditItem(req, item.type === 'section' ? 'section_reordered' : 'content_reordered', item, 'Moved', {
+    ...(item.type === 'section' ? { section: item.key } : {}),
+    previous: previousOrder,
+    next: item.order,
+    previousPosition: from + 1,
+    position: to + 1,
+  }, ` from position ${from + 1} to position ${to + 1}`);
+  return 'Moved';
+}
+
+/** Moves an entry among its siblings (live entries only): one step up or down, or to a position. */
 export const moveContent = asyncHandler(async (req: Request, res: Response) => {
-  const { direction } = req.body as { direction: 'up' | 'down' };
+  const { direction, position: target } = req.body as MoveContentInput;
   const item = await ContentItem.findById(req.params.id);
   if (!item) throw AppError.notFound('Content not found');
   if (item.archivedAt) throw AppError.conflict('Archived entries have no position');
+  if (target !== undefined) {
+    const message = await moveToPosition(req, item, target);
+    sendSuccess(res, serializeItem(item), 200, undefined, message);
+    return;
+  }
 
   const neighbour = await ContentItem.findOne({
     ...siblingFilter(item),

@@ -24,11 +24,10 @@ function serializePage(page: PageRow, featureOff: boolean, parentOff: string | n
     category: page.category,
     /** Which signed-in users it is for: 'all', or 'adult' (18+). Fixed by the app, shown to the administrator. */
     audience: registered(page.pageKey)?.audience ?? 'all',
-    enabled: page.enabled,
+    // A feature's page is open exactly while its feature is on (Manage Games).
+    enabled: registered(page.pageKey)?.section ? !featureOff : page.enabled,
     sortOrder: page.sortOrder,
     isSystemPage: page.isSystemPage,
-    /** Its feature is switched off under Content, which closes the page whatever is set here. */
-    featureOff,
     /** The page it belongs to, when that one is hidden and closes this one with it. */
     closedBy: parentOff,
     createdAt: page.createdAt,
@@ -69,13 +68,14 @@ export const setPageEnabled = asyncHandler(async (req: Request, res: Response) =
   const { pageKey } = req.params;
   const target = registered(pageKey);
   if (!target) throw AppError.notFound('Page not found');
+  if (target.section) throw AppError.conflict(`${target.title} is switched on and off in Manage Games.`);
   await ensurePagesSeeded();
 
   if (!enabled && isAppPage(target) && target.audience === 'all') {
-    // Someone who signs in has to arrive somewhere, whatever their age.
-    const others = USER_PAGES.filter((p) => isAppPage(p) && p.audience === 'all' && p.pageKey !== pageKey).map((p) => p.pageKey);
+    // Someone who signs in has to arrive somewhere, whatever their age. Games doesn't count: Manage Games can close it.
+    const others = USER_PAGES.filter((p) => isAppPage(p) && !p.section && p.audience === 'all' && p.pageKey !== pageKey).map((p) => p.pageKey);
     if (!(await PageConfig.exists({ pageKey: { $in: others }, enabled: true }))) {
-      throw AppError.conflict('This is the last page every user can open. Show another page before hiding it.');
+      throw AppError.conflict('This is the last page every user can open. Enable another page before disabling this one.');
     }
   }
 
@@ -93,7 +93,7 @@ export const setPageEnabled = asyncHandler(async (req: Request, res: Response) =
   }
   const page = await PageConfig.findOne({ pageKey }).populate('updatedBy', 'name email').lean<PageRow>();
   if (!page) throw AppError.notFound('Page not found');
-  sendSuccess(res, serializePage(page, (await featureOffKeys()).has(pageKey), closedBy(pageKey, await hiddenPageKeys())), 200, undefined, enabled ? 'Page enabled successfully' : 'Page hidden successfully');
+  sendSuccess(res, serializePage(page, (await featureOffKeys()).has(pageKey), closedBy(pageKey, await hiddenPageKeys())), 200, undefined, enabled ? 'Page enabled successfully' : 'Page disabled successfully');
 });
 
 /** GET /api/pages/access: which pages are closed to the signed-in account, for its navigation. */

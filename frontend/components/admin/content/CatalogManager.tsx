@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArchiveRestore, ArrowDown, ArrowUp, Archive, BookOpenCheck, Code2, Eye, Grid3x3, Layers, PencilLine, Plus, Search, Star, X } from 'lucide-react';
+import { ArchiveRestore, ArrowDown, ArrowUp, Archive, BookOpenCheck, Code2, Eye, Grid3x3, Layers, PencilLine, Plus, Search, Star, X, type LucideIcon } from 'lucide-react';
 import { adminContentApi, type AdminContentItem, type BulkPatch, type BulkTarget, type ContentSort, type ContentStatus } from '@/lib/api/adminContent';
 import { isImplemented } from '@/lib/content/catalogManifest';
 import { GAMES, GAME_CATEGORIES } from '@/components/games/games';
@@ -20,13 +20,11 @@ import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
 import { useDebounce } from '@/hooks/useDebounce';
 import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
-import { ContentNav } from './ContentNav';
 import type { ContentTypeInfo } from './contentTypes';
 import { ContentFormDialog } from './ContentFormDialog';
 import { ClassSubjectMatrix } from './ClassSubjectMatrix';
 import { FeatureSurfaces } from './FeatureSurfaces';
 import { GamePreview } from './GamePreview';
-import { ClassCardsPreview } from '@/components/kid-games/cards/ClassCardsPreview';
 import { useTaxonomy } from './useTaxonomy';
 
 const PAGE_SIZE = 25;
@@ -78,11 +76,11 @@ function StatusBadges({ item, feature }: { item: AdminContentItem; feature: bool
  * server (/api/admin/content/*), which checks the administrator role on every call; nothing here
  * decides permissions. Changes invalidate the cached catalog the rest of the app reads.
  *
- * Games and Kid Games also get: the feature's three switches (feature / landing block / dashboard
+ * Games and Kid Games (Manage Games) also get: the feature's three switches (feature / landing block / dashboard
  * block), per-game Dashboard, Landing and Featured switches, filters for each, a preview, and bulk
  * changes — to the picked rows, or (Kid Games) to a whole class and/or subject.
  */
-export function CatalogManager({ info }: { info: ContentTypeInfo }) {
+export function CatalogManager({ info, header }: { info: ContentTypeInfo; header?: { title: string; description: string; icon: LucideIcon; tabs: ReactNode } }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const isKid = info.type === 'kid_game';
@@ -262,10 +260,10 @@ export function CatalogManager({ info }: { info: ContentTypeInfo }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
-        eyebrow="Content"
-        icon={info.icon}
-        title={info.label}
-        description={info.description}
+        eyebrow="Website & content"
+        icon={header?.icon ?? info.icon}
+        title={header?.title ?? info.label}
+        description={header?.description ?? info.description}
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" />
@@ -273,7 +271,7 @@ export function CatalogManager({ info }: { info: ContentTypeInfo }) {
           </Button>
         }
       />
-      <ContentNav />
+      {header?.tabs}
 
       {info.feature && <FeatureSurfaces feature={info.feature} label={info.label} />}
 
@@ -290,8 +288,6 @@ export function CatalogManager({ info }: { info: ContentTypeInfo }) {
           </>
         )}
       </section>
-
-      {info.type === 'class' && <ClassCardsPreviewPanel />}
 
       {info.type === 'subject' && (
         <section aria-labelledby="class-subjects" className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
@@ -316,7 +312,7 @@ export function CatalogManager({ info }: { info: ContentTypeInfo }) {
             </span>
             <div className="min-w-0">
               <h2 id="bulk-scope" className="text-sm font-semibold text-foreground">Change a whole class or subject</h2>
-              <p className="text-xs text-muted">Applies to every Kid Game in it, e.g. “Class 1 → Disable” or “Hindi → Show on landing”. To switch a class or subject itself off, use Classes or Subjects.</p>
+              <p className="text-xs text-muted">Applies to every Kid Game in it, e.g. “Class 1 → Disable” or “Hindi → Show on landing”. To switch a class or subject itself off, use Manage Courses or Subjects.</p>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -647,18 +643,5 @@ function ArcadeIcon({ slug }: { slug: string }) {
     >
       <Icon className="h-5 w-5" strokeWidth={1.8} />
     </span>
-  );
-}
-
-/** The class cards as users get them — the shared preview, under this page's heading. */
-function ClassCardsPreviewPanel() {
-  return (
-    <section aria-labelledby="class-cards-preview" className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
-      <h2 id="class-cards-preview" className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Eye className="h-4 w-4 text-accent" aria-hidden />
-        Preview: class cards as users see them
-      </h2>
-      <ClassCardsPreview />
-    </section>
   );
 }

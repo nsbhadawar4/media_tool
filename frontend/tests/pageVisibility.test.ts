@@ -58,10 +58,9 @@ test('menu: hidden pages leave, come back in the same place, and take nothing el
   for (const page of Object.values(WIDGET_PAGE)) assert.ok(routes.includes(page), page);
 });
 
-test('admin menu: Manage Pages in place of Landing page; the sections screen keeps its address', () => {
+test('admin menu: Manage Pages in place of Landing page', () => {
   const items = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
   assert.equal(items.find((i) => i.label === 'Manage Pages')?.href, '/admin/pages');
   assert.ok(!items.some((i) => i.label === 'Landing page'));
   assert.deepEqual(adminCrumbs('/admin/pages').map((c) => c.label), ['Admin', 'Manage Pages']);
-  assert.deepEqual(adminCrumbs('/admin/content/sections').map((c) => c.label), ['Admin', 'Content', 'Landing page']);
 });

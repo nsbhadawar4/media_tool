@@ -18,6 +18,7 @@ import { User } from '../src/models/User';
 import { ContentItem } from '../src/models/ContentItem';
 import { Course } from '../src/models/Course';
 import { ActivityLog } from '../src/models/ActivityLog';
+import { SiteSetting } from '../src/models/SiteSetting';
 import { CATALOG_SEED } from '../src/content/catalogSeed';
 
 const PASSWORD = 'Strong-Passw0rd';
@@ -213,6 +214,43 @@ test('reorder moves an entry past its neighbour, within its own group', async ()
   assert.equal(top.message, 'Already first');
   assert.equal((await audit('content_reordered')).length, 1);
   assert.equal((await call('POST', `/api/admin/content/items/${second._id}/move`, { direction: 'sideways' }, admin)).status, 400);
+});
+
+test('reorder to a position: the ones in between shift, the public catalog follows, and it is one audit entry', async () => {
+  const live = async () => (await ContentItem.find({ type: 'section', archivedAt: null }).sort({ order: 1, _id: 1 }).lean()).map((i) => i.key);
+  const before = await live();
+  const last = await item('section', before.at(-1)!);
+  const untouched = (await item('section', before[0]!)).updatedAt.getTime();
+  const url = `/api/admin/content/items/${last._id}/move`;
+
+  const audited = (await audit('section_reordered')).length;
+  assert.equal((await call('POST', url, { position: 2 }, admin)).message, 'Moved');
+  const expected = [before[0]!, before.at(-1)!, ...before.slice(1, -1)];
+  assert.deepEqual(await live(), expected);
+  const shown = (await call('GET', '/api/content/catalog')).data.sections as Array<{ key: string; order: number }>;
+  assert.deepEqual([...shown].sort((a, b) => a.order - b.order).map((s) => s.key), expected);
+  assert.equal((await audit('section_reordered')).length, audited + 1);
+  assert.equal((await item('section', before[0]!)).updatedAt.getTime(), untouched);
+
+  assert.equal((await call('POST', url, { position: 2 }, admin)).message, 'Already there');
+  assert.equal((await call('POST', url, { position: 9999 }, admin)).status, 200, 'past the end is the end');
+  assert.deepEqual(await live(), before);
+  for (const bad of [{ position: 0 }, { position: 1.5 }, { position: 1, direction: 'up' }, {}]) assert.equal((await call('POST', url, bad, admin)).status, 400);
+  assert.equal((await call('POST', url, { position: 1 }, user)).status, 403);
+  assert.equal((await call('POST', url, { position: 1 })).status, 401);
+  assert.deepEqual(await live(), before);
+});
+
+test('a change made by another server instance shows on the next read, not when the cached copy expires', async () => {
+  const titleOf = async () => ((await call('GET', '/api/content/catalog')).data.sections as Array<{ key: string; title: string }>).find((s) => s.key === 'faq')!.title;
+  const original = await titleOf();
+  // What another instance does: writes the entry, then raises the shared revision. This one's cache is not touched.
+  await ContentItem.updateOne({ type: 'section', key: 'faq' }, { $set: { title: 'Changed elsewhere' } });
+  assert.equal(await titleOf(), original, 'still cached');
+  await SiteSetting.updateOne({ key: 'catalog' }, { $inc: { revision: 1 } }, { upsert: true });
+  assert.equal(await titleOf(), 'Changed elsewhere');
+  await ContentItem.updateOne({ type: 'section', key: 'faq' }, { $set: { title: original } });
+  await SiteSetting.updateOne({ key: 'catalog' }, { $inc: { revision: 1 } });
 });
 
 test('delete archives (users lose it), and restore brings it back', async () => {

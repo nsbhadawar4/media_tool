@@ -19,8 +19,8 @@ const THEMES = [
 
 /** Where the website itself is configured — all of it lives in the content pages. */
 const WEBSITE_LINKS = [
-  { href: '/admin/content/sections', label: 'Website sections', hint: 'Turn public sections on or off, and reorder them' },
-  { href: '/admin/content', label: 'Content overview', hint: 'Classes, subjects, courses and games' },
+  { href: '/admin/pages?page=landing', label: 'Website sections', hint: 'Turn public sections on or off, and reorder them' },
+  { href: '/admin/dashboard#website-content', label: 'Website content', hint: 'Classes, subjects, courses and games, on the Dashboard' },
 ] as const;
 
 /**

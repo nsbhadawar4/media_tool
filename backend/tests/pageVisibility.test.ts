@@ -78,7 +78,7 @@ test('before anything is stored every page is open; the first list adds them all
   const res = await call('GET', '/api/admin/pages', admin);
   assert.equal(res.status, 200);
   assert.deepEqual(res.data.map((p: { pageKey: string }) => p.pageKey), USER_PAGES.map((p) => p.pageKey));
-  assert.ok(res.data.every((p: { enabled: boolean; featureOff: boolean; updatedBy: unknown }) => p.enabled && !p.featureOff && p.updatedBy === null));
+  assert.ok(res.data.every((p: { enabled: boolean; updatedBy: unknown }) => p.enabled && p.updatedBy === null));
 });
 
 test('settings removed while the server runs come back as visible', async () => {
@@ -91,33 +91,33 @@ test('settings removed while the server runs come back as visible', async () => 
 test('only administrators list or switch pages, and only their visibility', async () => {
   assert.equal((await call('GET', '/api/admin/pages')).status, 401);
   assert.equal((await call('GET', '/api/admin/pages', user)).status, 403);
-  assert.equal((await set('games', false, user)).status, 403);
-  assert.equal((await set('games', 'no')).status, 400);
-  assert.equal((await call('PATCH', '/api/admin/pages/games', admin, { enabled: false, route: '/evil' })).status, 400);
+  assert.equal((await set('courses', false, user)).status, 403);
+  assert.equal((await set('courses', 'no')).status, 400);
+  assert.equal((await call('PATCH', '/api/admin/pages/courses', admin, { enabled: false, route: '/evil' })).status, 400);
   assert.equal((await set('not-a-page', false)).status, 404);
   assert.equal((await call('GET', '/api/pages/access')).status, 401);
   assert.deepEqual((await access(user)).hidden, []);
 });
 
 test('hiding a page closes it for users and not for administrators; showing it again reopens it; both audited once', async () => {
-  const hide = await set('games', false);
+  const hide = await set('courses', false);
   assert.equal(hide.status, 200);
-  assert.equal(hide.message, 'Page hidden successfully');
+  assert.equal(hide.message, 'Page disabled successfully');
   assert.deepEqual([hide.data.enabled, hide.data.updatedBy.name], [false, 'Root']);
-  assert.deepEqual(await access(user), { hidden: ['/games'], home: '/dashboard' });
+  assert.deepEqual(await access(user), { hidden: ['/courses'], home: '/dashboard' });
   assert.deepEqual((await access(admin)).hidden, []);
 
-  await set('games', false); // a repeated click changes nothing
+  await set('courses', false); // a repeated click changes nothing
   let log = await ActivityLog.find({ action: 'page_disabled' }).lean();
   assert.equal(log.length, 1);
-  assert.deepEqual([log[0]!.targetName, log[0]!.metadata?.page, log[0]!.performedByEmail], ['Games', 'games', 'root@example.com']);
+  assert.deepEqual([log[0]!.targetName, log[0]!.metadata?.page, log[0]!.performedByEmail], ['Courses', 'courses', 'root@example.com']);
 
   // Another sign-in, and another deployment's seed, find the same state.
-  assert.deepEqual((await access(await login('kid@example.com', 'user'))).hidden, ['/games']);
+  assert.deepEqual((await access(await login('kid@example.com', 'user'))).hidden, ['/courses']);
   await seedPages();
-  assert.equal((await PageConfig.findOne({ pageKey: 'games' }).lean())!.enabled, false);
+  assert.equal((await PageConfig.findOne({ pageKey: 'courses' }).lean())!.enabled, false);
 
-  const show = await set('games', true);
+  const show = await set('courses', true);
   assert.equal(show.message, 'Page enabled successfully');
   assert.deepEqual((await access(user)).hidden, []);
   log = await ActivityLog.find({ action: 'page_enabled' }).lean();
@@ -125,19 +125,19 @@ test('hiding a page closes it for users and not for administrators; showing it a
 });
 
 test('the page gate believes only a verified session: a forged admin cookie gets a visitor’s answer', async () => {
-  await set('kid-games', false);
-  assert.deepEqual(await gate(user), { hidden: ['/kid-games'], home: '/dashboard' });
+  await set('profile', false);
+  assert.deepEqual(await gate(user), { hidden: ['/profile'], home: '/dashboard' });
   assert.deepEqual((await gate(admin)).hidden, []);
   const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
   const forged = `mt_session=${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: String((await User.findOne({ role: 'admin' }))!._id), role: 'admin' })}.`;
-  assert.deepEqual(await gate(forged), { hidden: ['/knowledge', '/kid-games'], home: '/' });
-  assert.deepEqual(await gate(), { hidden: ['/knowledge', '/kid-games'], home: '/' });
+  assert.deepEqual(await gate(forged), { hidden: ['/knowledge', '/profile'], home: '/' });
+  assert.deepEqual(await gate(), { hidden: ['/knowledge', '/profile'], home: '/' });
   // Signed out: the same token no longer counts.
   const old = await login('root@example.com', 'admin');
   assert.deepEqual((await gate(old)).hidden, []);
   await call('POST', '/api/auth/logout', old);
-  assert.deepEqual((await gate(old)).hidden, ['/knowledge', '/kid-games']);
-  await set('kid-games', true);
+  assert.deepEqual((await gate(old)).hidden, ['/knowledge', '/profile']);
+  await set('profile', true);
 });
 
 test('the API refuses a hidden page’s data to users and visitors, never to administrators', async () => {
@@ -146,7 +146,6 @@ test('the API refuses a hidden page’s data to users and visitors, never to adm
     ['activity', '/api/activity'],
     ['dashboard', '/api/dashboard/recent'],
     ['manage-storage', '/api/dashboard/storage'],
-    ['kid-games', '/api/kid-games/progress'],
     ['courses', '/api/content/courses'],
     ['knowledge', '/api/content/knowledge'],
   ];
@@ -172,15 +171,25 @@ test('Courses hidden: Admin course management is untouched', async () => {
 test('pages and landing page sections are separate: neither switch moves the other', async () => {
   const sections = async () => JSON.stringify((await call('GET', '/api/content/catalog')).data);
   const before = await sections();
-  for (const key of ['games', 'kid-games', 'classes']) await set(key, false);
+  for (const key of ['courses', 'classes']) await set(key, false);
   assert.equal(await sections(), before);
-  for (const key of ['games', 'kid-games', 'classes']) await set(key, true);
+  for (const key of ['courses', 'classes']) await set(key, true);
+});
 
-  const section = (await ContentItem.findOne({ type: 'section', key: 'games' }))!;
-  await call('PATCH', `/api/admin/content/items/${section._id}`, admin, { isEnabled: false });
-  const games = (await call('GET', '/api/admin/pages', admin)).data.find((p: { pageKey: string }) => p.pageKey === 'games');
-  assert.deepEqual([games.enabled, games.featureOff], [true, true], 'the list says why the page is closed');
-  await call('PATCH', `/api/admin/content/items/${section._id}`, admin, { isEnabled: true });
+test('Games and Kid Games have one switch, their feature’s: Manage Pages reports it and refuses to change it', async () => {
+  const enabled = async (key: string) => (await call('GET', '/api/admin/pages', admin)).data.find((p: { pageKey: string }) => p.pageKey === key).enabled;
+  for (const key of ['games', 'kid-games']) {
+    assert.equal((await set(key, false)).status, 409, key);
+    // Whatever an earlier version stored for the page no longer counts.
+    await PageConfig.updateOne({ pageKey: key }, { $set: { enabled: false } });
+    assert.equal(await enabled(key), true);
+    assert.deepEqual((await access(user)).hidden, []);
+    const section = (await ContentItem.findOne({ type: 'section', key }))!;
+    await call('PATCH', `/api/admin/content/items/${section._id}`, admin, { isEnabled: false });
+    assert.equal(await enabled(key), false, 'the list follows the feature');
+    await call('PATCH', `/api/admin/content/items/${section._id}`, admin, { isEnabled: true });
+    assert.equal(await enabled(key), true);
+  }
 });
 
 test('landing page hidden: visitors go to sign-in, signed-in users to their own area, administrators still open it', async () => {
@@ -195,7 +204,7 @@ test('landing page hidden: visitors go to sign-in, signed-in users to their own 
 test('home moves to the first open page, and the last one can’t be hidden', async () => {
   await set('dashboard', false);
   assert.equal((await access(user)).home, '/manage-storage');
-  const own = USER_PAGES.filter((p) => !p.isPublic).map((p) => p.pageKey);
+  const own = USER_PAGES.filter((p) => !p.isPublic && !p.section).map((p) => p.pageKey);
   for (const key of own.slice(1, -1)) assert.equal((await set(key, false)).status, 200, key);
   assert.equal((await access(user)).home, '/settings');
   assert.equal((await set('settings', false)).status, 409);

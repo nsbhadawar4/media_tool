@@ -1,6 +1,6 @@
-import { Activity, BookOpenCheck, FileText, FolderClosed, Gamepad2, Globe, GraduationCap, HardDrive, Image as ImageIcon, LayoutDashboard, Library, PanelsTopLeft, Puzzle, Settings, Trash2, UserRound, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpenCheck, FileText, FolderClosed, Gamepad2, Globe, GraduationCap, HardDrive, Image as ImageIcon, LayoutDashboard, Library, Navigation, PanelsTopLeft, Puzzle, Settings, Shapes, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 
-/** The icons named in the page registry (backend/src/content/userPages.ts). */
+/** The icons named in the page registry (backend/src/content/userPages.ts), and the site parts' (sectionRules.ts). */
 export const PAGE_ICONS: Record<string, LucideIcon> = {
   landing: Globe,
   dashboard: LayoutDashboard,
@@ -17,6 +17,8 @@ export const PAGE_ICONS: Record<string, LucideIcon> = {
   'kid-games': Puzzle,
   profile: UserRound,
   settings: Settings,
+  subjects: Shapes,
+  navigation: Navigation,
 };
 
 /** For a page whose icon isn't listed above. */

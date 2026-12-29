@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api/client';
 import type { Course } from '@/lib/api/content';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 import { Toggle } from '@/components/ui/Toggle';
 import { cn } from '@/utils/cn';
 import { useTaxonomy } from './useTaxonomy';
@@ -61,8 +62,7 @@ export function CourseEditor({ course }: { course?: Course }) {
   // Classes and subjects from the database: a course goes in a class and a subject that class offers.
   const tax = useTaxonomy();
   const subjectOptions = tax.subjectsOffered(classLevel ? Number(classLevel) : null);
-  const [isEnabled, setEnabled] = useState(course?.isEnabled ?? true);
-  const [isVisible, setVisible] = useState(course?.isVisible ?? true);
+  const [isEnabled, setEnabled] = useState(true);
   const [lessons, setLessons] = useState<LessonDraft[]>(() => (course?.lessons ?? []).map((l) => newLesson({ title: l.title, body: l.body, url: l.url ?? '' })));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -88,8 +88,8 @@ export function CourseEditor({ course }: { course?: Course }) {
         ageGroup: ageGroup.trim() || null,
         learningObjective: learningObjective.trim(),
         lessons: lessons.map((l) => ({ title: l.title.trim(), body: l.body, url: l.url.trim() || null })),
-        isEnabled,
-        isVisible,
+        // An existing course is switched in the Lesson courses list; here only a new one gets its first state.
+        ...(course ? {} : { isEnabled }),
         ...(slug.trim() ? { slug: slug.trim().toLowerCase() } : {}),
       };
       return course ? adminContentApi.updateCourse(course.id, input) : adminContentApi.createCourse(input);
@@ -250,20 +250,23 @@ export function CourseEditor({ course }: { course?: Course }) {
 
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-sm font-semibold text-foreground">Publishing</h2>
-          <label className="flex items-start justify-between gap-4">
-            <span>
-              <span className="block text-sm font-medium text-foreground">Enabled</span>
-              <span className="block text-xs text-muted">Off: the course can&apos;t be opened at all.</span>
-            </span>
-            <Toggle checked={isEnabled} onChange={setEnabled} label="Course enabled" />
-          </label>
-          <label className="flex items-start justify-between gap-4">
-            <span>
-              <span className="block text-sm font-medium text-foreground">Visible</span>
-              <span className="block text-xs text-muted">Off: left out of /courses, but opens from its link.</span>
-            </span>
-            <Toggle checked={isVisible} onChange={setVisible} label="Course visible" />
-          </label>
+          {course ? (
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-foreground">Status</p>
+                <p className="text-xs text-muted">Enable or disable it in the Lesson courses list.</p>
+              </div>
+              {course.isEnabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="danger">Disabled</Badge>}
+            </div>
+          ) : (
+            <label className="flex items-start justify-between gap-4">
+              <span>
+                <span className="block text-sm font-medium text-foreground">Enabled</span>
+                <span className="block text-xs text-muted">Off: the course can&apos;t be opened at all. Change it later in the Lesson courses list.</span>
+              </span>
+              <Toggle checked={isEnabled} onChange={setEnabled} label="Course enabled" />
+            </label>
+          )}
         </section>
       </div>
 

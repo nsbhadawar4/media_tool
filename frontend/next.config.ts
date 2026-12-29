@@ -106,6 +106,13 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
+      // Every kind of content has one screen; the earlier addresses lead to it.
+      { source: '/admin/content/:type(games|arcade)', destination: '/admin/games', permanent: false },
+      { source: '/admin/content/kid-games', destination: '/admin/games?tab=kid-games', permanent: false },
+      { source: '/admin/content/:page(dashboard|navigation)', destination: '/admin/pages?page=:page', permanent: false },
+      // The content overview is part of the Dashboard; landing sections are in Manage Pages.
+      { source: '/admin/content', destination: '/admin/dashboard', permanent: false },
+      { source: '/admin/content/sections', destination: '/admin/pages?page=landing', permanent: false },
       // Classes are managed in Manage Courses; the old list's address still works.
       { source: '/admin/content/classes', destination: '/admin/courses', permanent: false },
       // The Knowledge Hub moved from /history; its admin tabs became ?view= on one list.

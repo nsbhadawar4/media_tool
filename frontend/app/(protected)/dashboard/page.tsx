@@ -93,7 +93,7 @@ export default function DashboardPage() {
   const recentFolders = (recentFoldersQuery.data?.data.folders ?? []).slice(0, RECENT_FOLDER_COUNT);
   const viewer = useMediaViewer(recentFiles);
   const firstName = user?.name.trim().split(/\s+/)[0];
-  // Games and Kid Games come and go with their website sections (/admin/content/sections).
+  // Games and Kid Games come and go with their feature (Admin → Manage Games).
   const catalog = useContentCatalog();
   // The dashboard's blocks, in the administrator's order (enabled ones only).
   const widgets = catalog.dashboardWidgets.filter((key) => !WIDGET_PAGE[key] || isOpen(WIDGET_PAGE[key]));
@@ -112,7 +112,7 @@ export default function DashboardPage() {
   const quickActions = allQuickActions.filter((a) => isOpen(a.href ?? a.page ?? '/dashboard'));
 
   /**
-   * Every block of the dashboard, by its widget key (/admin/content/dashboard). Only the enabled
+   * Every block of the dashboard, by its widget key (Admin → Manage Pages → Dashboard). Only the enabled
    * ones render, in the administrator's order — see catalog.dashboardWidgets, which also leaves
    * Games and Kid Games out while their feature is off.
    */

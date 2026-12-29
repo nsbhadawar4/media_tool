@@ -18,7 +18,6 @@ import {
   MessageSquareDashed,
   MessagesSquare,
   ShieldAlert,
-  UserCheck,
   UserRound,
   UserX,
   Video,
@@ -29,12 +28,11 @@ import { REVIEW_CATEGORY_LABEL } from '@/lib/api/reviews';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
 import { DashboardPanel, PanelEmpty, PanelRowsSkeleton } from '@/components/admin/dashboard/DashboardPanel';
-import { UserStatusBadge, useUserStatusAction } from '@/components/admin/users/UserStatus';
+import { UserStatusBadge } from '@/components/admin/users/UserStatus';
 import { PlanBadge, ProviderBadge, RoleBadge } from '@/components/admin/users/AccountBadges';
 import { UserActivityTimeline } from '@/components/admin/activity/ActivityTimeline';
 import { StarDisplay } from '@/components/reviews/ReviewStars';
@@ -76,13 +74,12 @@ function Verified({ ok, at, na }: { ok: boolean; at?: string | null; na?: boolea
 
 /**
  * /admin/users/[id]: one account in full — what it holds, what it has been doing, its review
- * and Kid Games progress — and the suspend / activate control. Password data never leaves
+ * and Kid Games progress — (it is suspended or activated in the Users list). Password data never leaves
  * the server; the API this reads from does not include it.
  */
 export default function AdminUserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user: currentUser } = useAuth();
-  const status = useUserStatusAction();
 
   const query = useQuery({
     queryKey: ['admin', 'users', 'detail', id],
@@ -151,19 +148,15 @@ export default function AdminUserDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
-              <Button
-                variant={user.isActive ? 'danger' : 'primary'}
-                size="sm"
-                // The API refuses this too; an admin suspending themselves would be locked out.
-                disabled={isSelf || status.isPending}
-                onClick={() => status.request({ id: user.id, name: user.name, email: accountLabel(user), isActive: user.isActive })}
-              >
-                {user.isActive ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-                {user.isActive ? 'Suspend account' : 'Activate account'}
-              </Button>
-              {isSelf && <p className="text-[11px] text-subtle">You can&apos;t suspend your own account.</p>}
-            </div>
+            {!isSelf && (
+              <p className="shrink-0 text-xs text-muted">
+                {user.isActive ? 'Suspend' : 'Activate'} this account in the{' '}
+                <Link href="/admin/users" className="font-medium text-accent hover:underline">
+                  Users list
+                </Link>
+                .
+              </p>
+            )}
           </div>
         )}
         {user && !user.isActive && (
@@ -324,7 +317,6 @@ export default function AdminUserDetailPage() {
         </DashboardPanel>
       </div>
 
-      {status.dialog}
     </div>
   );
 }

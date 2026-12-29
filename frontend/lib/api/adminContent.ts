@@ -30,6 +30,8 @@ export interface AdminContentItem {
   featured: boolean;
   /** 'code': seeded from the app's own catalog; 'admin': added in the admin panel. */
   source: 'code' | 'admin';
+  /** Classes: still a draft in Manage Courses, shown nowhere whatever its switches say. */
+  draft: boolean;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -140,6 +142,8 @@ export const adminContentApi = {
   create: (input: CreateContentInput) => api.post<AdminContentItem>('/api/admin/content/items', input),
   update: (id: string, input: UpdateContentInput) => api.patch<AdminContentItem>(`/api/admin/content/items/${id}`, input),
   move: (id: string, direction: 'up' | 'down') => api.post<AdminContentItem>(`/api/admin/content/items/${id}/move`, { direction }),
+  /** Straight to a position among its siblings (1 = first). */
+  moveTo: (id: string, position: number) => api.post<AdminContentItem>(`/api/admin/content/items/${id}/move`, { position }),
   archive: (id: string) => api.delete<AdminContentItem>(`/api/admin/content/items/${id}`),
   restore: (id: string) => api.post<AdminContentItem>(`/api/admin/content/items/${id}/restore`),
   bulk: (target: BulkTarget, patch: BulkPatch) => api.post<{ matched: number; changed: number }>('/api/admin/content/items/bulk', { ...target, patch }),

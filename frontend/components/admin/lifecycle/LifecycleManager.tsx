@@ -252,7 +252,7 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
           <>
             <StatCard index={0} icon={copy.icon} label={copy.total} value={String(counts.all)} hint="Restorable" color="#A8B1B8" />
             <StatCard index={1} icon={GraduationCap} label="Classes" value={String(counts.class)} hint="Manage Courses" />
-            <StatCard index={2} icon={Library} label="Subjects" value={String(counts.subject)} hint="Content → Subjects" color="#266569" />
+            <StatCard index={2} icon={Library} label="Subjects" value={String(counts.subject)} hint="Subjects" color="#266569" />
             <StatCard index={3} icon={Layers} label="Courses" value={String(counts.course)} hint="A subject in a class" color="#6BB3E2" />
             <StatCard index={4} icon={BookOpen} label="Chapters" value={String(counts.chapter)} hint="With their lessons" accent="warning" />
             <StatCard index={5} icon={Puzzle} label="Games & more" value={String(counts.kid_game + counts.game + counts.section + counts.knowledge)} hint="Games, sections, knowledge" color="#F59E0B" />

@@ -4,7 +4,8 @@ import type { PageAudience } from '../utils/audience';
  * The registry of user-facing pages: the landing page and every real page a signed-in user can open,
  * with its address.
  * What a page *is* lives here, in code; whether it is open to users lives in the database
- * (PageConfig), where an administrator switches it in Admin → Manage Pages. A page is open to someone
+ * (PageConfig), where an administrator switches it in Admin → Manage Pages — or, for Games and Kid Games,
+ * in their feature's own switch (`section`). A page is open to someone
  * when it is switched on AND meant for their age (`audience`).
  *
  * Adding a page to the app: add it here and give its folder a layout with
@@ -32,16 +33,19 @@ export interface UserPage {
   parent?: string;
   /** Part of the website (its header and footer), not of the user app. Visitors open it without signing in, unless `audience` limits it. */
   isPublic?: boolean;
-  /** The website section that is also this feature's master switch (Content → Games / Kid Games). */
+  /**
+   * The website section whose switch (Admin → Manage Games) opens and closes this page. It is the page's
+   * only switch: PageConfig.enabled is not used for such a page.
+   */
   section?: string;
 }
 
 export const LANDING_ROUTE = '/';
 
 export const USER_PAGES: readonly UserPage[] = [
-  { pageKey: 'landing', title: 'Landing page', description: 'The public home page. Hidden, visitors get the sign-in form and signed-in users their own area.', route: LANDING_ROUTE, icon: 'landing', category: 'website', sortOrder: 5, audience: 'all', isPublic: true },
+  { pageKey: 'landing', title: 'Landing page', description: 'The public home page of the website.', route: LANDING_ROUTE, icon: 'landing', category: 'website', sortOrder: 5, audience: 'all', isPublic: true },
   { pageKey: 'dashboard', title: 'Dashboard', description: 'The user’s home page after signing in.', route: '/dashboard', icon: 'dashboard', category: 'library', sortOrder: 10, audience: 'all' },
-  { pageKey: 'manage-storage', title: 'Storage Management', description: 'Space used and the largest files. Hidden, Folders, Media, Documents, Trash and uploads close with it.', route: '/manage-storage', icon: 'storage', category: 'library', sortOrder: 20, audience: 'adult' },
+  { pageKey: 'manage-storage', title: 'Storage Management', description: 'Space used and the largest files. Folders, Media, Documents and Trash belong to it.', route: '/manage-storage', icon: 'storage', category: 'library', sortOrder: 20, audience: 'adult' },
   { pageKey: 'folders', title: 'Folders', description: 'Personal folders and the files in them.', route: '/folders', icon: 'folders', category: 'library', sortOrder: 30, audience: 'adult', parent: 'manage-storage' },
   { pageKey: 'media', title: 'Media', description: 'The user’s photos and videos.', route: '/media', icon: 'media', category: 'library', sortOrder: 40, audience: 'adult', parent: 'manage-storage' },
   { pageKey: 'documents', title: 'Documents', description: 'The user’s documents, with previews.', route: '/documents', icon: 'documents', category: 'library', sortOrder: 50, audience: 'adult', parent: 'manage-storage' },

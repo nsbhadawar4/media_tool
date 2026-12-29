@@ -16,8 +16,6 @@ export interface ManagedPage {
   enabled: boolean;
   sortOrder: number;
   isSystemPage: boolean;
-  /** Its feature is switched off under Content, which closes the page whatever is set here. */
-  featureOff: boolean;
   /** The hidden page this one belongs to and closes with, by title. */
   closedBy: string | null;
   createdAt: string;

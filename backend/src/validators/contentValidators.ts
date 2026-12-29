@@ -134,6 +134,9 @@ export const updateContentSchema = z
 export type UpdateContentInput = z.infer<typeof updateContentSchema>;
 
 export const moveSchema = z.object({ direction: z.enum(['up', 'down']) }).strict();
+/** Catalog entries: one step up or down, or straight to a position (1 = first) — dragged in the admin list. */
+export const moveContentSchema = z.union([moveSchema, z.object({ position: z.number().int().min(1).max(10_000) }).strict()]);
+export type MoveContentInput = { direction: 'up' | 'down'; position?: undefined } | { position: number; direction?: undefined };
 
 /**
  * One change applied to many arcade games or Kid Games at once: either the ones picked by id, or

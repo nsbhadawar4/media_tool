@@ -543,10 +543,10 @@ function EditorForm({ saved }: { saved: KnowledgeArticle | null }) {
               <p aria-hidden className="mb-1.5 text-[13px] font-medium text-foreground-soft">Availability</p>
               <div className="flex flex-1 items-center justify-between gap-4 rounded-xl border border-border p-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">Enabled</p>
-                  <p className="mt-0.5 text-xs text-muted">Disabled articles are hidden from users.</p>
+                  <p className="text-sm font-semibold text-foreground">{current && !current.isEnabled ? 'Disabled' : 'Enabled'}</p>
+                  <p className="mt-0.5 text-xs text-muted">Disabled articles are hidden from users. {current ? 'Change it in the Knowledge Articles list.' : 'You can change it later in the Knowledge Articles list.'}</p>
                 </div>
-                <Toggle label="Enabled" checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />
+                {!current && <Toggle label="Enabled" checked={draft.isEnabled} onChange={(v) => set('isEnabled', v)} />}
               </div>
             </div>
           </div>

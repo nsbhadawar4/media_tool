@@ -11,10 +11,10 @@ import {
   Files,
   FolderClosed,
   HardDrive,
-  LayoutTemplate,
   LogIn,
   Mail,
   MessageSquareMore,
+  PanelsTopLeft,
   RefreshCw,
   ShieldAlert,
   Smartphone,
@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/Button';
 import { InlineErrorState } from '@/components/ui/ErrorState';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
 import { RecentUsers } from '@/components/admin/dashboard/RecentUsers';
+import { ContentOverview } from '@/components/admin/dashboard/ContentOverview';
 import { Distribution } from '@/components/admin/dashboard/Distribution';
 import { RecentActivity } from '@/components/admin/dashboard/RecentActivity';
 import { PendingReviews } from '@/components/admin/dashboard/PendingReviews';
@@ -49,7 +50,7 @@ const QUICK_LINKS: ReadonlyArray<{ href: string; label: string; hint: string; ic
   { href: '/admin/users', label: 'Manage users', hint: 'Accounts, status and plans', icon: Users },
   { href: '/admin/reviews', label: 'Reviews', hint: 'Moderate and publish', icon: Star },
   { href: '/admin/activity', label: 'Activity', hint: 'The full audit log', icon: Activity },
-  { href: '/admin/content', label: 'Content', hint: 'Sections, classes, courses, games', icon: LayoutTemplate },
+  { href: '/admin/pages', label: 'Manage Pages', hint: 'Pages and their sections', icon: PanelsTopLeft },
 ];
 
 /**
@@ -193,6 +194,9 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </section>
+
+      {/* Every kind of managed content, with its counts and the way to its screen. */}
+      <ContentOverview />
 
       {/* Classes 1–5 exactly as visitors and users see them (the shared card, the live catalog). */}
       <section aria-labelledby="learn-by-class-heading" className="flex flex-col gap-3">

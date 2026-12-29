@@ -1,6 +1,7 @@
 import type { AnyBulkWriteOperation, QueryFilter } from 'mongoose';
 import { ContentItem, type IContentItem } from '../models/ContentItem';
 import { Course } from '../models/Course';
+import { SiteSetting } from '../models/SiteSetting';
 import { CATALOG_SEED, type CatalogSeedEntry } from '../content/catalogSeed';
 import { FEATURE_SECTIONS, type ContentType } from '../config/constants';
 import { logger } from '../utils/logger';
@@ -190,16 +191,34 @@ const GROUP: Record<ContentType, Exclude<keyof PublicCatalog, 'courses'>> = {
 
 /** Milliseconds a cached catalog is served before it is read again (each instance has its own). */
 const CACHE_MS = 30_000;
-let cache: { at: number; value: PublicCatalog } | null = null;
+let cache: { at: number; revision: number | null; value: PublicCatalog } | null = null;
 
-/** Drops this instance's cached catalog — after any admin change, so the change shows at once here. */
+/**
+ * After any admin change: drops this instance's cached catalog, and raises the shared revision so every
+ * other one (the server that renders the public pages, other deployments' instances) reads it again
+ * on its next request instead of showing the old state until its copy expires.
+ */
 export function invalidateCatalog(): void {
   cache = null;
+  SiteSetting.updateOne({ key: 'catalog' }, { $inc: { revision: 1 } }, { upsert: true }).catch((err: unknown) => {
+    logger.warn(`content catalog: other instances not told of a change (${err instanceof Error ? err.message : String(err)})`);
+  });
 }
+
+/** The shared revision; null when it can't be read (the cached copy is then trusted until it expires). */
+const catalogRevision = () =>
+  SiteSetting.findOne({ key: 'catalog' }, { revision: 1 })
+    .lean()
+    .then(
+      (doc) => doc?.revision ?? 0,
+      () => null,
+    );
 
 /** Everything that isn't archived, ordered — archived entries simply don't exist for users. */
 export async function getPublicCatalog(): Promise<PublicCatalog> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
+  // Read before the content, so a change made meanwhile can only cause one read too many, never a stale copy.
+  const revision = await catalogRevision();
+  if (cache && Date.now() - cache.at < CACHE_MS && (revision === null || cache.revision === revision)) return cache.value;
   await ensureCatalogSeeded();
   const [rows, courses] = await Promise.all([
     ContentItem.find({ archivedAt: null }).sort({ type: 1, classLevel: 1, subject: 1, order: 1, key: 1 }).lean<IContentItem[]>(),
@@ -248,7 +267,7 @@ export async function getPublicCatalog(): Promise<PublicCatalog> {
     isEnabled: c.isEnabled,
     isVisible: c.isVisible,
   }));
-  cache = { at: Date.now(), value };
+  cache = { at: Date.now(), revision, value };
   return value;
 }
 

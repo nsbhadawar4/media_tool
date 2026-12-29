@@ -189,6 +189,7 @@ import {
   listCoursesQuerySchema,
   scheduleCoursesSchema,
   courseStatsQuerySchema,
+  moveContentSchema,
   moveSchema,
   updateContentSchema,
   updateCourseSchema,
@@ -244,7 +245,7 @@ router.get('/content/items', validate({ query: listContentQuerySchema }), listCo
 router.post('/content/items', validate({ body: createContentSchema }), createContent);
 router.post('/content/items/bulk', validate({ body: bulkUpdateSchema }), bulkUpdateContent);
 router.patch('/content/items/:id', validate({ ...contentId, body: updateContentSchema }), updateContent);
-router.post('/content/items/:id/move', validate({ ...contentId, body: moveSchema }), moveContent);
+router.post('/content/items/:id/move', validate({ ...contentId, body: moveContentSchema }), moveContent);
 router.delete('/content/items/:id', validate(contentId), archiveContent);
 router.post('/content/items/:id/restore', validate(contentId), restoreContent);
 router.get('/content/courses', validate({ query: listCoursesQuerySchema }), listCourses);

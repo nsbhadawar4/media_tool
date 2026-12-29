@@ -417,9 +417,9 @@ function BuilderForm({ initial }: { initial: ManualCourse | null }) {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated px-4 py-3">
                 <div>
                   <p className="text-sm font-medium text-foreground">Visibility</p>
-                  <p className="text-xs text-muted">{draft.isVisible ? 'Visible — shown when published.' : 'Hidden — not shown to learners.'}</p>
+                  <p className="text-xs text-muted">{draft.isVisible ? 'Visible — shown when published.' : 'Hidden — not shown to learners.'}{meta && ' Show or hide it in the Manual Courses list.'}</p>
                 </div>
-                <Toggle checked={draft.isVisible} onChange={(v) => set('isVisible', v)} label="Visible to learners" />
+                {!meta && <Toggle checked={draft.isVisible} onChange={(v) => set('isVisible', v)} label="Visible to learners" />}
               </div>
             </div>
           </section>

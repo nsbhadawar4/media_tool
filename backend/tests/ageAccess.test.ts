@@ -227,7 +227,8 @@ test('an education page hidden by the administrator is hidden at every age', asy
 });
 
 test('one page every age can open always stays', async () => {
-  const everyone = USER_PAGES.filter((p) => !p.isPublic && p.audience === 'all').map((p) => p.pageKey);
+  // Games and Kid Games don't count: their feature's switch (Manage Games) can close them.
+  const everyone = USER_PAGES.filter((p) => !p.isPublic && !p.section && p.audience === 'all').map((p) => p.pageKey);
   for (const key of everyone.slice(0, -1)) assert.equal((await show(key, false)).status, 200, key);
   assert.equal((await show(everyone.at(-1)!, false)).status, 409, 'storage is still shown, but not to a minor');
   assert.equal((await gate(minor)).home, '/settings');

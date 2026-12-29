@@ -4,7 +4,7 @@ import { NAV_ITEMS } from '@/lib/content/catalogManifest';
 import { LOGIN_PATH } from '@/lib/auth/routes';
 
 export interface MarketingLink {
-  /** The nav item it comes from (/admin/content/navigation). */
+  /** The nav item it comes from (Admin → Manage Pages → Navigation). */
   key: string;
   href: string;
   label: string;

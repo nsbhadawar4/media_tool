@@ -73,7 +73,7 @@ export const SITE_SECTIONS: ReadonlyArray<SectionSeed> = [
 
 /**
  * The signed-in dashboard's blocks, in their default order. The dashboard renders the enabled ones
- * in the administrator's order (/admin/content/dashboard); each key is a component in
+ * in the administrator's order (Admin → Manage Pages → Dashboard); each key is a component in
  * app/(protected)/dashboard/page.tsx.
  */
 export const DASHBOARD_WIDGETS: ReadonlyArray<{ key: string; title: string; description: string; order?: number }> = [

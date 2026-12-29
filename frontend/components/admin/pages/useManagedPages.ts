@@ -4,18 +4,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pagesApi, type ManagedPage } from '@/lib/api/pages';
 import { useToast } from '@/lib/toast/ToastContext';
 
-const PAGES_KEY = ['admin', 'pages'] as const;
+export const PAGES_KEY = ['admin', 'pages'] as const;
 
-/** Pages whose hiding takes away more than a page: confirmed first. The rest switch at once. */
-export const HIDE_WARNING: Readonly<Record<string, string>> = {
-  landing: 'The website’s address opens the sign-in form for visitors, and signed-in users go straight to their own area. Administrators can still open it. Its sections and their settings are kept.',
-  'manage-storage': 'Folders, Media, Documents, Trash and uploads close with it for every user. Nothing is deleted: everyone’s files are back when you show it again.',
-  dashboard: 'Users will arrive on the next visible page after signing in instead of their dashboard.',
-  profile: 'Users won’t be able to change their name, photo or password while it is hidden (a forgotten password can still be reset from the sign-in page).',
-  settings: 'Users won’t be able to reach their account settings while it is hidden.',
+/** What else disabling a page does, where that is more than closing it. Added to the confirmation. */
+export const DISABLE_NOTE: Readonly<Record<string, string>> = {
+  landing: 'They get the sign-in form instead, and signed-in users go straight to their own area. Its sections and their settings are kept.',
+  'manage-storage': 'Folders, Media, Documents, Trash and uploads close with it. Nothing is deleted: everyone’s files are back when you enable it again.',
+  dashboard: 'After signing in they arrive on the next enabled page instead.',
+  profile: 'They can’t change their name, photo or password meanwhile (a forgotten password can still be reset from the sign-in page).',
+  settings: 'They can’t reach their account settings meanwhile.',
 };
 
-/** Every managed page, and the switch that shows or hides one: the same state on every admin screen. */
+/** Every managed page, and the switch that enables or disables one. */
 export function useManagedPages({ onSettled }: { onSettled?: () => void } = {}) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -27,7 +27,7 @@ export function useManagedPages({ onSettled }: { onSettled?: () => void } = {}) 
       if (data.pageKey === 'manage-storage') void queryClient.invalidateQueries({ queryKey: PAGES_KEY });
       // Only the row that changed; nothing else on the screen is loaded again.
       queryClient.setQueryData<ManagedPage[]>(PAGES_KEY, (rows) => rows?.map((p) => (p.pageKey === data.pageKey ? data : p)));
-      toast.success(message ?? (data.enabled ? 'Page enabled successfully' : 'Page hidden successfully'));
+      toast.success(message ?? (data.enabled ? 'Page enabled successfully' : 'Page disabled successfully'));
     },
     onError: (err: Error) => toast.error(err.message),
     onSettled,

@@ -15,12 +15,10 @@ import {
   LayoutDashboard,
   Library,
   type LucideIcon,
-  Navigation,
   NotebookPen,
   PanelsTopLeft,
   Puzzle,
   Settings,
-  Shapes,
   Star,
   Trash2,
   UserRound,
@@ -153,24 +151,15 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    // The content-management pages (one per kind of entry), plus their overview.
+    // The content-management pages (one per kind of entry). Their counts are on the Dashboard.
     label: 'Website & content',
     items: [
-      // Lit on its own page and on the content pages without an entry of their own (Landing page).
-      {
-        href: '/admin/content',
-        label: 'Content overview',
-        icon: Shapes,
-        except: ['/admin/content/dashboard', '/admin/content/games', '/admin/content/kid-games', '/admin/content/subjects', '/admin/content/courses', '/admin/content/navigation'],
-      },
-      // Which user-facing pages are open. The home page's sections are managed under Content → Landing page.
+      // Which user-facing pages are open, with the sections of the home page and the user dashboard, and the header's links.
       { href: '/admin/pages', label: 'Manage Pages', icon: PanelsTopLeft },
-      { href: '/admin/content/dashboard', label: 'User dashboard', icon: LayoutDashboard },
-      { href: '/admin/content/games', label: 'Games', icon: Gamepad2 },
-      { href: '/admin/content/kid-games', label: 'Kid Games', icon: Puzzle },
+      // Games and Kid Games: the only place they are switched on or off.
+      { href: '/admin/games', label: 'Manage Games', icon: Gamepad2 },
       { href: '/admin/content/subjects', label: 'Subjects', icon: Library },
       { href: '/admin/content/courses', label: 'Lesson courses', icon: BookOpenCheck },
-      { href: '/admin/content/navigation', label: 'Navigation', icon: Navigation },
     ],
   },
   {

@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe2, LayoutDashboard, Power } from 'lucide-react';
 import { adminContentApi, type AdminContentItem, type UpdateContentInput } from '@/lib/api/adminContent';
+import { PAGES_KEY } from '@/components/admin/pages/useManagedPages';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Toggle } from '@/components/ui/Toggle';
+import { InlineErrorState } from '@/components/ui/ErrorState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatDate, formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -27,7 +30,7 @@ interface Pending {
  * The three switches that decide where a whole feature (Games or Kid Games) appears, each saved
  * on its own entry:
  *  - the feature itself — its website section's ON switch: off, nothing from it appears anywhere
- *    and its pages are closed;
+ *    and its pages are closed. It is the page's only switch: Manage Pages just shows it;
  *  - its block on the public home page — the section's `showOnLanding`;
  *  - its block on the user dashboard — the dashboard widget of the same key.
  * The two surfaces are independent ("Landing: off, Dashboard: on"); both need the feature on.
@@ -48,6 +51,8 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
       setPending(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'content'] });
       void queryClient.invalidateQueries({ queryKey: ['content', 'catalog'] });
+      // Manage Pages shows the feature's state as its page's.
+      void queryClient.invalidateQueries({ queryKey: PAGES_KEY });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -61,7 +66,29 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
       </section>
     );
   }
-  if (!section) return null;
+  if (sections.isError || widgets.isError) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface">
+        <InlineErrorState
+          error={sections.error ?? widgets.error}
+          onRetry={() => {
+            void sections.refetch();
+            void widgets.refetch();
+          }}
+          subject={`the ${label} switches`}
+        />
+      </div>
+    );
+  }
+  if (!section) {
+    return (
+      <p className="rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+        {label} is archived or deleted, so it is off everywhere. Restore its section from{' '}
+        <Link href="/admin/archive" className="font-semibold underline">Archive</Link> or{' '}
+        <Link href="/admin/trash" className="font-semibold underline">Trash / Deleted</Link> to use it again.
+      </p>
+    );
+  }
 
   const featureOn = section.isEnabled && section.isVisible;
   const landingOn = section.showOnLanding;
@@ -71,8 +98,8 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
     <section aria-label={`${label} switches`} className="grid gap-3 md:grid-cols-3">
       <SurfaceCard
         icon={Power}
-        title={`${label} feature`}
-        body={`Master switch. Off: ${label} disappears everywhere and its pages say it is unavailable.`}
+        title={label}
+        body={`The main switch. Off: users can’t open ${label}, and it disappears from the home page, the dashboard and the menus.`}
         on={featureOn}
         item={section}
         busy={save.isPending}
@@ -82,7 +109,7 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
             : setPending({
                 item: section,
                 patch: { isEnabled: false },
-                title: `Turn the whole ${label} feature off?`,
+                title: `Turn ${label} off?`,
                 description: `Signed-in users lose access to ${label} — its pages, its dashboard block and its links — and the home page block goes too. Nothing is deleted; turn it back on at any time.`,
               })
         }
@@ -90,10 +117,10 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
       />
       <SurfaceCard
         icon={Globe2}
-        title="Landing page block"
+        title="On the landing page"
         body={`A ${label} section on the public home page, listing the ${label.toLowerCase()} switched on for the landing page.`}
         on={landingOn}
-        blocked={!featureOn}
+        blockedBy={featureOn ? null : label}
         item={section}
         busy={save.isPending}
         onChange={(on) => save.mutate({ item: section, patch: { showOnLanding: on } })}
@@ -102,10 +129,10 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
       {widget && (
         <SurfaceCard
           icon={LayoutDashboard}
-          title="User dashboard block"
-          body={`The ${label} block on every signed-in user’s dashboard. Its position is set under User dashboard.`}
+          title="On the user dashboard"
+          body={`The ${label} block on every signed-in user’s dashboard. Its position is set in Manage Pages → Dashboard.`}
           on={dashboardOn}
-          blocked={!featureOn}
+          blockedBy={featureOn ? null : label}
           item={widget}
           busy={save.isPending}
           onChange={(on) =>
@@ -115,7 +142,7 @@ export function FeatureSurfaces({ feature, label }: { feature: 'games' | 'kid-ga
                   item: widget,
                   patch: { isEnabled: false },
                   title: `Hide the ${label} block from the dashboard?`,
-                  description: `Users can still open ${label} from the menu while the feature is on.`,
+                  description: `Users can still open ${label} from the menu while ${label} is on.`,
                 })
           }
           accent="#266569"
@@ -141,7 +168,7 @@ function SurfaceCard({
   title,
   body,
   on,
-  blocked = false,
+  blockedBy = null,
   item,
   busy,
   onChange,
@@ -151,14 +178,14 @@ function SurfaceCard({
   title: string;
   body: ReactNode;
   on: boolean;
-  /** Its parent (the feature) is off, so it has no effect right now. */
-  blocked?: boolean;
+  /** The feature's name while that is off: this can't show then, whatever is saved, so it reads as off. */
+  blockedBy?: string | null;
   item: AdminContentItem;
   busy: boolean;
   onChange: (on: boolean) => void;
   accent: string;
 }) {
-  const live = on && !blocked;
+  const live = on && blockedBy === null;
   return (
     <article
       className={cn(
@@ -178,14 +205,15 @@ function SurfaceCard({
         >
           <Icon className="h-4 w-4" />
         </span>
-        <Toggle checked={on} onChange={onChange} label={title} disabled={busy} />
+        <Toggle checked={live} onChange={onChange} label={title} disabled={busy || blockedBy !== null} />
       </div>
       <div className="relative min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          {blocked ? <Badge variant="warning">Feature off</Badge> : on ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
+          {live ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted">{body}</p>
+        {blockedBy && <p className="mt-1 text-xs text-warning">Turn {blockedBy} on first.</p>}
       </div>
       <p className="relative mt-auto text-[11px] text-subtle">
         Updated{' '}

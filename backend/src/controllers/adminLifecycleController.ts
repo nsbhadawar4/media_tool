@@ -190,17 +190,17 @@ function placeOf(kind: Kind, classLevel: number | null, subjectTitle: string | n
     case 'class':
       return { parent: null, location: 'Manage Courses' };
     case 'subject':
-      return { parent: null, location: 'Content → Subjects' };
+      return { parent: null, location: 'Subjects' };
     case 'course':
       return { parent: cls, location: `Manage Courses → ${cls ?? 'class'}` };
     case 'chapter':
       return { parent: [cls, subjectTitle].filter(Boolean).join(' · ') || null, location: `Manage Courses → ${cls ?? 'class'}${subjectTitle ? ` → ${subjectTitle}` : ''}` };
     case 'kid_game':
-      return { parent: [cls, subjectTitle].filter(Boolean).join(' · ') || null, location: 'Content → Kid Games' };
+      return { parent: [cls, subjectTitle].filter(Boolean).join(' · ') || null, location: 'Manage Games → Kid Games' };
     case 'game':
-      return { parent: null, location: 'Content → Games' };
+      return { parent: null, location: 'Manage Games → Games' };
     case 'section':
-      return { parent: null, location: 'Content → Landing page' };
+      return { parent: null, location: 'Manage Pages → Landing page' };
     case 'knowledge':
       return { parent: null, location: 'Knowledge Hub' };
   }

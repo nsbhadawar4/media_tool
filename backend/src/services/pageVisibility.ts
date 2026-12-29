@@ -57,10 +57,15 @@ export async function seedPages(): Promise<void> {
   if (result.upsertedCount) logger.info(`pages: added ${result.upsertedCount} page settings`);
 }
 
-/** Keys of the pages an administrator has hidden, with the pages that belong to them (UserPage.parent). */
+/**
+ * Keys of the pages an administrator has hidden, with the pages that belong to them (UserPage.parent).
+ * Games and Kid Games are never among them: their feature's switch closes them (`section`), so that one
+ * page never has two switches.
+ */
 export async function hiddenPageKeys(): Promise<Set<string>> {
   const rows = await PageConfig.find({ enabled: false }, { pageKey: 1 }).lean<{ pageKey: string }[]>();
   const hidden = new Set(rows.map((r) => r.pageKey));
+  for (const p of USER_PAGES) if (p.section) hidden.delete(p.pageKey);
   for (const p of USER_PAGES) if (p.parent && hidden.has(p.parent)) hidden.add(p.pageKey);
   return hidden;
 }
@@ -98,7 +103,8 @@ export interface PageAccess {
 export async function pageAccessFor(viewer: PageViewer | null): Promise<PageAccess> {
   const hidden = await closedPageKeys(viewer);
   const closed = USER_PAGES.filter((p) => hidden.has(p.pageKey)).map((p) => p.route);
-  const first = viewer ? USER_PAGES.find((p) => isAppPage(p) && !hidden.has(p.pageKey)) : undefined;
+  // Never a page its feature may have closed (Games): setPageEnabled keeps another one open.
+  const first = viewer ? USER_PAGES.find((p) => isAppPage(p) && !p.section && !hidden.has(p.pageKey)) : undefined;
   return { hidden: closed, home: first?.route ?? (closed.includes(LANDING_ROUTE) ? SIGN_IN_ROUTE : LANDING_ROUTE) };
 }
 

@@ -99,8 +99,8 @@ export default function AdminUsersPage() {
 /**
  * /admin/users: every account with how and when it registered, when it was last seen, its plan
  * and status. Search, filters, sorting and paging all run on the server. Each row opens
- * /admin/users/[id] (details, usage and the activity timeline); suspend / activate is available
- * from the row as well.
+ * /admin/users/[id] (details, usage and the activity timeline); suspend / activate is done
+ * here, from the row, and nowhere else.
  */
 function AdminUsersView() {
   const { user: currentUser } = useAuth();

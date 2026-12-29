@@ -18,7 +18,7 @@ import { TranslateButton } from '@/components/admin/TranslateButton';
 const field =
   'w-full rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus-glow hover:border-border-strong';
 
-/** A subject offered by this class. Only existing subjects are picked here (new ones are made in Content → Subjects). */
+/** A subject offered by this class. Only existing subjects are picked here (new ones are made in Subjects). */
 interface SubjectPick {
   key: string;
   title: string;

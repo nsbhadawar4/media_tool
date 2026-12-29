@@ -18,7 +18,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
-import { ContentNav } from '@/components/admin/content/ContentNav';
 import { useTaxonomy } from '@/components/admin/content/useTaxonomy';
 import { ScheduleFields, valueToSchedule, type ScheduleValue } from '@/components/admin/content/ScheduleFields';
 import { MONTHS, academicYearChoices, monthName, scheduleLabel } from '@/lib/content/academicCalendar';
@@ -77,7 +76,7 @@ export default function AdminCoursesPage() {
     void queryClient.invalidateQueries({ queryKey: ['content', 'courses'] });
   };
   const onError = (err: Error) => toast.error(err.message);
-  const update = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: { isEnabled?: boolean; isVisible?: boolean } }) => adminContentApi.updateCourse(id, patch), onSuccess: refresh, onError });
+  const update = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: { isEnabled: boolean } }) => adminContentApi.updateCourse(id, patch), onSuccess: refresh, onError });
   const move = useMutation({
     mutationFn: ({ id, direction }: { id: string; direction: 'up' | 'down' }) => adminContentApi.moveCourse(id, direction),
     onSuccess: (res) => {
@@ -127,7 +126,6 @@ export default function AdminCoursesPage() {
           </Link>
         }
       />
-      <ContentNav />
 
       <section aria-label="Course figures" className="grid grid-cols-3 gap-3 sm:gap-4">
         {!s ? (
@@ -292,7 +290,7 @@ export default function AdminCoursesPage() {
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <Link href={`/admin/content/courses/${course.id}`} className="truncate text-sm font-semibold text-foreground hover:text-accent">{course.title}</Link>
                     {course.archivedAt ? <Badge>Archived</Badge> : course.isEnabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="danger">Disabled</Badge>}
-                    {!course.archivedAt && !course.isVisible && <Badge variant="warning">Hidden</Badge>}
+                    {!course.archivedAt && !course.isVisible && <Badge variant="warning">Hidden in Manage Courses</Badge>}
                     {!course.archivedAt &&
                       (course.academicYear ? (
                         <Badge>{course.month ? `${monthName(course.month, 'short')} ${course.academicYear}` : course.academicYear}</Badge>
@@ -326,16 +324,10 @@ export default function AdminCoursesPage() {
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pl-11 lg:pl-0">
                 {!course.archivedAt && (
-                  <>
-                    <label className="flex items-center gap-2 text-xs text-muted">
+                  <label className="flex items-center gap-2 text-xs text-muted">
                       <Toggle checked={course.isEnabled} onChange={(v) => update.mutate({ id: course.id, patch: { isEnabled: v } })} label={`${course.title} enabled`} disabled={busy} />
                       Enabled
-                    </label>
-                    <label className="flex items-center gap-2 text-xs text-muted">
-                      <Toggle checked={course.isVisible} onChange={(v) => update.mutate({ id: course.id, patch: { isVisible: v } })} label={`${course.title} visible`} disabled={busy} />
-                      Visible
-                    </label>
-                  </>
+                  </label>
                 )}
                 {course.archivedAt ? (
                   <Button variant="secondary" size="sm" onClick={() => restore.mutate(course.id)} disabled={busy}>

@@ -70,6 +70,12 @@ function initial(item: AdminContentItem | null): FormState {
   };
 }
 
+/** A new section's key, which nobody sees: made from its title, with an ending that keeps it unique. */
+function sectionKey(title: string): string {
+  const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '');
+  return ['text', slug, Date.now().toString(36)].filter(Boolean).join('-');
+}
+
 /**
  * Add or edit one catalog entry, with the fields its type has:
  *  - class: number (on creation), display name, description, image;
@@ -86,6 +92,7 @@ export function ContentFormDialog({
   open,
   onClose,
   onSaved,
+  page,
 }: {
   info: ContentTypeInfo;
   /** null: create. */
@@ -93,6 +100,8 @@ export function ContentFormDialog({
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
+  /** Sections: the page a new one is added to, by name. */
+  page?: string;
 }) {
   const toast = useToast();
   const tax = useTaxonomy();
@@ -123,14 +132,16 @@ export function ContentFormDialog({
   const level = form.classLevel ? Number(form.classLevel) : null;
   const subjectOptions = tax.subjectsOffered(level);
   const courseOptions = tax.coursesFor(level, form.subject || null);
-  const needsCode = !editing && (t === 'kid_game' || t === 'game' || t === 'section') && form.key.trim() !== '' && !isImplemented(t, form.key.trim().toLowerCase());
+  /** A new section: a text block on the page named above the form. */
+  const newSection = !editing && t === 'section';
+  const needsCode = !editing && (t === 'kid_game' || t === 'game') && form.key.trim() !== '' && !isImplemented(t, form.key.trim().toLowerCase());
 
   const save = useMutation({
     mutationFn: () => {
       const thumbnailUrl = form.thumbnailUrl.trim() || null;
       if (!editing) {
         const input: CreateContentInput = { type: t, title: form.title.trim(), description: form.description.trim() };
-        if (t !== 'class') input.key = form.key.trim().toLowerCase();
+        if (t !== 'class') input.key = newSection ? sectionKey(input.title) : form.key.trim().toLowerCase();
         if (t === 'class' || isGame) input.classLevel = Number(form.classLevel);
         if (isGame) {
           input.subject = form.subject;
@@ -174,7 +185,7 @@ export function ContentFormDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const found: Record<string, string> = {};
-    if (!editing && t !== 'class' && !KEY_PATTERN.test(form.key.trim().toLowerCase())) found.key = 'Lowercase letters, numbers and hyphens only';
+    if (!editing && t !== 'class' && !newSection && !KEY_PATTERN.test(form.key.trim().toLowerCase())) found.key = 'Lowercase letters, numbers and hyphens only';
     if (!form.title.trim()) found.title = t === 'class' ? 'Display name is required' : 'Title is required';
     if (!editing && t === 'class' && !(Number(form.classLevel) >= 1 && Number(form.classLevel) <= 12)) found.classLevel = 'A number from 1 to 12';
     if (isGame && !form.classLevel) found.classLevel = 'Choose a class';
@@ -188,22 +199,22 @@ export function ContentFormDialog({
     <div>
       <p className="mb-1.5 flex items-center gap-1 text-[13px] font-medium text-foreground-soft">
         {label}
-        <Lock className="h-3 w-3 text-subtle" aria-label="Fixed by the game's content" />
+        <Lock className="h-3 w-3 text-subtle" aria-label={isGame ? "Fixed by the game's content" : "Can't be changed here"} />
       </p>
       <p className="rounded-xl border border-dashed border-border-strong px-3.5 py-2.5 text-sm text-muted">{value}</p>
     </div>
   );
 
   return (
-    <Modal isOpen={open} onClose={() => !save.isPending && onClose()} title={`${editing ? 'Edit' : 'Add'} ${info.singular}`} size="lg">
+    <Modal isOpen={open} onClose={() => !save.isPending && onClose()} title={newSection && page ? `Add section to ${page}` : `${editing ? 'Edit' : 'Add'} ${info.singular}`} size="lg">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        {needsCode && t === 'section' && (
+        {newSection && (
           <p className="flex items-start gap-1.5 rounded-xl border border-border bg-surface-hover/60 px-3 py-2.5 text-xs text-muted">
             <Info className="mt-px h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
-            A new section appears on the home page as a text block — its title and description — once it is switched on.
+            It shows its title and description at the end of the page as soon as you add it. You can move it or disable it afterwards.
           </p>
         )}
-        {needsCode && t !== 'section' && (
+        {needsCode && (
           <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-xs text-warning">
             <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>
@@ -220,8 +231,15 @@ export function ContentFormDialog({
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {t === 'class' ? (
+        {newSection && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {locked('Page', page ?? 'Landing page')}
+            {locked('Section type', 'Text block')}
+          </div>
+        )}
+
+        <div className={cn('grid grid-cols-1 gap-4', !newSection && 'sm:grid-cols-2')}>
+          {newSection ? null : t === 'class' ? (
             editing ? (
               locked('Class number', form.classLevel)
             ) : (

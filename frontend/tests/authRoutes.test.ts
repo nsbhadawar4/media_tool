@@ -174,36 +174,34 @@ test('admin and user navigation stay separate; the admin panel links every manag
     '/admin/users',
     '/admin/activity',
     '/admin/reviews',
-    '/admin/content',
     '/admin/courses',
     '/admin/pages',
     '/admin/content/subjects',
     '/admin/content/courses',
-    '/admin/content/games',
-    '/admin/content/kid-games',
-    '/admin/content/dashboard',
-    '/admin/content/navigation',
+    '/admin/games',
     '/admin/settings',
   ]) {
     assert.ok(admin.includes(href), href);
   }
-  // Landing page sections are managed apart from page visibility: the content switcher links them.
-  assert.ok(CONTENT_TYPES.some((t) => t.slug === 'sections'), 'the section manager stays reachable');
+  assert.ok(!admin.includes('/admin/content'), 'the content overview is part of the Dashboard');
+  assert.equal(CONTENT_TYPES.find((t) => t.slug === 'sections')?.href, '/admin/pages?page=landing', 'landing sections open in Manage Pages');
   // The one shared exception: Storage Management, whose pages are the library routes an administrator
   // uses for their own files (the user app's /manage-storage, /folders, /media, /documents — not /admin copies).
   const shared = ['/manage-storage', '/folders', '/media', '/documents'];
   assert.ok(admin.every((h) => h.startsWith('/admin/') || shared.includes(h)), 'no other user pages in the admin nav');
   assert.ok(user.every((h) => !h.startsWith('/admin')), 'no admin pages in the user nav');
-  // Every content page lights exactly one entry: its own, or the content overview when it has none.
+  // Each kind of content has one screen and one entry: none of Manage Pages' or Manage Games' again.
+  for (const old of ['/admin/content/games', '/admin/content/kid-games', '/admin/content/dashboard', '/admin/content/navigation']) assert.ok(!admin.includes(old), old);
+  assert.equal(new Set(admin).size, admin.length, 'no page is listed twice');
+  // Every content page lights exactly one entry: its own.
   const lit = (path: string) => liveNavItems(ADMIN_NAV_GROUPS).filter((i) => isNavItemActive(path, i.href, i.exact, i.except)).map((i) => i.label);
-  assert.deepEqual(lit('/admin/content'), ['Content overview']);
   assert.deepEqual(lit('/admin/content/courses/new'), ['Lesson courses']);
   for (const t of CONTENT_TYPES) {
-    const path = t.href ?? `/admin/content/${t.slug}`;
+    const path = t.href.split('?')[0];
     const own = liveNavItems(ADMIN_NAV_GROUPS).find((i) => i.href === path)?.label;
-    assert.deepEqual(lit(path), [own ?? 'Content overview'], path);
+    assert.ok(own, `${path} has an entry`);
+    assert.deepEqual(lit(path), [own], path);
   }
-  assert.deepEqual(lit('/admin/content/sections'), ['Content overview']);
   // Manage Courses lights up on its editor pages too.
   assert.equal(isNavItemActive('/admin/courses/new', '/admin/courses'), true);
   assert.equal(isNavItemActive('/admin/courses/3', '/admin/courses'), true);
@@ -214,14 +212,11 @@ test('admin breadcrumbs name every admin page, and only admin pages', () => {
   assert.deepEqual(labels('/admin/dashboard'), ['Admin', 'Dashboard']);
   assert.deepEqual(labels('/admin/users/6a1b2c3d4e5f60718293a4b5'), ['Admin', 'Users', 'User details']);
   assert.deepEqual(labels('/admin/activity'), ['Admin', 'User activity']);
-  assert.deepEqual(labels('/admin/content/sections'), ['Admin', 'Content', 'Landing page']);
-  assert.deepEqual(labels('/admin/content/games'), ['Admin', 'Content', 'Games']);
-  assert.deepEqual(labels('/admin/content/kid-games'), ['Admin', 'Content', 'Kid Games']);
-  assert.deepEqual(labels('/admin/content/dashboard'), ['Admin', 'Content', 'User dashboard']);
-  assert.deepEqual(labels('/admin/content/navigation'), ['Admin', 'Content', 'Navigation']);
-  assert.deepEqual(labels('/admin/content/courses/new'), ['Admin', 'Content', 'Courses', 'New course']);
-  assert.deepEqual(labels('/admin/content/courses/6a1b2c3d4e5f60718293a4b5'), ['Admin', 'Content', 'Courses', 'Edit course']);
-  assert.deepEqual(adminCrumbs('/admin/content/classes').map((c) => c.href), ['/admin/dashboard', '/admin/content', '/admin/content/classes']);
+  assert.deepEqual(labels('/admin/games'), ['Admin', 'Manage Games']);
+  assert.deepEqual(labels('/admin/content/subjects'), ['Admin', 'Subjects']);
+  assert.deepEqual(labels('/admin/content/courses/new'), ['Admin', 'Courses', 'New course']);
+  assert.deepEqual(labels('/admin/content/courses/6a1b2c3d4e5f60718293a4b5'), ['Admin', 'Courses', 'Edit course']);
+  assert.deepEqual(adminCrumbs('/admin/content/subjects').map((c) => c.href), ['/admin/dashboard', '/admin/content/subjects']);
   assert.deepEqual(labels('/admin/courses'), ['Admin', 'Manage Courses']);
   assert.deepEqual(labels('/admin/courses/new'), ['Admin', 'Manage Courses', 'Create Class']);
   assert.deepEqual(labels('/admin/courses/generate'), ['Admin', 'Manage Courses', 'Generate Curriculum']);

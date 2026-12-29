@@ -26,7 +26,7 @@ export function KidGamesDashboardCard() {
   const last = saved ? findLearningGame(saved.gameId) : progress.lastGameId ? findLearningGame(progress.lastGameId) : undefined;
   const resume = last && catalog.isGamePlayable(last.id) ? last : undefined;
   const href = resume ? gameHref(resume) : `/kid-games/class-${level}`;
-  // Games an administrator featured for the active class (/admin/content/kid-games).
+  // Games an administrator featured for the active class (Admin → Manage Games).
   const featured = catalog.featuredKidGames.filter((g) => g.classLevel === level).slice(0, 4);
 
   return (

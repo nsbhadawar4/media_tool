@@ -74,7 +74,7 @@ const STATUS_BADGE = {
   },
 } as const;
 const statusOf = (c: AdminClass): keyof typeof STATUS_BADGE => (c.status === 'archived' ? 'archived' : c.status === 'draft' ? 'draft' : 'published');
-/** Hidden: hidden in Manage Courses, or switched off elsewhere (Content). Drafts are listed as they will be once published. */
+/** Hidden: hidden in Manage Courses, or switched off by an earlier version (Show turns it on). Drafts are listed as they will be once published. */
 const isListed = (c: AdminClass) => c.isVisible && c.isEnabled;
 
 /** The pending confirmation: which class, and what the administrator is about to do to it. */
@@ -559,7 +559,6 @@ function VisibilityBadge({ cls }: { cls: AdminClass }) {
   const listed = isListed(cls);
   return (
     <span
-      title={cls.status === 'off' ? 'Switched off in Content → Classes' : undefined}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
         listed ? 'border-[#266569]/30 text-[#266569] dark:text-[#5fb3b8]' : 'border-amber-400/30 bg-amber-500/10 text-amber-600 dark:text-amber-300',
