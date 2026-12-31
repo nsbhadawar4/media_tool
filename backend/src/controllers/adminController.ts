@@ -325,8 +325,9 @@ export const deleteUser = asyncHandler(async (req: Request, res: Response) => {
     targetType: 'user',
     targetId: user._id,
     subjectUserId: user._id,
-    targetName: user.email,
-    message: `Deleted account ${user.email}`,
+    // The email, or the phone number of an account that has none.
+    targetName: accountLabel(user),
+    message: `Deleted account ${accountLabel(user)}`,
     metadata: { retainedFolders: folderCount, retainedMedia: mediaCount },
   });
 

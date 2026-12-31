@@ -74,7 +74,7 @@ function Verified({ ok, at, na }: { ok: boolean; at?: string | null; na?: boolea
 
 /**
  * /admin/users/[id]: one account in full — what it holds, what it has been doing, its review
- * and Kid Games progress — (it is suspended or activated in the Users list). Password data never leaves
+ * and Kid Games progress — (it is suspended, activated or deleted in the Users list). Password data never leaves
  * the server; the API this reads from does not include it.
  */
 export default function AdminUserDetailPage() {
@@ -150,8 +150,8 @@ export default function AdminUserDetailPage() {
             </div>
             {!isSelf && (
               <p className="shrink-0 text-xs text-muted">
-                {user.isActive ? 'Suspend' : 'Activate'} this account in the{' '}
-                <Link href="/admin/users" className="font-medium text-accent hover:underline">
+                {user.isActive ? 'Suspend' : 'Activate'} or delete this account in the{' '}
+                <Link href={`/admin/users?search=${encodeURIComponent(accountLabel(user))}`} className="font-medium text-accent hover:underline">
                   Users list
                 </Link>
                 .

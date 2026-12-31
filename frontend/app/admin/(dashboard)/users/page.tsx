@@ -1,16 +1,19 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  Ban,
   ChevronRight,
   Crown,
+  Eye,
   Mail,
   Search,
   Smartphone,
   Sparkles,
+  Trash2,
   UserCheck,
   UserPlus,
   UserX,
@@ -26,9 +29,9 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Select } from '@/components/ui/Select';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState, InlineErrorState } from '@/components/ui/ErrorState';
-import { Pagination } from '@/components/ui/Pagination';
+import { PageButtons } from '@/components/ui/Pagination';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
-import { UserStatusBadge, useUserStatusAction } from '@/components/admin/users/UserStatus';
+import { UserStatusBadge, useUserDeleteAction, useUserStatusAction } from '@/components/admin/users/UserStatus';
 import { PlanBadge, ProviderBadge, RoleBadge, VerifiedMark } from '@/components/admin/users/AccountBadges';
 import { ALL_TIME, DateRangeFilter, rangeToBounds, type DateRange } from '@/components/admin/DateRangeFilter';
 import { formatDate, formatRelativeTime } from '@/utils/format';
@@ -36,7 +39,9 @@ import { cn } from '@/utils/cn';
 import type { AdminUserSummary, AuthProvider } from '@/types/api';
 import { accountLabel } from '@/lib/auth/account';
 
-const PAGE_SIZE = 20;
+/** Accounts per page (the server allows up to 100). */
+const PAGE_SIZES = [10, 25, 50, 100];
+const PAGE_SIZE_OPTIONS = PAGE_SIZES.map((n) => ({ label: String(n), value: String(n) }));
 
 const STATUS_OPTIONS = [
   { label: 'All statuses', value: '' },
@@ -99,18 +104,20 @@ export default function AdminUsersPage() {
 /**
  * /admin/users: every account with how and when it registered, when it was last seen, its plan
  * and status. Search, filters, sorting and paging all run on the server. Each row opens
- * /admin/users/[id] (details, usage and the activity timeline); suspend / activate is done
- * here, from the row, and nowhere else.
+ * /admin/users/[id] (details, usage and the activity timeline); suspending, activating and
+ * deleting are done here, from the row, and nowhere else.
  */
 function AdminUsersView() {
   const { user: currentUser } = useAuth();
   const searchParams = useSearchParams();
   const statusAction = useUserStatusAction();
+  const deleteAction = useUserDeleteAction();
 
   // `?search=` pre-fills the box, so other admin screens can link straight to one account.
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const debouncedSearch = useDebounce(search, 300);
 
   const update = (patch: Partial<Filters>) => {
@@ -129,7 +136,7 @@ function AdminUsersView() {
     to: bounds.to,
     sort: filters.sort,
     page,
-    limit: PAGE_SIZE,
+    limit: pageSize,
   };
 
   const statsQuery = useQuery({
@@ -145,6 +152,20 @@ function AdminUsersView() {
   const stats = statsQuery.data?.data;
   const users = query.data?.data ?? [];
   const meta = query.data?.meta;
+  // The last account of the last page was deleted (or left the filter): step back to a page that exists.
+  if (meta && !query.isPlaceholderData && page > Math.max(1, meta.totalPages)) setPage(Math.max(1, meta.totalPages));
+
+  const actionsFor = (user: AdminUserSummary) => (
+    <UserActions
+      user={user}
+      isSelf={user.id === currentUser?.id}
+      busy={statusAction.isPending || deleteAction.isPending}
+      onToggleStatus={() => statusAction.request({ id: user.id, name: user.name, email: accountLabel(user), isActive: user.isActive })}
+      onDelete={() =>
+        deleteAction.request({ id: user.id, name: user.name, email: accountLabel(user), isActive: user.isActive, folderCount: user.folderCount, mediaCount: user.mediaCount })
+      }
+    />
+  );
   const filtersActive =
     Boolean(params.search) || filters.status !== '' || filters.provider !== '' || filters.plan !== '' || filters.role !== '' || filters.joined.preset !== 'all';
 
@@ -156,7 +177,7 @@ function AdminUsersView() {
         eyebrow="Manage"
         icon={Users}
         title="Users"
-        description="Who has registered, how and when, when they were last seen, and their plan. Folders and files are counted, never shown."
+        description="Every registered account in one place: view its details, suspend or activate it, or delete it. Folders and files are counted, never shown."
       />
 
       {/* Headline figures */}
@@ -251,23 +272,23 @@ function AdminUsersView() {
           {/* md and up: the full table, scrolling sideways inside its card when the screen is narrower than it. */}
           <div className="hidden overflow-x-auto md:block">
             {/* Fits its column at every width: lower-priority columns appear as the screen widens
-                (lg → xl → 2xl), and the user cell carries the address while Email is hidden. */}
+                (xl → 2xl), and the user cell carries the address while Email is hidden. */}
             <table className="w-full text-sm">
               <thead>
                 <tr className="whitespace-nowrap border-b border-border text-left text-[11px] font-medium uppercase tracking-wider text-subtle">
                   <th scope="col" className="sticky left-0 z-10 bg-surface px-5 py-3 font-medium">User</th>
-                  <th scope="col" className="hidden px-3 py-3 font-medium xl:table-cell">Email</th>
+                  <th scope="col" className="hidden px-3 py-3 font-medium 2xl:table-cell">Email</th>
                   <th scope="col" className="hidden px-3 py-3 font-medium 2xl:table-cell">Mobile</th>
-                  <th scope="col" className="hidden px-3 py-3 font-medium xl:table-cell">Signup</th>
-                  <th scope="col" className="hidden px-3 py-3 font-medium lg:table-cell">Role</th>
+                  <th scope="col" className="hidden px-3 py-3 font-medium 2xl:table-cell">Signup</th>
+                  <th scope="col" className="hidden px-3 py-3 font-medium 2xl:table-cell">Role</th>
                   <th scope="col" className="px-3 py-3 font-medium">Plan</th>
                   <th scope="col" className="px-3 py-3 font-medium">Status</th>
                   <th scope="col" className="hidden px-2 py-3 text-center font-medium 2xl:table-cell" title="Email verified">Email ✓</th>
                   <th scope="col" className="hidden px-2 py-3 text-center font-medium 2xl:table-cell" title="Mobile verified">Mobile ✓</th>
                   <th scope="col" className="hidden px-3 py-3 font-medium xl:table-cell">Joined</th>
-                  <th scope="col" className="hidden px-3 py-3 font-medium lg:table-cell">Last login</th>
+                  <th scope="col" className="hidden px-3 py-3 font-medium xl:table-cell">Last login</th>
                   <th scope="col" className="hidden px-3 py-3 font-medium 2xl:table-cell">Last active</th>
-                  <th scope="col" className="px-5 py-3 text-right font-medium">Actions</th>
+                  <th scope="col" className="sticky right-0 z-10 border-l border-border bg-surface px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -276,15 +297,14 @@ function AdminUsersView() {
                     key={user.id}
                     user={user}
                     isSelf={user.id === currentUser?.id}
-                    onToggleStatus={() => statusAction.request({ id: user.id, name: user.name, email: accountLabel(user), isActive: user.isActive })}
-                    statusBusy={statusAction.isPending}
+                    actions={actionsFor(user)}
                   />
                 ))}
               </tbody>
             </table>
           </div>
 
-          {/* Below md: one tappable card per account. */}
+          {/* Below md: one tappable card per account, with the same actions under it. */}
           <ul className="divide-y divide-border md:hidden">
             {users.map((user) => (
               <li key={user.id}>
@@ -307,14 +327,37 @@ function AdminUsersView() {
                   </div>
                   <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-subtle" />
                 </Link>
+                <div className="px-4 pb-3.5">{actionsFor(user)}</div>
               </li>
             ))}
           </ul>
+
+          {/* Footer: how many per page on the left, the pages on the right. */}
+          {meta && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-4 py-3 sm:px-5">
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <span aria-hidden>Show</span>
+                <Select
+                  options={PAGE_SIZE_OPTIONS}
+                  value={String(pageSize)}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="Users per page"
+                />
+                <span className="tabular-nums">
+                  {((meta.page - 1) * meta.limit + 1).toLocaleString()}–{((meta.page - 1) * meta.limit + users.length).toLocaleString()} of {meta.total.toLocaleString()}
+                </span>
+              </div>
+              <PageButtons meta={meta} onPageChange={setPage} numbered />
+            </div>
+          )}
         </div>
       )}
 
-      {meta && meta.totalPages > 1 && <Pagination meta={meta} onPageChange={setPage} numbered />}
       {statusAction.dialog}
+      {deleteAction.dialog}
     </div>
   );
 }
@@ -322,66 +365,107 @@ function AdminUsersView() {
 function UserRow({
   user,
   isSelf,
-  onToggleStatus,
-  statusBusy,
+  actions,
 }: {
   user: AdminUserSummary;
   isSelf: boolean;
-  onToggleStatus: () => void;
-  statusBusy: boolean;
+  actions: ReactNode;
 }) {
   return (
     <tr className="group transition-colors hover:bg-surface-hover/50">
       <td className="sticky left-0 z-10 bg-surface px-5 py-3 transition-colors group-hover:bg-surface-hover">
-        <Link href={`/admin/users/${user.id}`} className="flex min-w-0 max-w-[220px] items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+        <Link href={`/admin/users/${user.id}`} className="flex min-w-0 max-w-[200px] items-center 2xl:max-w-[220px] gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           <Avatar name={user.name} src={user.avatarUrl} size="sm" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-foreground group-hover:text-accent" title={user.name}>
               {user.name}
             </span>
-            <span className="block truncate text-[11px] text-muted xl:hidden">{user.email ?? user.phone ?? user.mobile ?? ''}</span>
+            <span className="block truncate text-[11px] text-muted 2xl:hidden" title={accountLabel(user)}>{user.email ?? user.phone ?? user.mobile ?? ''}</span>
+            {/* The Role column is 2xl only; below that an administrator is still marked here. */}
+            {user.role === 'admin' && <span className="mr-1.5 text-[11px] font-medium text-accent 2xl:hidden">Admin</span>}
             {isSelf && <span className="text-[11px] text-subtle">You</span>}
           </span>
         </Link>
       </td>
-      <td className="hidden max-w-[220px] truncate px-3 py-3 text-muted xl:table-cell" title={user.email ?? undefined}>{user.email ?? '—'}</td>
+      <td className="hidden max-w-[220px] truncate px-3 py-3 text-muted 2xl:table-cell" title={user.email ?? undefined}>{user.email ?? '—'}</td>
       <td className="hidden whitespace-nowrap px-3 py-3 tabular-nums text-muted 2xl:table-cell">{user.phone ?? user.mobile ?? '—'}</td>
-      <td className="hidden px-3 py-3 xl:table-cell"><ProviderBadge provider={user.authProvider} /></td>
-      <td className="hidden px-3 py-3 lg:table-cell"><RoleBadge role={user.role} /></td>
+      <td className="hidden px-3 py-3 2xl:table-cell"><ProviderBadge provider={user.authProvider} /></td>
+      <td className="hidden px-3 py-3 2xl:table-cell"><RoleBadge role={user.role} /></td>
       <td className="whitespace-nowrap px-3 py-3"><PlanBadge user={user} /></td>
       <td className="px-3 py-3"><UserStatusBadge isActive={user.isActive} /></td>
       <td className="hidden px-2 py-3 text-center 2xl:table-cell"><VerifiedMark label="Email" verified={user.isEmailVerified} applicable={Boolean(user.email)} /></td>
       <td className="hidden px-2 py-3 text-center 2xl:table-cell"><VerifiedMark label="Mobile" verified={user.mobileVerified} applicable={Boolean(user.phone || user.mobile)} /></td>
       <td className="hidden whitespace-nowrap px-3 py-3 tabular-nums text-muted xl:table-cell" title={formatDate(user.createdAt)}>{shortDate(user.createdAt)}</td>
-      <td className="hidden whitespace-nowrap px-3 py-3 text-muted lg:table-cell" title={user.lastLoginAt ? formatDate(user.lastLoginAt) : undefined}>{relative(user.lastLoginAt)}</td>
+      <td className="hidden whitespace-nowrap px-3 py-3 text-muted xl:table-cell" title={user.lastLoginAt ? formatDate(user.lastLoginAt) : undefined}>{relative(user.lastLoginAt)}</td>
       <td className="hidden whitespace-nowrap px-3 py-3 text-muted 2xl:table-cell" title={user.lastActiveAt ? formatDate(user.lastActiveAt) : undefined}>{relative(user.lastActiveAt)}</td>
-      <td className="whitespace-nowrap px-5 py-3 text-right">
-        <div className="inline-flex items-center gap-1.5">
-          <Link
-            href={`/admin/users/${user.id}`}
-            aria-label={`View ${user.name}`}
-            className="inline-flex items-center rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-foreground-soft transition hover:border-accent/40 hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          >
-            View
-          </Link>
-          <button
-            type="button"
-            onClick={onToggleStatus}
-            disabled={isSelf || statusBusy}
-            title={isSelf ? 'You can’t change your own account’s status' : undefined}
-            aria-label={`${user.isActive ? 'Suspend' : 'Activate'} ${user.name}`}
-            className={cn(
-              'inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40',
-              user.isActive
-                ? 'border-border text-muted hover:border-danger/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/40'
-                : 'border-success/40 text-success hover:bg-success/10 focus-visible:ring-success/40',
-            )}
-          >
-            {user.isActive ? 'Suspend' : 'Activate'}
-          </button>
-        </div>
-      </td>
+      {/* Pinned to the right edge, so the actions are in view however far the table scrolls. */}
+      <td className="sticky right-0 z-10 whitespace-nowrap border-l border-border bg-surface px-4 py-3 transition-colors group-hover:bg-surface-hover">{actions}</td>
     </tr>
+  );
+}
+
+const ACTION_CLASS =
+  'inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 max-md:flex-1 md:min-h-8';
+
+/** Icon only where the table is narrow (md to xl); each control is named for screen readers and on hover. */
+const ACTION_LABEL = 'md:max-xl:hidden';
+
+/** Everything an administrator can do with one account: View, Suspend / Activate, Delete. */
+function UserActions({
+  user,
+  isSelf,
+  busy,
+  onToggleStatus,
+  onDelete,
+}: {
+  user: AdminUserSummary;
+  isSelf: boolean;
+  busy: boolean;
+  onToggleStatus: () => void;
+  onDelete: () => void;
+}) {
+  const selfTitle = isSelf ? 'You can’t suspend or delete your own account' : undefined;
+  return (
+    <div className="flex items-center gap-1.5 md:justify-end">
+      <Link
+        href={`/admin/users/${user.id}`}
+        title="View"
+        aria-label={`View ${user.name}`}
+        className={cn(ACTION_CLASS, 'border-border text-foreground-soft hover:border-accent/40 hover:bg-accent/10 hover:text-accent focus-visible:ring-accent/40')}
+      >
+        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span className={ACTION_LABEL}>View</span>
+      </Link>
+      <button
+        type="button"
+        onClick={onToggleStatus}
+        disabled={isSelf || busy}
+        title={selfTitle ?? (user.isActive ? 'Suspend' : 'Activate')}
+        aria-label={`${user.isActive ? 'Suspend' : 'Activate'} ${user.name}`}
+        className={cn(
+          ACTION_CLASS,
+          // One width for both words, so the columns line up from row to row.
+          'xl:w-[90px]',
+          user.isActive
+            ? 'border-border text-muted hover:border-warning/40 hover:bg-warning/10 hover:text-warning focus-visible:ring-warning/40'
+            : 'border-success/40 text-success hover:bg-success/10 focus-visible:ring-success/40',
+        )}
+      >
+        {user.isActive ? <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+        <span className={ACTION_LABEL}>{user.isActive ? 'Suspend' : 'Activate'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={isSelf || busy}
+        title={selfTitle ?? 'Delete'}
+        aria-label={`Delete ${user.name}`}
+        className={cn(ACTION_CLASS, 'border-danger/30 text-danger hover:bg-danger/10 focus-visible:ring-danger/40')}
+      >
+        <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span className={ACTION_LABEL}>Delete</span>
+      </button>
+    </div>
   );
 }
 

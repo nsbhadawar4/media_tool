@@ -291,3 +291,34 @@ test('reactivation restores sign-in but not the sessions that were open before',
 
   assert.ok(await ActivityLog.findOne({ action: 'user_activated', targetId: dave.id }));
 });
+
+// ---------------------------------------------------------------------------------------------
+// Delete
+// ---------------------------------------------------------------------------------------------
+
+test('an administrator cannot delete their own account, and a normal user cannot delete anyone', async () => {
+  assert.equal((await request(`/api/admin/users/${admin.id}`, admin, { method: 'DELETE' })).status, 400);
+  assert.equal((await request(`/api/admin/users/${admin.id}`, carol, { method: 'DELETE' })).status, 403);
+  assert.ok(await User.findById(admin.id));
+});
+
+test('deleting ends the session and sign-in, keeps the files, and is audited by email or phone', async () => {
+  const erin = await makeActor('erin@example.com', 'Erin Gone', 'user');
+  await Folder.create({ ownerId: erin.id, name: 'Kept', slug: 'kept' });
+  assert.equal((await request('/api/auth/me', erin)).status, 200);
+
+  const res = await request(`/api/admin/users/${erin.id}`, admin, { method: 'DELETE' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).data.retainedFolders, 1);
+  assert.equal(await Folder.countDocuments({ ownerId: erin.id }), 1);
+
+  assert.equal((await request('/api/auth/me', erin)).status, 401);
+  assert.equal((await login(erin.email)).status, 401);
+  assert.equal((await request(`/api/admin/users/${erin.id}`, admin, { method: 'DELETE' })).status, 404);
+
+  const phone = '+919876500001';
+  const mobile = await User.create({ name: 'Mobile Only', phoneE164: phone, authProvider: 'mobile', passwordHash: 'x' });
+  assert.equal((await request(`/api/admin/users/${mobile._id}`, admin, { method: 'DELETE' })).status, 200);
+  const log = await ActivityLog.findOne({ action: 'user_deleted', targetId: mobile._id });
+  assert.equal(log!.message, `Deleted account ${phone}`);
+});
