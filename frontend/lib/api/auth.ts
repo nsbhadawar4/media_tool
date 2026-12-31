@@ -3,13 +3,7 @@ import type {
   ChangePasswordInput,
   ForgotPasswordInput,
   GoogleConfig,
-  MobileSignupConfig,
   GoogleSignInResult,
-  MobileLoginInput,
-  MobileSignupStartInput,
-  MobileSignupStarted,
-  MobileSignupState,
-  MobileSignupVerifyInput,
   ResetPasswordInput,
   SignupInput,
   UpdateProfileInput,
@@ -25,14 +19,6 @@ export const authApi = {
   /** The admin panel's own sign-in: the server accepts administrator accounts only. */
   adminLogin: (email: string, password: string, rememberMe = false) =>
     api.post<UserProfile>('/api/auth/admin/login', { email, password, rememberMe }),
-  mobileSignupConfig: () => api.get<MobileSignupConfig>('/api/auth/signup/mobile/config'),
-  startMobileSignup: (input: MobileSignupStartInput) =>
-    api.post<MobileSignupStarted>('/api/auth/signup/mobile', input),
-  resendMobileSignupCode: (input: { phone: string; signupToken: string }) =>
-    api.post<MobileSignupState>('/api/auth/signup/mobile/resend', input),
-  verifyMobileSignup: (input: MobileSignupVerifyInput) =>
-    api.post<UserProfile>('/api/auth/signup/mobile/verify', input),
-  loginWithMobile: (input: MobileLoginInput) => api.post<UserProfile>('/api/auth/login/mobile', input),
   googleConfig: () => api.get<GoogleConfig>('/api/auth/google/config'),
   googleSignIn: (credential: string) => api.post<GoogleSignInResult>('/api/auth/google', { credential }),
   completeOnboarding: (plan: 'free' | 'pro' | 'premium') => api.post<UserProfile>('/api/auth/onboarding', { plan }),

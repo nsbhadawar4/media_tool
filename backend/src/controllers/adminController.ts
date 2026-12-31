@@ -64,12 +64,11 @@ const NEW_USER_WINDOW_DAYS = 30;
 /** Headline figures for /admin/users, all counted in the database. "Suspended" is isActive=false. */
 export const getUserStats = asyncHandler(async (_req: Request, res: Response) => {
   const since = new Date(Date.now() - NEW_USER_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-  const [total, active, newUsers, email, mobile, google, free, pro, premium] = await Promise.all([
+  const [total, active, newUsers, email, google, free, pro, premium] = await Promise.all([
     User.countDocuments({}),
     User.countDocuments({ isActive: true }),
     User.countDocuments({ createdAt: { $gte: since } }),
     User.countDocuments(providerFilter('email')),
-    User.countDocuments(providerFilter('mobile')),
     User.countDocuments(providerFilter('google')),
     User.countDocuments(planFilter('free')),
     User.countDocuments(planFilter('pro')),
@@ -81,7 +80,7 @@ export const getUserStats = asyncHandler(async (_req: Request, res: Response) =>
     suspended: total - active,
     newUsers,
     newUserWindowDays: NEW_USER_WINDOW_DAYS,
-    byProvider: { email, mobile, google },
+    byProvider: { email, google },
     byPlan: { free, pro, premium },
   });
 });
@@ -91,7 +90,7 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
     search?: string;
     role?: 'user' | 'admin';
     status?: 'active' | 'inactive';
-    provider?: 'email' | 'mobile' | 'google';
+    provider?: 'email' | 'google';
     plan?: 'free' | 'pro' | 'premium';
     from?: Date;
     to?: Date;
@@ -198,7 +197,6 @@ export const getUser = asyncHandler(async (req: Request, res: Response) => {
     user: {
       ...toPublicUser(user),
       lastActiveAt: latest(user.lastActiveAt, lastActive.get(ownerId.toString()), user.lastLoginAt),
-      phoneVerifiedAt: user.phoneVerifiedAt ?? null,
       onboardingCompletedAt: user.onboardingCompletedAt ?? null,
       subscriptionStartedAt: user.subscriptionStartedAt ?? null,
       subscriptionExpiresAt: user.subscriptionExpiresAt ?? null,
@@ -250,7 +248,7 @@ export const getUserActivity = asyncHandler(async (req: Request, res: Response) 
     page: number;
     limit: number;
   };
-  const user = await User.findById(req.params.id, { email: 1, phoneE164: 1 });
+  const user = await User.findById(req.params.id, { email: 1 });
   if (!user) throw AppError.notFound('User not found');
 
   const clauses: QueryFilter<IActivityLog>[] = [userTimelineFilter(user)];
@@ -360,8 +358,8 @@ export const getAdminStats = asyncHandler(async (req: Request, res: Response) =>
   const [
     [totalUsers, activeUsers, totalFolders, totalMedia, totalDocuments, sizeAgg],
     [newToday, newThisWeek, activeToday, activeThisMonth, loginsToday, failedLoginsToday],
-    [newEmail, newMobile, newGoogle, free, pro, premium],
-    [allEmail, allMobile, allGoogle],
+    [newEmail, newGoogle, free, pro, premium],
+    [allEmail, allGoogle],
   ] = await Promise.all([
     Promise.all([
       User.countDocuments({}),
@@ -384,14 +382,13 @@ export const getAdminStats = asyncHandler(async (req: Request, res: Response) =>
     ]),
     Promise.all([
       User.countDocuments(newSince(weekStart, providerFilter('email'))),
-      User.countDocuments(newSince(weekStart, providerFilter('mobile'))),
       User.countDocuments(newSince(weekStart, providerFilter('google'))),
       User.countDocuments(planFilter('free')),
       User.countDocuments(planFilter('pro')),
       User.countDocuments(planFilter('premium')),
     ]),
     // Every account, by how it signs in (same rule as the Users page).
-    Promise.all([User.countDocuments(providerFilter('email')), User.countDocuments(providerFilter('mobile')), User.countDocuments(providerFilter('google'))]),
+    Promise.all([User.countDocuments(providerFilter('email')), User.countDocuments(providerFilter('google'))]),
   ]);
 
   sendSuccess(res, {
@@ -410,8 +407,8 @@ export const getAdminStats = asyncHandler(async (req: Request, res: Response) =>
       activeThisMonth,
       loginsToday,
       failedLoginsToday,
-      newThisWeekByProvider: { email: newEmail, mobile: newMobile, google: newGoogle },
-      byProvider: { email: allEmail, mobile: allMobile, google: allGoogle },
+      newThisWeekByProvider: { email: newEmail, google: newGoogle },
+      byProvider: { email: allEmail, google: allGoogle },
       byPlan: { free, pro, premium },
     },
   });
@@ -428,7 +425,7 @@ export const listActivity = asyncHandler(async (req: Request, res: Response) => 
     actions?: ActivityAction[];
     category?: ActivityCategory;
     status?: 'success' | 'failure';
-    provider?: 'email' | 'mobile' | 'google';
+    provider?: 'email' | 'google';
     userId?: string;
     search?: string;
     from?: Date;
@@ -445,7 +442,7 @@ export const listActivity = asyncHandler(async (req: Request, res: Response) => 
   if (provider) clauses.push({ authProvider: provider });
   if (from || to) clauses.push({ createdAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } });
   if (userId) {
-    const user = await User.findById(userId, { email: 1, phoneE164: 1 });
+    const user = await User.findById(userId, { email: 1 });
     // An unknown account simply has no events.
     clauses.push(user ? userTimelineFilter(user) : { _id: null });
   }

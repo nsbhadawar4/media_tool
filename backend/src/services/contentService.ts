@@ -98,8 +98,18 @@ export async function seedCatalog(): Promise<{ inserted: number; updated: number
   const result = await ContentItem.bulkWrite(ops, { ordered: false });
   if (result.upsertedCount) logger.info(`content catalog: seeded ${result.upsertedCount} entries`);
   if (result.modifiedCount) logger.info(`content catalog: updated code-owned fields on ${result.modifiedCount} entries`);
-  const migrated = await migrateSurfaceFields();
+  const migrated = (await migrateSurfaceFields()) + (await renameSignupButton());
   return { inserted: result.upsertedCount, updated: result.modifiedCount + migrated };
+}
+
+/** The header's sign-up button was seeded as "Get Started". A label an administrator has set stays theirs. */
+async function renameSignupButton(): Promise<number> {
+  const result = await ContentItem.updateOne(
+    { type: 'nav_item', key: 'get-started', title: 'Get Started', updatedBy: null },
+    { $set: { title: 'Sign Up' } },
+    { timestamps: false },
+  );
+  return result.modifiedCount;
 }
 
 /**

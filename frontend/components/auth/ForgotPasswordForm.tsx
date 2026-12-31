@@ -34,7 +34,7 @@ export function ForgotPasswordForm({
 }) {
   const [typed, setEmail] = useState(initialEmail);
   const email = account ? (account.email ?? '') : typed;
-  // Signed up with a mobile number: there is no address to send a code to.
+  // No address on the account: nowhere to send a code.
   const noEmail = account !== null && !account.email;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

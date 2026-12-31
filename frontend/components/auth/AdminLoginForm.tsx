@@ -14,8 +14,8 @@ import { FormAlert, SubmitButton } from './FormFeedback';
 import { LoginPortalSwitch } from './LoginPortalSwitch';
 
 /**
- * The admin panel's own sign-in form (/admin/login). Email and password only: no Google, no
- * mobile number and no signup, since administrator accounts are created by the operator
+ * The admin panel's own sign-in form (/admin/login). Email and password only: no Google and
+ * no signup, since administrator accounts are created by the operator
  * (scripts/create-admin), never by the public.
  *
  * It posts to /api/auth/admin/login, which accepts administrator accounts only. A normal

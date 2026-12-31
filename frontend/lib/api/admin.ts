@@ -6,7 +6,6 @@ import type { ReviewCategory, ReviewStatus } from './reviews';
 export interface AdminUserDetail {
   user: UserProfile & {
     lastActiveAt: string | null;
-    phoneVerifiedAt: string | null;
     onboardingCompletedAt: string | null;
     subscriptionStartedAt: string | null;
     subscriptionExpiresAt: string | null;

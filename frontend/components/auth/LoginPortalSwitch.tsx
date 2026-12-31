@@ -12,7 +12,6 @@ const PORTALS = [
  * The User / Administrator switch at the top of both sign-in cards. Each side is its own page
  * (/login and /admin/login) with its own form, and the backend accepts only that side's
  * accounts, so this is navigation (links), not a tab that changes which endpoint one form uses.
- * Styled like AuthTabs, so it reads as part of the same card.
  */
 export function LoginPortalSwitch({ current }: { current: 'user' | 'admin' }) {
   const activeIndex = PORTALS.findIndex((p) => p.value === current);

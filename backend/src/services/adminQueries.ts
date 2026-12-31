@@ -1,10 +1,9 @@
 import { Types, type QueryFilter } from 'mongoose';
-import { User, accountLabel, type IUser } from '../models/User';
+import { AUTH_PROVIDERS, User, accountLabel, type AuthProvider, type IUser } from '../models/User';
 import { Media } from '../models/Media';
 import type { IActivityLog } from '../models/ActivityLog';
 import { ACTIVITY_CATEGORIES, type ActivityAction, type ActivityCategory, type FileType } from '../config/constants';
 import { describeUserAgent, maskIp } from '../utils/clientInfo';
-import { maskPhone } from '../utils/phone';
 
 /**
  * Query building and serialisation for the admin panel's user and activity screens. Everything
@@ -15,15 +14,9 @@ export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Accounts from before `authProvider` existed are email accounts unless they only have a phone. */
-export function providerFilter(provider: 'email' | 'mobile' | 'google'): QueryFilter<IUser> {
-  if (provider === 'email') {
-    return { $or: [{ authProvider: 'email' }, { authProvider: { $in: [null] }, phoneE164: { $in: [null] } }, { authProvider: { $in: [null] }, email: { $type: 'string' } }] };
-  }
-  if (provider === 'mobile') {
-    return { $or: [{ authProvider: 'mobile' }, { authProvider: { $in: [null] }, email: { $in: [null] }, phoneE164: { $type: 'string' } }] };
-  }
-  return { authProvider: 'google' };
+/** Accounts from before `authProvider` existed are email accounts. */
+export function providerFilter(provider: AuthProvider): QueryFilter<IUser> {
+  return provider === 'email' ? { authProvider: { $in: ['email', null] } } : { authProvider: provider };
 }
 
 /** Plans belong to normal users; an account that never chose one uses Free. */
@@ -31,27 +24,25 @@ export function planFilter(plan: 'free' | 'pro' | 'premium'): QueryFilter<IUser>
   return plan === 'free' ? { role: 'user', plan: { $in: ['free', null] } } : { role: 'user', plan };
 }
 
-/** Name or email contains the text; a run of digits also matches mobile numbers. */
+/** Name or email contains the text; a run of digits also matches the contact number. */
 export function userSearchFilter(search: string): QueryFilter<IUser> {
   const text = { $regex: escapeRegex(search), $options: 'i' };
   const or: QueryFilter<IUser>[] = [{ name: text }, { email: text }];
   const digits = search.replace(/\D/g, '');
   if (digits.length >= 3) {
-    const number = { $regex: escapeRegex(digits) };
-    or.push({ phoneE164: number }, { mobile: { $regex: digits.split('').map(escapeRegex).join('[\\s()-]*') } });
+    or.push({ mobile: { $regex: digits.split('').map(escapeRegex).join('[\\s()-]*') } });
   }
   return { $or: or };
 }
 
 /** Everything that concerns one account: what it did, what was done to it, and what named it. */
-export function userTimelineFilter(user: Pick<IUser, '_id' | 'email' | 'phoneE164'>): QueryFilter<IActivityLog> {
-  const identifiers = [user.email, user.phoneE164].filter((v): v is string => Boolean(v));
+export function userTimelineFilter(user: Pick<IUser, '_id' | 'email'>): QueryFilter<IActivityLog> {
   return {
     $or: [
       { subjectUserId: user._id },
       { performedBy: user._id },
       { targetType: 'user', targetId: user._id },
-      ...(identifiers.length ? [{ subjectIdentifier: { $in: identifiers } }] : []),
+      ...(user.email ? [{ subjectIdentifier: user.email }] : []),
     ],
   };
 }
@@ -61,10 +52,10 @@ export function categoriesOf(action: ActivityAction): ActivityCategory[] {
   return (Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[]).filter((c) => (ACTIVITY_CATEGORIES[c] as readonly string[]).includes(action));
 }
 
-/** Phone numbers are shown masked; emails as they are (administrators already see them). */
+/** Emails as they are (administrators already see them). Phone numbers, only in old entries, stay masked. */
 function identifierLabel(identifier: string | null | undefined): string | null {
   if (!identifier) return null;
-  return identifier.startsWith('+') ? maskPhone(identifier) : identifier;
+  return identifier.startsWith('+') ? `•••••• ${identifier.slice(-4)}` : identifier;
 }
 
 export interface AdminActivityEntry {
@@ -72,8 +63,9 @@ export interface AdminActivityEntry {
   action: ActivityAction;
   categories: ActivityCategory[];
   status: 'success' | 'failure';
-  authProvider: string | null;
-  /** For code events: what the code was for (mobile_signup, password_reset). */
+  /** Null too for old entries of a sign-in method that no longer exists. */
+  authProvider: AuthProvider | null;
+  /** For code events: what the code was for (password_reset). */
   purpose: string | null;
   /** For failures: why (wrong_password, suspended, no_account, incorrect, expired, locked, …). */
   reason: string | null;
@@ -105,8 +97,8 @@ export async function serializeActivity(entries: IActivityLog[]): Promise<AdminA
 
   const [users, media] = await Promise.all([
     userIds.length
-      ? User.find({ _id: { $in: userIds.map((id) => new Types.ObjectId(id)) } }, { name: 1, email: 1, phoneE164: 1, role: 1 }).lean<
-          Array<Pick<IUser, '_id' | 'name' | 'email' | 'phoneE164' | 'role'>>
+      ? User.find({ _id: { $in: userIds.map((id) => new Types.ObjectId(id)) } }, { name: 1, email: 1, role: 1 }).lean<
+          Array<Pick<IUser, '_id' | 'name' | 'email' | 'role'>>
         >()
       : [],
     mediaIds.length ? Media.find({ _id: { $in: mediaIds } }, { fileType: 1 }).lean<Array<{ _id: Types.ObjectId; fileType: FileType }>>() : [],
@@ -124,7 +116,7 @@ export async function serializeActivity(entries: IActivityLog[]): Promise<AdminA
       action: e.action,
       categories: categoriesOf(e.action),
       status: e.status ?? 'success',
-      authProvider: e.authProvider ?? null,
+      authProvider: AUTH_PROVIDERS.find((p) => p === e.authProvider) ?? null,
       purpose: typeof meta.purpose === 'string' ? meta.purpose : null,
       reason: typeof meta.reason === 'string' ? meta.reason : null,
       message: e.message,

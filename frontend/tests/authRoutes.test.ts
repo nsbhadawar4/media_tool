@@ -121,12 +121,12 @@ test('the home page opens for everyone: visitors, signed-in users and administra
   }
 });
 
-test('signed in, the home page header drops Login and Get Started (the account menu takes their place)', async () => {
+test('signed in, the home page header drops Login and Sign Up (the account menu takes their place)', async () => {
   const { navItemsFor, navForViewer } = await import('../components/marketing/nav');
   const buttons = (v: 'visitor' | 'user' | 'admin') => navForViewer(navItemsFor(null), v).filter((l) => l.button).map((l) => l.href);
   assert.deepEqual(buttons('user'), []);
   assert.deepEqual(buttons('admin'), []);
-  assert.ok(buttons('visitor').includes('/signup'), 'visitors still see Get Started');
+  assert.ok(buttons('visitor').includes('/signup'), 'visitors still see Sign Up');
 });
 
 test('signed in with a normal account, the admin sign-in form is reachable (to switch accounts)', () => {

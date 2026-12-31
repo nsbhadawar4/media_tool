@@ -31,7 +31,6 @@ const STATUS_OPTIONS = [
 const PROVIDER_OPTIONS = [
   { label: 'Any sign-in method', value: '' },
   { label: 'Email', value: 'email' },
-  { label: 'Mobile', value: 'mobile' },
   { label: 'Google', value: 'google' },
 ];
 const SORT_OPTIONS = [
@@ -156,7 +155,7 @@ function ActivityView() {
                   setFilters({ ...NO_FILTERS, sort: filters.sort });
                   setPage(1);
                 }}
-                className="inline-flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <X className="h-3.5 w-3.5" />
                 Clear
@@ -374,7 +373,7 @@ function UserPicker({ value, onChange }: { value: Filters['user']; onChange: (us
                   role="option"
                   aria-selected={false}
                   onClick={() => {
-                    onChange({ id: u.id, label: u.email ?? u.phone ?? u.name });
+                    onChange({ id: u.id, label: u.email ?? u.name });
                     setText('');
                     setOpen(false);
                   }}
@@ -383,7 +382,7 @@ function UserPicker({ value, onChange }: { value: Filters['user']; onChange: (us
                   <Avatar name={u.name} src={u.avatarUrl} size="sm" />
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-medium text-foreground">{u.name}</span>
-                    <span className="block truncate text-[11px] text-muted">{u.email ?? u.phone}</span>
+                    <span className="block truncate text-[11px] text-muted">{u.email}</span>
                   </span>
                 </button>
               </li>

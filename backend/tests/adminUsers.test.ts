@@ -159,7 +159,7 @@ test('the headline figures come from the database', async () => {
     newUserWindowDays: 30,
     // Accounts from before `authProvider` existed count as email accounts; users who never chose
     // a plan count as Free, and the administrator has no plan at all.
-    byProvider: { email: 4, mobile: 0, google: 0 },
+    byProvider: { email: 4, google: 0 },
     byPlan: { free: 3, pro: 0, premium: 0 },
   });
 });
@@ -302,7 +302,7 @@ test('an administrator cannot delete their own account, and a normal user cannot
   assert.ok(await User.findById(admin.id));
 });
 
-test('deleting ends the session and sign-in, keeps the files, and is audited by email or phone', async () => {
+test('deleting ends the session and sign-in, keeps the files, and is audited by email', async () => {
   const erin = await makeActor('erin@example.com', 'Erin Gone', 'user');
   await Folder.create({ ownerId: erin.id, name: 'Kept', slug: 'kept' });
   assert.equal((await request('/api/auth/me', erin)).status, 200);
@@ -316,9 +316,6 @@ test('deleting ends the session and sign-in, keeps the files, and is audited by 
   assert.equal((await login(erin.email)).status, 401);
   assert.equal((await request(`/api/admin/users/${erin.id}`, admin, { method: 'DELETE' })).status, 404);
 
-  const phone = '+919876500001';
-  const mobile = await User.create({ name: 'Mobile Only', phoneE164: phone, authProvider: 'mobile', passwordHash: 'x' });
-  assert.equal((await request(`/api/admin/users/${mobile._id}`, admin, { method: 'DELETE' })).status, 200);
-  const log = await ActivityLog.findOne({ action: 'user_deleted', targetId: mobile._id });
-  assert.equal(log!.message, `Deleted account ${phone}`);
+  const log = await ActivityLog.findOne({ action: 'user_deleted', targetId: erin.id });
+  assert.equal(log!.message, `Deleted account ${erin.email}`);
 });

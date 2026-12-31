@@ -19,7 +19,7 @@ the content, pages and accounts, but can never open anyone's files.
 | Backend | Node.js, Express 4, TypeScript, Mongoose, zod |
 | Database | MongoDB (Atlas, your own server, or a built-in local one) |
 | File storage | Pluggable: `local` disk, `gridfs`, Cloudflare `r2`, or Amazon `s3` |
-| Auth | JWT in an HTTP-only cookie, bcrypt passwords; email, Google or mobile-number sign-up; 4-digit OTP for password reset |
+| Auth | JWT in an HTTP-only cookie, bcrypt passwords; email or Google sign-up; 4-digit OTP for password reset |
 | Realtime | Socket.IO server for online Ludo (`realtime/`), a separate Node process |
 | AI (optional) | Anthropic, OpenAI or Gemini, for course generation, article descriptions and translation |
 
@@ -93,9 +93,7 @@ Browser ──► Next.js frontend ──► /api/* ──► Express API ──
 4. The frontend (`proxy.ts`) only checks that the cookie *exists*, to avoid a flash of
    protected UI. The real check is `GET /api/auth/me`. If the backend is merely unreachable the
    user sees a retry screen, not a sign-out.
-5. **Ways to sign up:** email and password, *Continue with Google* (needs `GOOGLE_CLIENT_ID`), or a
-   mobile number confirmed by a 4-digit code. Texts have only a `mock` provider so far, so mobile
-   signup is unavailable in production until a real one is added in `backend/src/services/sms/`.
+5. **Ways to sign up:** email and password, or *Continue with Google* (needs `GOOGLE_CLIENT_ID`).
 6. **Setup:** a new account chooses a plan at `/onboarding`. An account with no stored age (Google
    sign-ups, older accounts) is asked for it there once. Administrators skip this.
 7. **Signing out** also revokes the session on the server (`revokedsessions`), so a copied cookie
@@ -174,7 +172,7 @@ before the file is streamed or the (expiring) presigned redirect is issued.
 | Max number of users | **No cap in the code**; signup is open. Practical limit is your database and storage plan. Signup is throttled to 10 per IP per hour. |
 | Request rate | API: 300 requests/min per IP. Login/password change: 10 failed attempts per 15 min per IP, and 20 failed sign-ins per account. OTP, contact form, reviews and Hindi translation for readers are limited separately. |
 | Password | At least 3 characters (`strongPassword` in `authValidators.ts`). Raise this before opening the site widely. |
-| Age | A whole number from 1 to 120, required to sign up by email or mobile. |
+| Age | A whole number from 1 to 120, required to sign up by email. |
 | Session length | 7 days by default. |
 | Allowed file types | Checked by extension, mimetype and content (see `backend/src/config/constants.ts`). |
 
@@ -204,11 +202,10 @@ the reference.
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | String (≤120) | Display name |
-| `email` | String or null, unique, lowercase | Sign-in address; mobile accounts may have none |
+| `email` | String or null, unique, lowercase | Sign-in address |
 | `passwordHash` | String, never selected by default | bcrypt (12 rounds) |
-| `mobile` | String or null | Optional contact number |
-| `phoneE164`, `phoneVerifiedAt` | String, Date | Verified number of a mobile account |
-| `googleId`, `authProvider` | String, `email`/`mobile`/`google` | How the account was created |
+| `mobile` | String or null | Optional contact number (not used to sign in) |
+| `googleId`, `authProvider` | String, `email`/`google` | How the account was created |
 | `age`, `ageRecordedAt` | Number, Date | Age as entered and when; never returned by the API |
 | `onboardingRequired`, `onboardingCompletedAt` | Boolean, Date | Whether a plan is still to be chosen |
 | `plan`, `subscriptionStatus`, ... | `free`/`pro`/`premium`, ... | Chosen plan and its state |
@@ -275,7 +272,7 @@ the reference.
 | `PageConfig` | Whether each user page is switched on, and its audience |
 | `Review` | A user's rating and text, with its moderation state |
 | `SiteSetting` | Theme settings, and the Knowledge Hub page heading and intro |
-| `RevokedSession`, `PendingPhoneSignup`, `PhoneSendQuota` | Short-lived sign-in data; expires by itself |
+| `RevokedSession` | Short-lived sign-in data; expires by itself |
 
 ---
 
@@ -287,7 +284,7 @@ library are in [`backend/README.md`](backend/README.md); for the rest, see `back
 
 | Group | Endpoints |
 |---|---|
-| Auth (no login needed) | `POST /auth/signup`, `/auth/login`, `/auth/admin/login`, `/auth/google`, `/auth/signup/mobile` (+ `/resend`, `/verify`), `/auth/login/mobile`, `/auth/forgot-password`, `/auth/verify-otp`, `/auth/reset-password` |
+| Auth (no login needed) | `POST /auth/signup`, `/auth/login`, `/auth/admin/login`, `/auth/google`, `/auth/forgot-password`, `/auth/verify-otp`, `/auth/reset-password` |
 | Auth (login needed) | `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/me/avatar`, `DELETE /auth/me/avatar`, `POST /auth/change-password`, `POST /auth/onboarding` (plan), `POST /auth/age` (once, when none is stored) |
 | Page access | `GET /pages/access` (pages closed to the caller, and where to go instead) |
 | Folders | `GET /folders`, `GET /folders/:id`, `POST /folders`, `PATCH /folders/:id`, `DELETE /folders/:id`, `POST /folders/:id/restore` |
@@ -336,7 +333,6 @@ Everything is documented inline in `backend/.env.example`. The ones that matter:
 | `MAX_FILE_SIZE_MB`, `MAX_FILES_PER_UPLOAD` | Upload limits |
 | `EMAIL_PROVIDER` | `console` (prints the OTP to the log), `smtp`, or `resend`, plus `EMAIL_FROM` and the provider's credentials |
 | `GOOGLE_CLIENT_ID` | Turns on *Continue with Google* |
-| `SMS_PROVIDER` | Only `mock` so far; mobile signup is refused in production with it |
 | `SUPPORT_EMAIL` | Where the contact form is delivered (default: the `EMAIL_FROM` address) |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | `anthropic`, `openai` or `gemini`. Unset: courses come from the offline template generator, and AI descriptions and new translations are unavailable |
 | `AI_FALLBACK_MODEL` | Models to use for the Knowledge Hub while `AI_MODEL` is slow or overloaded |
@@ -379,7 +375,7 @@ media_tool/
 │   │   ├── content/        # catalog seed, registry of user pages (userPages.ts)
 │   │   ├── models/         # Mongoose models (section 5)
 │   │   ├── routes/ controllers/ validators/ middleware/
-│   │   ├── services/       # storage/, email/, sms/, curriculum/ (AI courses), knowledge/, media, ...
+│   │   ├── services/       # storage/, email/, curriculum/ (AI courses), knowledge/, media, ...
 │   │   ├── utils/          # audience.ts (age rules), responses, errors, cookies, ...
 │   │   └── scripts/        # create-admin, migrate-storage, generate-thumbnails, ...
 │   ├── tests/              # backend tests

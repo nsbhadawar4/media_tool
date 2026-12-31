@@ -202,7 +202,7 @@ export function GoogleSignInButton({
   );
 }
 
-/** "or" between the Google button and the email / mobile forms. */
+/** "or" between the Google button and the email form. */
 export function AuthDivider({ label = 'or' }: { label?: string }) {
   return (
     <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.14em] text-subtle" aria-hidden>

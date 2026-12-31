@@ -17,15 +17,12 @@ import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 import { User } from '../src/models/User';
 import { signSessionToken } from '../src/services/tokenService';
-import { getSmsProvider, type SmsMessage } from '../src/services/sms';
-import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 
 const PASSWORD = 'Strong-Passw0rd';
 
 let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
-const texts: SmsMessage[] = [];
 
 function call(method: string, path: string, body?: unknown, cookie?: string) {
   return fetch(`${baseUrl}${path}`, {
@@ -46,9 +43,6 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   await User.init();
-  getSmsProvider().send = async (m) => {
-    texts.push(m);
-  };
   server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -60,15 +54,9 @@ after(async () => {
   await mongo.stop();
 });
 
-test('new email and mobile accounts must choose a plan first', async () => {
+test('a new account must choose a plan first', async () => {
   const email = await call('POST', '/api/auth/signup', { age: 30, name: 'E', email: 'e@example.com', password: PASSWORD, confirmPassword: PASSWORD });
   assert.equal((await email.json()).data.onboardingRequired, true);
-
-  const start = await (await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'M', country: 'IN', mobile: '9822200001', password: PASSWORD, confirmPassword: PASSWORD })).json();
-  await flushBackgroundTasks();
-  const code = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
-  const verified = await call('POST', '/api/auth/signup/mobile/verify', { phone: start.data.phone, signupToken: start.data.signupToken, otp: code });
-  assert.equal((await verified.json()).data.onboardingRequired, true);
 });
 
 test('Free is activated immediately and completes onboarding', async () => {

@@ -11,7 +11,7 @@
  * supported). Replacing the password of an account that is already an administrator asks you
  * to type its email to confirm (or pass --yes when no terminal is attached).
  *
- * This is the only way an account gets role='admin' — public signup, Google and mobile signup
+ * This is the only way an account gets role='admin' — public signup and Google
  * always create a plain user, whatever the request says. Nothing is printed but the email.
  */
 import readline from 'node:readline/promises';

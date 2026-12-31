@@ -17,7 +17,6 @@ import {
   PanelsTopLeft,
   RefreshCw,
   ShieldAlert,
-  Smartphone,
   Sparkles,
   Star,
   UserCheck,
@@ -269,7 +268,6 @@ export default function AdminDashboardPage() {
               icon={LogIn}
               segments={[
                 { label: 'Email', value: stats.users.byProvider.email, color: '#6BB3E2', icon: Mail, detail: `+${stats.users.newThisWeekByProvider.email} this week` },
-                { label: 'Mobile', value: stats.users.byProvider.mobile, color: '#266569', icon: Smartphone, detail: `+${stats.users.newThisWeekByProvider.mobile} this week` },
                 { label: 'Google', value: stats.users.byProvider.google, color: '#F59E0B', icon: Sparkles, detail: `+${stats.users.newThisWeekByProvider.google} this week` },
               ]}
             />

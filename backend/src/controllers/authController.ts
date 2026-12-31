@@ -23,9 +23,6 @@ import {
 } from '../services/googleAuthService';
 import { logActivity } from '../services/activityService';
 import { newSessionId, revokeSession } from '../services/sessionService';
-import { resendPhoneSignupCode, startPhoneSignup, verifyPhoneSignup, type VerifyFailure } from '../services/phoneSignupService';
-import { isSmsDeliveryAvailable } from '../services/sms';
-import { maskPhone, normalizePhone } from '../utils/phone';
 import {
   requestPasswordReset,
   verifyPasswordResetOtp,
@@ -34,10 +31,6 @@ import {
 import type {
   CompleteOnboardingInput,
   GoogleSignInInput,
-  MobileLoginInput,
-  MobileSignupResendInput,
-  MobileSignupStartInput,
-  MobileSignupVerifyInput,
   ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
@@ -59,7 +52,7 @@ function startSession(res: Response, user: IUser, persistent: boolean): void {
   const token = signSessionToken({
     sub: user._id.toString(),
     role: user.role,
-    // A label only (requireAuth reloads the account): the email, or the phone for mobile accounts.
+    // A label only (requireAuth reloads the account).
     email: accountLabel(user),
     name: user.name,
     tokenVersion: user.tokenVersion ?? 0,
@@ -107,8 +100,7 @@ async function assertLoginPortal(
   req: Request,
   user: IUser,
   portal: LoginPortal,
-  authProvider: 'email' | 'mobile',
-  identifier: string | null,
+  email: string,
 ): Promise<void> {
   const isAdmin = user.role === 'admin';
   if (isAdmin === (portal === 'admin')) return;
@@ -117,9 +109,9 @@ async function assertLoginPortal(
     targetType: 'auth',
     message: `Refused ${portal === 'admin' ? 'admin' : 'regular'} sign-in for ${accountLabel(user)}: wrong sign-in page`,
     status: 'failure',
-    authProvider,
+    authProvider: 'email',
     subjectUserId: user._id,
-    subjectIdentifier: identifier,
+    subjectIdentifier: email,
     metadata: { reason: portal === 'admin' ? 'not_admin' : 'admin_on_user_login' },
   });
   const refusal = WRONG_PORTAL[portal];
@@ -203,7 +195,7 @@ const passwordLogin = (portal: LoginPortal) => asyncHandler(async (req: Request,
     throw AppError.unauthorized('Invalid email or password');
   }
 
-  await assertLoginPortal(req, user, portal, 'email', email);
+  await assertLoginPortal(req, user, portal, email);
 
   startSession(res, user, rememberMe);
   await recordSignIn(req, user);
@@ -405,7 +397,6 @@ const OTHER_ACCOUNT_RESET = 'You can only reset the password of the account you 
  * nothing about whether the other address has an account.
  */
 async function assertOwnReset(req: Request, email: string): Promise<void> {
-  // req.user.email is the phone number for a mobile-only account, which never equals an email.
   if (!req.user || req.user.email.toLowerCase() === email) return;
   await logActivity(req, {
     action: 'password_reset_requested',
@@ -503,170 +494,10 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
 });
 
 /* -------------------------------------------------------------------------------------------
- * Mobile-number signup and login
- * ----------------------------------------------------------------------------------------- */
-
-const INVALID_MOBILE = 'Enter a valid mobile number for the selected country';
-const SMS_UNAVAILABLE = 'Mobile signup isn’t available right now. Please sign up with your email or Google instead.';
-
-/** Refuses before anything is stored or "sent" when no provider can actually deliver a text. */
-function assertSmsAvailable(): void {
-  if (!isSmsDeliveryAvailable()) throw AppError.unavailable(SMS_UNAVAILABLE, 'SMS_UNAVAILABLE');
-}
-
-/** Lets the sign-up form say up front whether mobile signup can work on this deployment. */
-export const mobileSignupConfig = asyncHandler(async (_req: Request, res: Response) => {
-  res.setHeader('Cache-Control', 'no-store');
-  sendSuccess(res, { enabled: isSmsDeliveryAvailable() });
-});
-
-const VERIFY_FAILURES: Record<VerifyFailure, { message: string; code: string }> = {
-  invalid: { message: 'That code is invalid or has expired.', code: 'OTP_INVALID' },
-  incorrect: { message: 'That code is incorrect.', code: 'OTP_INCORRECT' },
-  expired: { message: 'This code has expired. Request a new one.', code: 'OTP_EXPIRED' },
-  locked: { message: 'Too many incorrect attempts. Request a new code.', code: 'OTP_LOCKED' },
-};
-
-/**
- * Step 1 of mobile signup: validates, stores the pending signup and texts a code. Nothing is
- * created yet. The answer is the same whether or not the number already has an account (that
- * owner is texted a notice instead) — see phoneSignupService.
- */
-export const startMobileSignup = asyncHandler(async (req: Request, res: Response) => {
-  assertSmsAvailable();
-  const { name, country, mobile, password, age } = req.body as MobileSignupStartInput;
-  const phone = normalizePhone(country, mobile);
-  if (!phone) throw AppError.badRequest(INVALID_MOBILE, [{ path: 'mobile', message: INVALID_MOBILE }]);
-
-  const state = await startPhoneSignup({ name, phoneE164: phone.e164, phoneDisplay: phone.international, password, age });
-  await logActivity(req, {
-    action: 'otp_requested',
-    targetType: 'auth',
-    targetName: maskPhone(phone.e164),
-    message: `Verification code requested for ${maskPhone(phone.e164)}`,
-    authProvider: 'mobile',
-    subjectIdentifier: phone.e164,
-    metadata: { purpose: 'mobile_signup' },
-  });
-  sendSuccess(res, { ...state, maskedPhone: maskPhone(phone.e164) }, 200, undefined, `We sent a 4-digit code to ${maskPhone(phone.e164)}.`);
-});
-
-export const resendMobileSignupCode = asyncHandler(async (req: Request, res: Response) => {
-  assertSmsAvailable();
-  const { phone, signupToken } = req.body as MobileSignupResendInput;
-  const state = await resendPhoneSignupCode(phone, signupToken);
-  await logActivity(req, {
-    action: 'otp_resent',
-    targetType: 'auth',
-    targetName: maskPhone(phone),
-    message: `New verification code requested for ${maskPhone(phone)}`,
-    authProvider: 'mobile',
-    subjectIdentifier: phone,
-    metadata: { purpose: 'mobile_signup' },
-  });
-  sendSuccess(res, { ...state, maskedPhone: maskPhone(phone) }, 200, undefined, 'If a new code was due, it is on its way.');
-});
-
-/** Step 2: the code is checked and, only if it is right, the account is created and signed in. */
-export const verifyMobileSignup = asyncHandler(async (req: Request, res: Response) => {
-  const { phone, otp, signupToken } = req.body as MobileSignupVerifyInput;
-  const result = await verifyPhoneSignup(phone, otp, signupToken);
-  if (!result.ok) {
-    await logActivity(req, {
-      action: 'otp_failed',
-      targetType: 'auth',
-      targetName: maskPhone(phone),
-      message: `Mobile verification failed for ${maskPhone(phone)} (${result.reason})`,
-      status: 'failure',
-      authProvider: 'mobile',
-      subjectIdentifier: phone,
-      metadata: { purpose: 'mobile_signup', reason: result.reason },
-    });
-    const failure = VERIFY_FAILURES[result.reason];
-    const message =
-      result.reason === 'incorrect' && result.attemptsRemaining !== undefined
-        ? `${failure.message} ${result.attemptsRemaining} attempt${result.attemptsRemaining === 1 ? '' : 's'} left.`
-        : failure.message;
-    throw AppError.badRequest(
-      message,
-      result.attemptsRemaining !== undefined ? { attemptsRemaining: result.attemptsRemaining } : undefined,
-      failure.code,
-    );
-  }
-  const { user } = result;
-
-  await logActivity(req, {
-    action: 'otp_verified',
-    targetType: 'auth',
-    targetId: user._id,
-    targetName: maskPhone(phone),
-    message: `Mobile number ${maskPhone(phone)} verified`,
-    authProvider: 'mobile',
-    actor: actorOf(user),
-    subjectIdentifier: phone,
-    metadata: { purpose: 'mobile_signup' },
-  });
-  await logActivity(req, {
-    action: 'signup',
-    targetType: 'auth',
-    targetId: user._id,
-    targetName: user.phoneE164 ?? null,
-    message: `${maskPhone(phone)} signed up with a mobile number`,
-    authProvider: 'mobile',
-    actor: actorOf(user),
-    subjectIdentifier: phone,
-  });
-  await logOnboardingStarted(req, user);
-
-  startSession(res, user, true);
-  await recordSignIn(req, user);
-  sendSuccess(res, toSessionUser(user), 201, undefined, 'Account created');
-});
-
-/** Password login for accounts identified by a verified mobile number. Mirrors `login` (normal accounts only). */
-export const loginWithMobile = asyncHandler(async (req: Request, res: Response) => {
-  const { country, mobile, password, rememberMe } = req.body as MobileLoginInput;
-  const phone = normalizePhone(country, mobile);
-
-  const user = phone ? await User.findOne({ phoneE164: phone.e164 }).select('+passwordHash') : null;
-  const passwordMatches = user ? await user.comparePassword(password) : false;
-
-  // One message for every failure, as with email login.
-  if (!user || !user.isActive || !passwordMatches) {
-    await logActivity(req, {
-      action: 'login_failed',
-      targetType: 'auth',
-      message: `Failed mobile login attempt for ${phone ? maskPhone(phone.e164) : 'an invalid number'}`,
-      status: 'failure',
-      authProvider: 'mobile',
-      subjectUserId: user?._id ?? null,
-      subjectIdentifier: phone?.e164 ?? null,
-      metadata: { reason: !user ? 'no_account' : !user.isActive ? 'suspended' : 'wrong_password' },
-    });
-    throw AppError.unauthorized('Invalid mobile number or password');
-  }
-
-  // Mobile sign-in is on the public page only; administrators use /admin/login.
-  await assertLoginPortal(req, user, 'user', 'mobile', phone?.e164 ?? null);
-
-  startSession(res, user, rememberMe);
-  await recordSignIn(req, user);
-  await logActivity(req, {
-    action: 'login',
-    targetType: 'auth',
-    message: `${maskPhone(user.phoneE164!)} logged in`,
-    authProvider: 'mobile',
-    actor: actorOf(user),
-    subjectIdentifier: user.phoneE164 ?? null,
-  });
-  sendSuccess(res, toSessionUser(user), 200, undefined, 'Logged in');
-});
-
-/* -------------------------------------------------------------------------------------------
  * Google sign-in
  * ----------------------------------------------------------------------------------------- */
 
-const GOOGLE_NOT_CONFIGURED = 'Google sign-in is not set up on this server yet. Use email or mobile instead.';
+const GOOGLE_NOT_CONFIGURED = 'Google sign-in is not set up on this server yet. Use your email instead.';
 
 /**
  * What the sign-in button needs: whether Google is configured, the (public) client ID, and a

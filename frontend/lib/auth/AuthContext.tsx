@@ -8,8 +8,6 @@ import { ApiError } from '@/lib/api/client';
 import { isPublicPath } from './routes';
 import type {
   GoogleSignInResult,
-  MobileLoginInput,
-  MobileSignupVerifyInput,
   ResetPasswordInput,
   SignupInput,
   UserProfile,
@@ -32,9 +30,6 @@ interface AuthContextValue {
   /** Sign-in from /admin/login; the server refuses anything but an administrator account. */
   adminLogin: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile>;
   signup: (input: SignupInput) => Promise<UserProfile>;
-  /** Final step of mobile signup: the backend creates the account and signs it in. */
-  verifyMobileSignup: (input: MobileSignupVerifyInput) => Promise<UserProfile>;
-  loginWithMobile: (input: MobileLoginInput) => Promise<UserProfile>;
   /** Posts Google's ID token; the backend verifies it and starts the usual session. */
   loginWithGoogle: (credential: string) => Promise<GoogleSignInResult>;
   completeOnboarding: (plan: 'free' | 'pro' | 'premium') => Promise<UserProfile>;
@@ -139,22 +134,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data;
   }, [setUser]);
 
-  const verifyMobileSignup = useCallback(async (input: MobileSignupVerifyInput) => {
-    const { data } = await authApi.verifyMobileSignup(input);
-    setUser(data);
-    setHasChecked(true);
-    setSessionError(null);
-    return data;
-  }, [setUser]);
-
-  const loginWithMobile = useCallback(async (input: MobileLoginInput) => {
-    const { data } = await authApi.loginWithMobile(input);
-    setUser(data);
-    setHasChecked(true);
-    setSessionError(null);
-    return data;
-  }, [setUser]);
-
   const loginWithGoogle = useCallback(async (credential: string) => {
     const { data } = await authApi.googleSignIn(credential);
     setUser(data.user);
@@ -206,8 +185,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       adminLogin,
       signup,
-      verifyMobileSignup,
-      loginWithMobile,
       loginWithGoogle,
       completeOnboarding,
       setAge,
@@ -215,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refresh,
     }),
-    [user, isLoading, sessionError, login, adminLogin, signup, verifyMobileSignup, loginWithMobile, loginWithGoogle, completeOnboarding, setAge, resetPassword, logout, refresh],
+    [user, isLoading, sessionError, login, adminLogin, signup, loginWithGoogle, completeOnboarding, setAge, resetPassword, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -30,7 +30,7 @@ const SESSION_COOKIE_NAME = process.env.NEXT_PUBLIC_SESSION_COOKIE_NAME ?? 'mt_s
 const ACCOUNT_LINKS: Record<Viewer, ReadonlyArray<{ href: string; label: string }>> = {
   visitor: [
     { href: LOGIN_PATH, label: 'Login' },
-    { href: '/signup', label: 'Get Started' },
+    { href: '/signup', label: 'Sign Up' },
   ],
   user: [
     { href: USER_HOME_PATH, label: 'Dashboard' },

@@ -11,7 +11,7 @@ export const loginSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 
 /**
- * Password rules for new accounts (both signup methods). Existing passwords are untouched —
+ * Password rules for new accounts. Existing passwords are untouched —
  * this only applies when an account is created. Mirrored in the signup form's checklist.
  */
 export const strongPassword = z
@@ -50,51 +50,6 @@ export const signupSchema = z
   });
 
 export type SignupInput = z.infer<typeof signupSchema>;
-
-/** ISO 3166 country code (IN, US, …) plus the number as typed; normalised in the controller. */
-const countryField = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choose a country');
-const nationalNumber = z
-  .string()
-  .trim()
-  .min(4, 'Enter your mobile number')
-  .max(20, 'Enter a valid mobile number')
-  .regex(/^[\d\s()-]+$/, 'Enter a valid mobile number');
-/** The canonical number echoed back by step 1, used for resend and verify. */
-const e164Field = z.string().trim().regex(/^\+[1-9]\d{6,14}$/, 'Invalid phone number');
-const signupTokenField = z.string().regex(/^[0-9a-f]{64}$/, 'This signup has expired. Please start again.');
-
-export const mobileSignupStartSchema = z
-  .object({
-    name: nameField,
-    country: countryField,
-    mobile: nationalNumber,
-    age: ageField,
-    password: strongPassword,
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
-export type MobileSignupStartInput = z.infer<typeof mobileSignupStartSchema>;
-
-export const mobileSignupResendSchema = z.object({ phone: e164Field, signupToken: signupTokenField });
-export type MobileSignupResendInput = z.infer<typeof mobileSignupResendSchema>;
-
-export const mobileSignupVerifySchema = z.object({
-  phone: e164Field,
-  signupToken: signupTokenField,
-  otp: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit code'),
-});
-export type MobileSignupVerifyInput = z.infer<typeof mobileSignupVerifySchema>;
-
-export const mobileLoginSchema = z.object({
-  country: countryField,
-  mobile: nationalNumber,
-  password: z.string().min(1, 'Password is required'),
-  rememberMe: z.boolean().optional().default(false),
-});
-export type MobileLoginInput = z.infer<typeof mobileLoginSchema>;
 
 /**
  * The signup details an account may change afterwards. Not the age: it decides what the account may

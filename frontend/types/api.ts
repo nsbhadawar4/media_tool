@@ -7,18 +7,13 @@ export type FolderSortOption = 'name_asc' | 'name_desc' | 'newest' | 'oldest';
 export type UserRole = 'user' | 'admin';
 
 /** How an account signs up / in. */
-export type AuthProvider = 'email' | 'mobile' | 'google';
+export type AuthProvider = 'email' | 'google';
 
 export interface UserProfile {
   id: string;
-  /** Null for accounts created by mobile-number signup. */
   email: string | null;
-  /** The verified phone number (E.164), for accounts that have one. */
-  phone: string | null;
   authProvider: AuthProvider;
   googleLinked: boolean;
-  /** A phone number proved by OTP exists on the account. */
-  mobileVerified: boolean;
   /** First-time onboarding (choosing a plan) still to do. Always false for admins. */
   onboardingRequired: boolean;
   onboardingCompleted: boolean;
@@ -34,7 +29,7 @@ export interface UserProfile {
   planSelectedAt: string | null;
   name: string;
   role: UserRole;
-  /** Optional at signup, so null is a real answer rather than missing data. */
+  /** Optional contact number; never used to sign in. */
   mobile: string | null;
   /** Profile photo as a data URL; null means show initials. */
   avatarUrl?: string | null;
@@ -64,45 +59,6 @@ export interface SignupInput {
   password: string;
   confirmPassword: string;
   mobile?: string;
-}
-
-/** Step 1 of mobile signup. `country` is an ISO code (IN, US…); the backend normalises the number. */
-export interface MobileSignupStartInput {
-  name: string;
-  country: string;
-  mobile: string;
-  age: number;
-  password: string;
-  confirmPassword: string;
-}
-
-/** What the code screen needs. `signupToken` ties the signup to this browser; keep it in memory only. */
-export interface MobileSignupState {
-  phone: string;
-  maskedPhone: string;
-  expiresInSeconds: number;
-  resendInSeconds: number;
-}
-export interface MobileSignupStarted extends MobileSignupState {
-  signupToken: string;
-}
-
-export interface MobileSignupVerifyInput {
-  phone: string;
-  signupToken: string;
-  otp: string;
-}
-
-export interface MobileLoginInput {
-  country: string;
-  mobile: string;
-  password: string;
-  rememberMe?: boolean;
-}
-
-/** GET /api/auth/signup/mobile/config — false when no SMS provider can deliver codes (e.g. production without one). */
-export interface MobileSignupConfig {
-  enabled: boolean;
 }
 
 /** GET /api/auth/google/config — the client ID is public; the nonce is also set as an HTTP-only cookie. */
@@ -157,7 +113,7 @@ export interface AdminUserStats {
   newUsers: number;
   newUserWindowDays: number;
   /** Accounts by how they sign up/in. Accounts from before the field count as email. */
-  byProvider: { email: number; mobile: number; google: number };
+  byProvider: { email: number; google: number };
   /** Normal users by plan; one who hasn't chosen yet uses Free. */
   byPlan: { free: number; pro: number; premium: number };
 }
@@ -180,9 +136,9 @@ export interface AdminStats {
     activeThisMonth: number;
     loginsToday: number;
     failedLoginsToday: number;
-    newThisWeekByProvider: { email: number; mobile: number; google: number };
+    newThisWeekByProvider: { email: number; google: number };
     /** Every account, by how it signs in. */
-    byProvider: { email: number; mobile: number; google: number };
+    byProvider: { email: number; google: number };
     byPlan: { free: number; pro: number; premium: number };
   };
 }
@@ -198,7 +154,7 @@ export interface AdminActivityEntry {
   /** How the account signed up / in, for those events. */
   authProvider: AuthProvider | null;
   /** For code events: what the code was for. */
-  purpose: 'mobile_signup' | 'password_reset' | null;
+  purpose: 'password_reset' | null;
   /** For failures: why. */
   reason: string | null;
   targetType: 'folder' | 'media' | 'auth' | 'user' | 'review';

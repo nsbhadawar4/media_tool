@@ -2,8 +2,7 @@ import { logger } from '../utils/logger';
 
 /**
  * Moves the users collection from its original `email_1` index (unique, every document) to
- * the partial unique index the User schema now declares (unique only where an email exists),
- * which is what lets mobile-signup accounts exist without an email.
+ * the partial unique index the User schema now declares (unique only where an email exists).
  *
  * Order matters and is what makes this safe on a live database: the new index is built first,
  * so email uniqueness is enforced throughout, and only then is the old one dropped. It only

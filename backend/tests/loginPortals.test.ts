@@ -1,5 +1,5 @@
 /**
- * The two sign-in pages: the public one (/login → POST /api/auth/login and /login/mobile) is
+ * The two sign-in pages: the public one (/login → POST /api/auth/login) is
  * for normal accounts, and the admin panel's own (/admin/login → POST /api/auth/admin/login) is
  * for administrators. Each refuses the other's accounts without starting a session, and a wrong
  * password never reveals which page an account belongs to.

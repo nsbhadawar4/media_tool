@@ -16,7 +16,7 @@ export const listUsersQuerySchema = z
     search: z.string().trim().max(100).optional(),
     role: z.enum(['user', 'admin']).optional(),
     status: z.enum(['active', 'inactive']).optional(),
-    provider: z.enum(['email', 'mobile', 'google']).optional(),
+    provider: z.enum(['email', 'google']).optional(),
     plan: z.enum(['free', 'pro', 'premium']).optional(),
     /** Signed up on or after / before. */
     from: isoDate.optional(),
@@ -58,7 +58,7 @@ export const listActivityQuerySchema = z
     .pipe(z.array(z.enum(ACTIVITY_ACTIONS)).optional()),
     category: z.enum(ACTIVITY_CATEGORY_NAMES as [ActivityCategory, ...ActivityCategory[]]).optional(),
     status: z.enum(['success', 'failure']).optional(),
-    provider: z.enum(['email', 'mobile', 'google']).optional(),
+    provider: z.enum(['email', 'google']).optional(),
     /** Only events concerning this account. */
     userId: objectId.optional(),
     /** Free text over the description, the account and what the event was about. */

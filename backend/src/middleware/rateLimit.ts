@@ -113,41 +113,10 @@ export const reviewWriteRateLimiter = rateLimit({
   },
 });
 
-/**
- * Mobile signup texts cost money and can be abused to spam a number or run up SMS bills, so
- * starting / resending is limited per address on top of the per-number cooldown and send cap
- * in phoneSignupService.
- */
-export const phoneOtpSendRateLimiter = rateLimit({
-  ...shared('sms-send-ip'),
-  windowMs: 60 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (_req, res) => {
-    sendError(res, 429, 'Too many verification requests. Please try again later.');
-  },
-});
-
-/** Guessing a 4-digit code: 5 tries per code already, and this caps tries across codes too. */
-export const phoneOtpVerifyRateLimiter = rateLimit({
-  ...shared('sms-verify-ip'),
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (_req, res) => {
-    sendError(res, 429, 'Too many attempts. Please wait a few minutes and try again.');
-  },
-});
-
 /** The account a sign-in attempt is for, normalised; null when the body names none. */
 function loginAccountKey(req: Request): string | null {
-  const body = (req.body ?? {}) as { email?: unknown; country?: unknown; mobile?: unknown };
+  const body = (req.body ?? {}) as { email?: unknown };
   if (typeof body.email === 'string' && body.email.trim()) return `email:${body.email.trim().toLowerCase()}`;
-  if (typeof body.mobile === 'string' && body.mobile.replace(/\D/g, '')) {
-    return `mobile:${String(body.country ?? '').toUpperCase()}:${body.mobile.replace(/\D/g, '')}`;
-  }
   return null;
 }
 

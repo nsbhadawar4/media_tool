@@ -126,9 +126,6 @@ test('signup requires a whole age from 1 to 120, as a number', async () => {
     assert.match(res.text, /"path":"age"/, String(age));
   }
   assert.equal(await User.countDocuments({ email: 'bad@example.com' }), 0);
-  const mobile = await call('POST', '/api/auth/signup/mobile', undefined, { name: 'M', country: 'IN', mobile: '9811100077', password: PASSWORD, confirmPassword: PASSWORD });
-  assert.equal(mobile.status, 400);
-  assert.match(mobile.text, /"path":"age"/);
 });
 
 test('the audience comes from the stored age; claims in the request change nothing and the age is never sent', async () => {

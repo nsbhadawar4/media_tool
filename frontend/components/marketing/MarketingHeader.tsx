@@ -43,6 +43,42 @@ function SiteAccount() {
 }
 
 /**
+ * Login and Sign Up as one joined control, each half a link to its own page. An administrator
+ * switches, orders and labels them; with one switched off, the other stands alone.
+ */
+function AuthButtons({
+  buttons,
+  onNavigate,
+  className,
+  large = false,
+}: {
+  buttons: readonly MarketingLink[];
+  onNavigate?: () => void;
+  className?: string;
+  large?: boolean;
+}) {
+  if (buttons.length === 0) return null;
+  return (
+    <div role="group" aria-label="Account" className={cn('mk-auth overflow-hidden rounded-full border', className)}>
+      {buttons.map((item) => (
+        <Link
+          key={item.key}
+          href={item.href}
+          onClick={onNavigate}
+          data-primary={item.key === 'get-started' || undefined}
+          className={cn(
+            'mk-auth-half inline-flex flex-1 items-center justify-center whitespace-nowrap font-semibold transition-colors duration-200',
+            large ? 'min-h-12 px-4 text-sm' : 'h-9 px-4 text-[13px]',
+          )}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The public site's header: sticky, solid once the page has scrolled, with a full-screen
  * menu below `lg`. `nav` holds only the sections that are switched on, with Games and Kid Games
  * pointing where this viewer can go (MarketingShell, navForViewer).
@@ -54,7 +90,7 @@ export function MarketingHeader({
 }: {
   nav: readonly MarketingLink[];
   buttons: readonly MarketingLink[];
-  /** A session cookie is present (MarketingShell): the account menu replaces Login and Get Started. */
+  /** A session cookie is present (MarketingShell): the account menu replaces Login and Sign Up. */
   signedIn?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -222,20 +258,7 @@ export function MarketingHeader({
               <SiteAccount />
             </LogoutPromptProvider>
           )}
-          {/* Login and Get Started, as administrators switched, ordered and labelled them. */}
-          {buttons.map((item) => (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={
-                item.key === 'get-started'
-                  ? 'btn-primary mk-sheen hidden items-center whitespace-nowrap rounded-xl px-4 py-2 text-[13px] font-semibold text-accent-foreground sm:inline-flex'
-                  : 'hidden whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-medium text-foreground-soft transition-colors hover:text-foreground sm:inline-flex'
-              }
-            >
-              {item.label}
-            </Link>
-          ))}
+          <AuthButtons buttons={buttons} className="hidden sm:inline-flex" />
           <button
             type="button"
             onClick={() => setIsOpen((open) => !open)}
@@ -272,21 +295,8 @@ export function MarketingHeader({
               </Link>
             ))}
             {buttons.length > 0 && (
-              <div className={cn('mt-3 grid gap-2 border-t border-border pt-4', buttons.length > 1 && 'grid-cols-2')}>
-                {buttons.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    onClick={close}
-                    className={
-                      item.key === 'get-started'
-                        ? 'btn-primary inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold text-accent-foreground'
-                        : 'inline-flex items-center justify-center rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-foreground'
-                    }
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+              <div className="mt-3 border-t border-border pt-4">
+                <AuthButtons buttons={buttons} onNavigate={close} className="flex w-full" large />
               </div>
             )}
           </nav>

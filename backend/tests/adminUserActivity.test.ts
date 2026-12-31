@@ -19,8 +19,6 @@ import { User } from '../src/models/User';
 import { ActivityLog } from '../src/models/ActivityLog';
 import { Media } from '../src/models/Media';
 import { Folder } from '../src/models/Folder';
-import { PendingPhoneSignup } from '../src/models/PendingPhoneSignup';
-import { getSmsProvider, type SmsMessage } from '../src/services/sms';
 import { getEmailProvider } from '../src/services/email';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { sanitizeMetadata } from '../src/services/activityService';
@@ -34,7 +32,6 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/6
 let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
-const texts: SmsMessage[] = [];
 const emails: Array<{ to: string; text: string }> = [];
 let ipCounter = 10;
 const nextIp = () => `198.51.100.${(ipCounter++ % 240) + 10}`;
@@ -61,15 +58,12 @@ const actions = async (filter: Record<string, unknown>) => (await ActivityLog.fi
 let admin: string;
 let userCookie: string;
 let emailUserId: string;
-let mobileUserId: string;
+let otherUserId: string;
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), ActivityLog.init(), PendingPhoneSignup.init()]);
-  getSmsProvider().send = async (m) => {
-    texts.push(m);
-  };
+  await Promise.all([User.init(), ActivityLog.init()]);
   getEmailProvider().send = async (m) => {
     emails.push({ to: m.to, text: m.text });
   };
@@ -126,27 +120,17 @@ test('email signup, onboarding, login, failed login, profile, password and logou
   userCookie = (await call('POST', '/api/auth/login', { email: 'ella@example.com', password: PASSWORD })).cookie!;
 });
 
-test('mobile signup records the code requested, resent, failed and verified, then the signup', async () => {
-  const phone = '+919811100022';
-  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Manu Mobile', country: 'IN', mobile: '9811100022', password: PASSWORD, confirmPassword: PASSWORD });
-  await PendingPhoneSignup.updateOne({ phoneE164: phone }, { $set: { lastSentAt: new Date(Date.now() - 61_000) } });
-  await call('POST', '/api/auth/signup/mobile/resend', { phone, signupToken: start.data.signupToken });
-  const code = /\b(\d{4})\b/.exec(texts.findLast((t) => t.to === phone)!.body)![1]!;
-  await call('POST', '/api/auth/signup/mobile/verify', { phone, signupToken: start.data.signupToken, otp: code === '0000' ? '1111' : '0000' });
-  const verified = await call('POST', '/api/auth/signup/mobile/verify', { phone, signupToken: start.data.signupToken, otp: code });
-  assert.equal(verified.status, 201);
-  mobileUserId = verified.data.id;
+test('a second account: signup, a failed sign-in and a good one', async () => {
+  const signup = await call('POST', '/api/auth/signup', { age: 30, name: 'Manu Second', email: 'manu@example.com', mobile: '98111 00022', password: PASSWORD, confirmPassword: PASSWORD });
+  assert.equal(signup.status, 201);
+  otherUserId = signup.data.id;
+  await call('POST', '/api/auth/login', { email: 'manu@example.com', password: 'Wrong-Passw0rd' });
+  await call('POST', '/api/auth/login', { email: 'manu@example.com', password: PASSWORD });
 
-  assert.deepEqual(await actions({ subjectIdentifier: phone }), ['otp_requested', 'otp_resent', 'otp_failed', 'otp_verified', 'signup']);
-  const failed = await ActivityLog.findOne({ action: 'otp_failed', subjectIdentifier: phone }).lean();
-  assert.deepEqual([failed!.status, (failed!.metadata as { purpose: string }).purpose], ['failure', 'mobile_signup']);
-  assert.ok(!JSON.stringify(await ActivityLog.find({ subjectIdentifier: phone }).lean()).includes(`"${code}"`), 'the code is never logged');
-
-  // Their timeline joins the pre-account code events through the number.
-  const timeline = await call('GET', `/api/admin/users/${mobileUserId}/activity`, undefined, admin);
+  const timeline = await call('GET', `/api/admin/users/${otherUserId}/activity`, undefined, admin);
   assert.deepEqual(
     timeline.data.map((e: { action: string }) => e.action),
-    ['onboarding_started', 'signup', 'otp_verified', 'otp_failed', 'otp_resent', 'otp_requested'],
+    ['login', 'login_failed', 'onboarding_started', 'signup'],
     'newest first',
   );
 });
@@ -170,9 +154,9 @@ test('password reset records the request, a wrong code, the right code and the r
 });
 
 test('suspending and reactivating an account is recorded on that account', async () => {
-  assert.equal((await call('PATCH', `/api/admin/users/${mobileUserId}/status`, { isActive: false }, admin)).status, 200);
-  assert.equal((await call('PATCH', `/api/admin/users/${mobileUserId}/status`, { isActive: true }, admin)).status, 200);
-  const events = await ActivityLog.find({ subjectUserId: mobileUserId, action: { $in: ['user_deactivated', 'user_activated'] } }).sort({ createdAt: 1, _id: 1 }).lean();
+  assert.equal((await call('PATCH', `/api/admin/users/${otherUserId}/status`, { isActive: false }, admin)).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/users/${otherUserId}/status`, { isActive: true }, admin)).status, 200);
+  const events = await ActivityLog.find({ subjectUserId: otherUserId, action: { $in: ['user_deactivated', 'user_activated'] } }).sort({ createdAt: 1, _id: 1 }).lean();
   assert.deepEqual(events.map((e) => e.action), ['user_deactivated', 'user_activated']);
   assert.ok(events.every((e) => e.performedByEmail === 'root@example.com'), 'performed by the administrator');
 });
@@ -205,8 +189,8 @@ test('only administrators can reach user management and activity (403 user, 401 
     assert.equal((await call('GET', path, undefined, userCookie)).status, 403, path);
     assert.equal((await call('GET', path)).status, 401, path);
   }
-  assert.equal((await call('PATCH', `/api/admin/users/${mobileUserId}/status`, { isActive: false }, userCookie)).status, 403);
-  assert.equal((await User.findById(mobileUserId).lean())!.isActive, true);
+  assert.equal((await call('PATCH', `/api/admin/users/${otherUserId}/status`, { isActive: false }, userCookie)).status, 403);
+  assert.equal((await User.findById(otherUserId).lean())!.isActive, true);
 });
 
 // ------------------------------------------------------------------------------------ users list
@@ -214,40 +198,39 @@ test('only administrators can reach user management and activity (403 user, 401 
 test('users: stats come from the database', async () => {
   const { data } = await call('GET', '/api/admin/users/stats', undefined, admin);
   assert.deepEqual([data.total, data.active, data.suspended], [3, 3, 0]);
-  assert.deepEqual(data.byProvider, { email: 2, mobile: 1, google: 0 });
+  assert.deepEqual(data.byProvider, { email: 3, google: 0 });
   // Manu hasn't chosen yet, so uses Free (effectivePlan); administrators have no plan.
   assert.deepEqual(data.byPlan, { free: 2, pro: 0, premium: 0 });
 });
 
-test('users: search by name, email and mobile number', async () => {
+test('users: search by name, email and contact number', async () => {
   const ids = async (q: string) => (await call('GET', `/api/admin/users?search=${encodeURIComponent(q)}`, undefined, admin)).data.map((u: { id: string }) => u.id);
   assert.deepEqual(await ids('ella e.'), [emailUserId]);
   assert.deepEqual(await ids('ELLA@EXAMPLE'), [emailUserId]);
-  assert.deepEqual(await ids('98111 00022'), [mobileUserId]);
-  assert.deepEqual(await ids('100022'), [mobileUserId]);
+  assert.deepEqual(await ids('98111 00022'), [otherUserId]);
+  assert.deepEqual(await ids('100022'), [otherUserId]);
   assert.deepEqual(await ids('.*'), [], 'text, not a pattern');
 });
 
 test('users: filters by provider, plan, role, status and signup date', async () => {
-  const emails = async (q: string) => (await call('GET', `/api/admin/users?${q}`, undefined, admin)).data.map((u: { email: string | null; phone: string | null }) => u.email ?? u.phone).sort();
-  assert.deepEqual(await emails('provider=mobile'), ['+919811100022']);
-  assert.deepEqual(await emails('provider=email'), ['ella@example.com', 'root@example.com']);
+  const emails = async (q: string) => (await call('GET', `/api/admin/users?${q}`, undefined, admin)).data.map((u: { email: string | null }) => u.email).sort();
+  assert.deepEqual(await emails('provider=email'), ['ella@example.com', 'manu@example.com', 'root@example.com']);
   assert.deepEqual(await emails('provider=google'), []);
-  assert.deepEqual(await emails('plan=free'), ['+919811100022', 'ella@example.com']);
+  assert.deepEqual(await emails('plan=free'), ['ella@example.com', 'manu@example.com']);
   assert.deepEqual(await emails('plan=pro'), []);
   assert.deepEqual(await emails('role=admin'), ['root@example.com']);
-  assert.deepEqual(await emails('role=user&status=active'), ['+919811100022', 'ella@example.com']);
+  assert.deepEqual(await emails('role=user&status=active'), ['ella@example.com', 'manu@example.com']);
   const future = new Date(Date.now() + 86_400_000).toISOString();
   assert.deepEqual(await emails(`from=${future}`), []);
   assert.deepEqual((await emails(`from=${new Date(Date.now() - 3_600_000).toISOString()}&to=${future}`)).length, 3);
   assert.equal((await call('GET', `/api/admin/users?from=${future}&to=${new Date().toISOString()}`, undefined, admin)).status, 400, 'a backwards range is refused');
-  assert.equal((await call('GET', '/api/admin/users?provider=facebook', undefined, admin)).status, 400);
+  for (const gone of ['facebook', 'mobile']) assert.equal((await call('GET', `/api/admin/users?provider=${gone}`, undefined, admin)).status, 400, gone);
 });
 
 test('users: sorting and pagination', async () => {
   const page1 = await call('GET', '/api/admin/users?sort=name&limit=2&page=1', undefined, admin);
   const page2 = await call('GET', '/api/admin/users?sort=name&limit=2&page=2', undefined, admin);
-  assert.deepEqual(page1.data.map((u: { name: string }) => u.name), ['Ella E.', 'Manu Mobile']);
+  assert.deepEqual(page1.data.map((u: { name: string }) => u.name), ['Ella E.', 'Manu Second']);
   assert.deepEqual(page2.data.map((u: { name: string }) => u.name), ['Root']);
   assert.deepEqual(page1.meta, { page: 1, limit: 2, total: 3, totalPages: 2 });
   const oldest = await call('GET', '/api/admin/users?sort=oldest&limit=1', undefined, admin);
@@ -259,11 +242,10 @@ test('users: sorting and pagination', async () => {
 // ------------------------------------------------------------------------------------ detail
 
 test('user detail: profile, verification, account and usage — and no secrets', async () => {
-  const { status, data, raw } = await call('GET', `/api/admin/users/${mobileUserId}`, undefined, admin);
+  const { status, data, raw } = await call('GET', `/api/admin/users/${otherUserId}`, undefined, admin);
   assert.equal(status, 200);
-  assert.equal(data.user.authProvider, 'mobile');
-  assert.equal(data.user.mobileVerified, true);
-  assert.ok(data.user.phoneVerifiedAt);
+  assert.equal(data.user.authProvider, 'email');
+  assert.equal(data.user.mobile, '98111 00022');
   assert.ok(data.user.lastLoginAt);
   assert.match(data.user.lastLoginIpMasked, /^198\.51\.100\.•••$/);
   assert.deepEqual(Object.keys(data.stats).sort(), ['documentCount', 'folderCount', 'imageCount', 'storageUsedBytes', 'trashCount', 'videoCount']);
@@ -291,8 +273,8 @@ test('activity: filters by category, status, provider, account, search and date;
   assert.ok(failures.data.length >= 4 && failures.data.every((e: { status: string }) => e.status === 'failure'));
   const signups = await get('category=signup&limit=100');
   assert.ok(signups.data.every((e: { categories: string[] }) => e.categories.includes('signup')));
-  const mobile = await get('provider=mobile&limit=100');
-  assert.ok(mobile.data.length >= 5 && mobile.data.every((e: { authProvider: string }) => e.authProvider === 'mobile'));
+  const byEmail = await get('provider=email&limit=100');
+  assert.ok(byEmail.data.length >= 5 && byEmail.data.every((e: { authProvider: string }) => e.authProvider === 'email'));
   const searched = await get(`search=${encodeURIComponent('ella@example.com')}&limit=100`);
   assert.ok(searched.data.length > 0 && searched.data.every((e: { message: string; user: { label: string } | null }) => /ella/i.test(e.message) || e.user?.label === 'ella@example.com'));
   assert.equal((await get(`from=${new Date(Date.now() + 86_400_000).toISOString()}`)).data.length, 0);
@@ -326,8 +308,8 @@ test('dashboard: user-activity figures come from the database', async () => {
   assert.equal(data.totalUsers, 3);
   assert.equal(data.totalDocuments, 1, 'live documents only, not photos or Trash');
   assert.equal(data.users.newThisWeek, 3);
-  assert.deepEqual(data.users.newThisWeekByProvider, { email: 2, mobile: 1, google: 0 });
-  assert.deepEqual(data.users.byProvider, { email: 2, mobile: 1, google: 0 });
+  assert.deepEqual(data.users.newThisWeekByProvider, { email: 3, google: 0 });
+  assert.deepEqual(data.users.byProvider, { email: 3, google: 0 });
   assert.equal(data.totalDocuments, await Media.countDocuments({ isDeleted: false, fileType: 'document' }));
   assert.equal(data.totalFolders, await Folder.countDocuments({ isDeleted: false }));
   assert.equal(data.users.loginsToday, await ActivityLog.countDocuments({ action: 'login', createdAt: { $gte: midnight } }));
@@ -364,13 +346,22 @@ test('the admin queries are served by indexes — never a scan of the whole coll
   }
 });
 
+test('activity: old entries of the removed mobile sign-in still open, number masked, no method shown', async () => {
+  const createdAt = new Date('2025-01-01');
+  await ActivityLog.collection.insertOne({ action: 'login_failed', targetType: 'auth', message: 'Failed mobile login attempt', status: 'failure', authProvider: 'mobile', subjectIdentifier: '+919811100099', createdAt });
+  const { status, data, raw } = await call('GET', '/api/admin/activity?sort=oldest&limit=1', undefined, admin);
+  assert.equal(status, 200);
+  assert.deepEqual([data[0].message, data[0].authProvider, data[0].subjectLabel], ['Failed mobile login attempt', null, '•••••• 0099']);
+  assert.ok(!raw.includes('9811100099'));
+});
+
 test('no admin endpoint ever returns a secret, a raw address or a user agent', async () => {
   const paths = [
     '/api/admin/users?limit=100',
     `/api/admin/users/${emailUserId}`,
-    `/api/admin/users/${mobileUserId}`,
+    `/api/admin/users/${otherUserId}`,
     `/api/admin/users/${emailUserId}/activity?limit=100`,
-    `/api/admin/users/${mobileUserId}/activity?limit=100`,
+    `/api/admin/users/${otherUserId}/activity?limit=100`,
     '/api/admin/activity?limit=100',
     '/api/admin/activity?status=failure&limit=100',
     '/api/admin/users/stats',

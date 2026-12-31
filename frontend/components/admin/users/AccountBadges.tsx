@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Mail, MinusCircle, Smartphone, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Mail, MinusCircle, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { PROVIDER_LABEL } from '@/lib/admin/activityEvents';
 import type { AuthProvider, UserProfile } from '@/types/api';
@@ -17,7 +17,7 @@ function GoogleG({ className }: { className?: string }) {
   );
 }
 
-const PROVIDER_ICON = { email: Mail, mobile: Smartphone, google: GoogleG } as const;
+const PROVIDER_ICON = { email: Mail, google: GoogleG } as const;
 
 export function ProviderBadge({ provider }: { provider: AuthProvider }) {
   const Icon = PROVIDER_ICON[provider];
@@ -52,7 +52,7 @@ export function PlanBadge({ user }: { user: Pick<UserProfile, 'role' | 'plan' | 
   return plan === 'free' ? <Badge>Free</Badge> : <Badge variant="accent">{plan}</Badge>;
 }
 
-/** ✓ / ✗ for a verification, or a dash when it doesn't apply (no email, no phone). */
+/** ✓ / ✗ for a verification, or a dash when it doesn't apply (no email). */
 export function VerifiedMark({ verified, applicable = true, label }: { verified: boolean; applicable?: boolean; label: string }) {
   if (!applicable) {
     return (

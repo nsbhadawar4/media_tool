@@ -2158,7 +2158,7 @@ export const CATALOG_SEED: readonly CatalogSeedEntry[] = [
   {
     "type": "nav_item",
     "key": "get-started",
-    "title": "Get Started",
+    "title": "Sign Up",
     "description": "Header button: the sign-up page.",
     "order": 8
   }

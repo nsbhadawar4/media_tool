@@ -25,7 +25,6 @@ import {
   Rocket,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Star,
   Trash2,
   Upload,
@@ -43,7 +42,7 @@ import type { ActivityCategory, AdminActivityEntry, AuthProvider } from '@/types
  * entry recorded (action, sign-in method, what a code was for, success or failure).
  */
 
-export const PROVIDER_LABEL: Record<AuthProvider, string> = { email: 'Email', mobile: 'Mobile', google: 'Google' };
+export const PROVIDER_LABEL: Record<AuthProvider, string> = { email: 'Email', google: 'Google' };
 
 export const CATEGORY_OPTIONS: Array<{ value: ActivityCategory; label: string }> = [
   { value: 'auth', label: 'Authentication' },
@@ -255,14 +254,14 @@ export function describeEvent(entry: Pick<AdminActivityEntry, 'action' | 'authPr
   switch (entry.action) {
     case 'signup': {
       const by = entry.authProvider ? PROVIDER_LABEL[entry.authProvider] : null;
-      return { label: by ? `${by} signup` : 'Account created', icon: entry.authProvider === 'mobile' ? Smartphone : UserPlus, tone: 'success' };
+      return { label: by ? `${by} signup` : 'Account created', icon: UserPlus, tone: 'success' };
     }
     case 'login':
       return { ...base, label: entry.authProvider ? `Login · ${PROVIDER_LABEL[entry.authProvider]}` : 'Login' };
     case 'otp_verified':
       return entry.purpose === 'password_reset'
         ? { label: 'Reset code verified', icon: ShieldCheck, tone: 'success' }
-        : { label: 'Mobile verified', icon: Smartphone, tone: 'success' };
+        : { label: 'Code verified', icon: ShieldCheck, tone: 'success' };
     case 'password_changed':
       return entry.status === 'failure' ? { ...base, label: 'Password change failed', tone: 'danger', icon: ShieldAlert } : base;
     case 'media_uploaded':

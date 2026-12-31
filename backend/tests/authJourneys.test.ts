@@ -3,7 +3,7 @@
  * run in order against one database — the way real accounts accumulate. Each journey goes
  * through the public HTTP API only (cookies included), as the browser does.
  *
- * The finer-grained rules have their own suites (mobileSignup, phoneOtpSecurity, googleAuth,
+ * The finer-grained rules have their own suites (googleAuth,
  * planSelection, accountModel, securityAudit, userIsolation); this file checks that the pieces
  * join up into the flows people actually take. Google is answered by a stand-in verifier — a
  * real ID token can only come from Google itself. "Google not configured" runs in
@@ -23,8 +23,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 import { createApp } from '../src/app';
 import { User } from '../src/models/User';
-import { PendingPhoneSignup } from '../src/models/PendingPhoneSignup';
-import { getSmsProvider, type SmsMessage } from '../src/services/sms';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { setGoogleTokenVerifier, type GoogleIdentity } from '../src/services/googleAuthService';
 
@@ -33,7 +31,6 @@ const PASSWORD = 'Strong-Passw0rd';
 let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
-const texts: SmsMessage[] = [];
 
 // ------------------------------------------------------------------------------------ helpers
 
@@ -52,12 +49,6 @@ const me = async (cookie: string) => (await call('GET', '/api/auth/me', undefine
 const chooseFree = (cookie: string) => call('POST', '/api/auth/onboarding', { plan: 'free' }, cookie);
 /** What the user dashboard loads: works only with a live session. */
 const dashboard = (cookie?: string) => call('GET', '/api/dashboard/stats', undefined, cookie);
-
-const lastCodeTo = (to: string) => {
-  const t = [...texts].reverse().find((m) => m.to === to);
-  return t ? (/\b(\d{4})\b/.exec(t.body)?.[1] ?? null) : null;
-};
-const otherThan = (code: string) => (code === '0000' ? '1111' : '0000');
 
 /** The stand-in for Google's verifier: a credential is just the identity, marked and encoded. */
 const credentialFor = (identity: Partial<GoogleIdentity>) =>
@@ -84,10 +75,7 @@ function assertOnFree(user: any) {
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), PendingPhoneSignup.init()]);
-  getSmsProvider().send = async (m) => {
-    texts.push(m);
-  };
+  await User.init();
   setGoogleTokenVerifier(async (token) => {
     const [marker, payload] = token.split('.');
     if (marker !== 'test-google-token' || !payload) throw new Error('invalid token');
@@ -115,7 +103,7 @@ after(async () => {
 // Cookies carried from one journey to the next.
 const sessions: Record<string, string> = {};
 
-// ------------------------------------------------------------------------------------ 1–3: new users
+// ------------------------------------------------------------------------------------ 1–2: new users
 
 test('1. new email user: signup → pricing → Free → dashboard', async () => {
   const signup = await call('POST', '/api/auth/signup', { age: 30, name: 'Email New', email: 'Email.New@Journey.test', password: PASSWORD, confirmPassword: PASSWORD });
@@ -132,26 +120,7 @@ test('1. new email user: signup → pricing → Free → dashboard', async () =>
   sessions.email = signup.cookie!;
 });
 
-test('2. new mobile user: signup → 4-digit OTP → pricing → Free → dashboard', async () => {
-  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Mobile New', country: 'IN', mobile: '98111 22233', password: PASSWORD, confirmPassword: PASSWORD });
-  assert.equal(start.status, 200);
-  assert.equal(start.cookie, undefined, 'no session until the number is proved');
-  assert.equal(await User.countDocuments({ phoneE164: '+919811122233' }), 0, 'no account yet');
-  const code = lastCodeTo('+919811122233')!;
-  assert.match(code, /^\d{4}$/);
-
-  const verified = await call('POST', '/api/auth/signup/mobile/verify', { phone: start.data.phone, signupToken: start.data.signupToken, otp: code });
-  assert.equal(verified.status, 201);
-  assert.ok(verified.cookie);
-  assertAtPricing(verified.data);
-  assert.equal(verified.data.mobileVerified, true);
-  assert.equal(verified.data.authProvider, 'mobile');
-
-  assertOnFree((await chooseFree(verified.cookie!)).data);
-  assert.equal((await dashboard(verified.cookie)).status, 200);
-});
-
-test('3. new Google user: Google → age → pricing → Free → dashboard', async () => {
+test('2. new Google user: Google → age → pricing → Free → dashboard', async () => {
   const signedIn = await google({ sub: 'g-journey-1', email: 'google.new@journey.test' });
   assert.equal(signedIn.status, 201, 'created');
   assert.ok(signedIn.cookie);
@@ -164,9 +133,9 @@ test('3. new Google user: Google → age → pricing → Free → dashboard', as
   assert.equal((await dashboard(signedIn.cookie)).status, 200);
 });
 
-// ------------------------------------------------------------------------------------ 4–7: returning users
+// ------------------------------------------------------------------------------------ 3–5: returning users
 
-test('4. existing email user: login → (age, if never given) → dashboard (no pricing)', async () => {
+test('3. existing email user: login → (age, if never given) → dashboard (no pricing)', async () => {
   for (const email of ['email.new@journey.test', 'old@journey.test']) {
     const login = await call('POST', '/api/auth/login', { email, password: PASSWORD });
     assert.equal(login.status, 200, email);
@@ -177,27 +146,17 @@ test('4. existing email user: login → (age, if never given) → dashboard (no 
   }
 });
 
-test('5. existing Google user: Google → dashboard, same account', async () => {
+test('4. existing Google user: Google → dashboard, same account', async () => {
   const again = await google({ sub: 'g-journey-1', email: 'google.new@journey.test' });
   assert.equal(again.status, 200);
   const user = again.data.user ?? again.data;
   assert.equal(user.onboardingRequired, false);
   assert.equal(user.plan, 'free');
   assert.equal(await User.countDocuments({ googleId: 'g-journey-1' }), 1);
+  sessions.google = again.cookie!;
 });
 
-test('6. existing mobile user: mobile login → dashboard', async () => {
-  const login = await call('POST', '/api/auth/login/mobile', { country: 'IN', mobile: '9811122233', password: PASSWORD });
-  assert.equal(login.status, 200);
-  assert.equal(login.data.onboardingRequired, false);
-  assert.equal((await dashboard(login.cookie)).status, 200);
-  sessions.mobile = login.cookie!;
-
-  const wrong = await call('POST', '/api/auth/login/mobile', { country: 'IN', mobile: '9811122233', password: 'Wrong-Passw0rd' });
-  assert.equal(wrong.status, 401);
-});
-
-test('7. admin: login → admin area, never pricing', async () => {
+test('5. admin: login → admin area, never pricing', async () => {
   const login = await call('POST', '/api/auth/admin/login', { email: 'admin@journey.test', password: PASSWORD });
   assert.equal(login.status, 200);
   assert.equal(login.data.role, 'admin');
@@ -210,9 +169,9 @@ test('7. admin: login → admin area, never pricing', async () => {
 });
 
 
-// ------------------------------------------------------------------------------------ 8: admin area
+// ------------------------------------------------------------------------------------ 6: admin area
 
-test('8. a normal user is refused by every admin endpoint (403), a signed-out one with 401', async () => {
+test('6. a normal user is refused by every admin endpoint (403), a signed-out one with 401', async () => {
   const paths = ['/api/admin/stats', '/api/admin/users', '/api/admin/users/stats', '/api/admin/reviews', '/api/admin/reviews/stats', '/api/admin/activity'];
   for (const path of paths) {
     assert.equal((await call('GET', path, undefined, sessions.email)).status, 403, path);
@@ -224,57 +183,15 @@ test('8. a normal user is refused by every admin endpoint (403), a signed-out on
   assert.equal((await User.findById(target!._id))!.isActive, true);
 });
 
-// ------------------------------------------------------------------------------------ 9: mobile OTP
-
-test('9. mobile OTP: wrong, early resend, resend after 60s, old code reuse, expiry, 5 failures', async () => {
-  const phone = '+919822233344';
-  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Otp', country: 'IN', mobile: '9822233344', password: PASSWORD, confirmPassword: PASSWORD });
-  const { signupToken } = start.data;
-  const verify = (otp: string) => call('POST', '/api/auth/signup/mobile/verify', { phone, signupToken, otp });
-  const firstCode = lastCodeTo(phone)!;
-
-  // Wrong code: counted, explained.
-  const wrong = await verify(otherThan(firstCode));
-  assert.deepEqual([wrong.status, wrong.error!.code, wrong.error!.details.attemptsRemaining], [400, 'OTP_INCORRECT', 4]);
-
-  // Resend inside 60 seconds: nothing sent, the countdown is returned.
-  const sentBefore = texts.length;
-  const early = await call('POST', '/api/auth/signup/mobile/resend', { phone, signupToken });
-  assert.equal(early.status, 200);
-  assert.ok(early.data.resendInSeconds > 0);
-  assert.equal(texts.length, sentBefore);
-
-  // Resend after 60 seconds: a new code, fresh attempts.
-  await PendingPhoneSignup.updateOne({ phoneE164: phone }, { $set: { lastSentAt: new Date(Date.now() - 61_000) } });
-  const later = await call('POST', '/api/auth/signup/mobile/resend', { phone, signupToken });
-  assert.equal(later.status, 200);
-  assert.equal(texts.length, sentBefore + 1);
-  const secondCode = lastCodeTo(phone)!;
-  assert.equal((await PendingPhoneSignup.findOne({ phoneE164: phone }))!.otpAttempts, 0);
-
-  // The old code no longer works (unless the new one happens to be the same digits).
-  if (secondCode !== firstCode) assert.equal((await verify(firstCode)).error!.code, 'OTP_INCORRECT');
-
-  // Expired.
-  await PendingPhoneSignup.updateOne({ phoneE164: phone }, { $set: { otpExpiresAt: new Date(Date.now() - 1), otpAttempts: 0 } });
-  assert.equal((await verify(secondCode)).error!.code, 'OTP_EXPIRED');
-
-  // Five failures lock it; the right code is then refused too.
-  await PendingPhoneSignup.updateOne({ phoneE164: phone }, { $set: { otpExpiresAt: new Date(Date.now() + 600_000), otpAttempts: 0 } });
-  const codes: string[] = [];
-  for (let i = 0; i < 5; i++) codes.push((await verify(otherThan(secondCode))).error!.code!);
-  assert.deepEqual(codes, ['OTP_INCORRECT', 'OTP_INCORRECT', 'OTP_INCORRECT', 'OTP_INCORRECT', 'OTP_LOCKED']);
-  assert.equal((await verify(secondCode)).error!.code, 'OTP_LOCKED');
-  assert.equal(await User.countDocuments({ phoneE164: phone }), 0);
-
-  // A used code can't be replayed: journey 2's code, after its account exists.
-  const replay = await call('POST', '/api/auth/signup/mobile/verify', { phone: '+919811122233', signupToken: 'f'.repeat(64), otp: '1234' });
-  assert.equal(replay.error!.code, 'OTP_INVALID');
+test('there is no mobile-number signup or login: those addresses do not exist', async () => {
+  for (const path of ['signup/mobile', 'signup/mobile/resend', 'signup/mobile/verify', 'login/mobile']) {
+    assert.equal((await call('POST', `/api/auth/${path}`, { country: 'IN', mobile: '9811122233', password: PASSWORD })).status, 404, path);
+  }
 });
 
-// ------------------------------------------------------------------------------------ 10: pricing
+// ------------------------------------------------------------------------------------ 7: pricing
 
-test('10. pricing: Free, Pro, Premium, invalid, signed out, and no paid activation without payment', async () => {
+test('7. pricing: Free, Pro, Premium, invalid, signed out, and no paid activation without payment', async () => {
   const fresh = async (email: string) =>
     (await call('POST', '/api/auth/signup', { age: 30, name: email, email, password: PASSWORD, confirmPassword: PASSWORD })).cookie!;
 
@@ -305,10 +222,10 @@ test('10. pricing: Free, Pro, Premium, invalid, signed out, and no paid activati
   assert.equal((await call('POST', '/api/auth/onboarding', { plan: 'free' }, 'mt_session=forged.token.value')).status, 401);
 });
 
-// ------------------------------------------------------------------------------------ 11: Google
+// ------------------------------------------------------------------------------------ 8: Google
 
-test('11. Google: new, existing, duplicates linked not created, invalid tokens refused', async () => {
-  // New and existing: covered by journeys 3 and 5. An existing *email* account is linked:
+test('8. Google: new, existing, duplicates linked not created, invalid tokens refused', async () => {
+  // New and existing: covered by journeys 2 and 4. An existing *email* account is linked:
   const linked = await google({ sub: 'g-journey-2', email: 'email.new@journey.test' });
   assert.equal(linked.status, 200);
   assert.equal(await User.countDocuments({ email: 'email.new@journey.test' }), 1, 'no second account for the same email');
@@ -334,9 +251,9 @@ test('11. Google: new, existing, duplicates linked not created, invalid tokens r
   assert.equal((await call('POST', '/api/auth/google', {})).status, 400);
 });
 
-// ------------------------------------------------------------------------------------ 12: security
+// ------------------------------------------------------------------------------------ 9: security
 
-test('12. security: no self-promotion, no status forging, no cross-account changes, no onboarding bypass', async () => {
+test('9. security: no self-promotion, no status forging, no cross-account changes, no onboarding bypass', async () => {
   // role=admin at signup, at onboarding and in the profile is ignored.
   const signup = await call('POST', '/api/auth/signup', { age: 30, name: 'Sneaky', email: 'sneaky@journey.test', password: PASSWORD, confirmPassword: PASSWORD, role: 'admin', onboardingRequired: false, plan: 'premium', subscriptionStatus: 'active' });
   assert.equal(signup.status, 201);
@@ -370,11 +287,11 @@ test('12. security: no self-promotion, no status forging, no cross-account chang
   const folder = await call('POST', '/api/folders', { name: `Private ${crypto.randomUUID().slice(0, 8)}` }, sessions.email);
   assert.equal(folder.status, 201);
   const mine = await call('GET', '/api/folders', undefined, sessions.email);
-  const theirs = await call('GET', '/api/folders', undefined, sessions.mobile);
+  const theirs = await call('GET', '/api/folders', undefined, sessions.google);
   const names = (r: typeof mine) => JSON.stringify(r.data);
   assert.ok(names(mine).includes(folder.data.name));
   assert.ok(!names(theirs).includes(folder.data.name), 'another account never sees it');
-  assert.equal((await call('GET', `/api/folders/${folder.data.id ?? folder.data._id}`, undefined, sessions.mobile)).status, 404);
-  assert.equal((await call('DELETE', `/api/folders/${folder.data.id ?? folder.data._id}`, undefined, sessions.mobile)).status, 404);
+  assert.equal((await call('GET', `/api/folders/${folder.data.id ?? folder.data._id}`, undefined, sessions.google)).status, 404);
+  assert.equal((await call('DELETE', `/api/folders/${folder.data.id ?? folder.data._id}`, undefined, sessions.google)).status, 404);
   assert.ok(names(await call('GET', '/api/folders', undefined, sessions.email)).includes(folder.data.name), 'still there');
 });

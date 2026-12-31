@@ -124,7 +124,7 @@ export const ACTIVITY_ACTIONS = [
   'review_published',
   'review_unpublished',
   'review_deleted',
-  // One-time codes: mobile signup and password reset (metadata.purpose says which).
+  // One-time codes, sent for a password reset.
   'otp_requested',
   'otp_resent',
   'otp_verified',

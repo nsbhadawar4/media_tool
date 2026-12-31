@@ -104,7 +104,7 @@ export const NAV_ITEMS: ReadonlyArray<{ key: string; title: string; description:
   { key: 'faq', title: 'FAQ', description: 'The FAQ section (needs it on).' },
   { key: 'pricing', title: 'Pricing', description: 'The Pricing section (needs it on).' },
   { key: 'login', title: 'Login', description: 'Header button: the sign-in page.' },
-  { key: 'get-started', title: 'Get Started', description: 'Header button: the sign-up page.' },
+  { key: 'get-started', title: 'Sign Up', description: 'Header button: the sign-up page.' },
 ];
 
 export function buildCatalogSeed(): ManifestEntry[] {

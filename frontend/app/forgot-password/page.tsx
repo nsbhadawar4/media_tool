@@ -19,7 +19,7 @@ export default async function ForgotPasswordPage() {
       highlight="a few steps"
       description="We'll send a code to confirm it's you, then you can choose a new password and carry on."
       image="/images/hero/reading.jpg"
-      points={['A one-time code to your email or mobile', 'A fresh, strong password of your choice', 'Your files stay exactly where they were']}
+      points={['A one-time code to your email', 'A fresh, strong password of your choice', 'Your files stay exactly where they were']}
     >
       <ForgotPasswordFlow hasSession={hasSession} />
     </AuthShell>

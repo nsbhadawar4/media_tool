@@ -1,6 +1,6 @@
 /**
  * Production-hardening of authentication:
- *  - OTP attempt limits hold under parallel guessing (both mobile signup and password reset)
+ *  - OTP attempt limits hold under parallel guessing
  *  - password-reset codes are stored keyed (HMAC), and an account gets a limited number per day
  *  - rate-limit counters live in MongoDB (shared by every serverless instance), and failed
  *    sign-ins are also limited per account, whatever address they come from
@@ -23,9 +23,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 import { createApp } from '../src/app';
 import { User } from '../src/models/User';
-import { PendingPhoneSignup } from '../src/models/PendingPhoneSignup';
 import { RateLimitWindow } from '../src/middleware/mongoRateLimitStore';
-import { getSmsProvider, type SmsMessage } from '../src/services/sms';
 import { getEmailProvider } from '../src/services/email';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { hashPasswordResetOtp, MAX_RESET_CODES_PER_DAY } from '../src/services/passwordResetService';
@@ -35,7 +33,6 @@ const PASSWORD = 'Strong-Passw0rd';
 let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
-const texts: SmsMessage[] = [];
 const emails: Array<{ to: string; text: string }> = [];
 
 let ipCounter = 0;
@@ -55,10 +52,7 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), PendingPhoneSignup.init(), RateLimitWindow.init()]);
-  getSmsProvider().send = async (m) => {
-    texts.push(m);
-  };
+  await Promise.all([User.init(), RateLimitWindow.init()]);
   getEmailProvider().send = async (m) => {
     emails.push({ to: m.to, text: m.text });
   };
@@ -74,25 +68,6 @@ after(async () => {
 });
 
 // ------------------------------------------------------------------------------------ OTP races
-
-test('mobile signup: 30 parallel wrong guesses still get only 5 attempts', async () => {
-  const phone = '+919833344455';
-  const start = await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Race', country: 'IN', mobile: '9833344455', password: PASSWORD, confirmPassword: PASSWORD });
-  assert.equal(start.status, 200);
-  const code = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
-  const wrong = code === '0000' ? '1111' : '0000';
-
-  const answers = await Promise.all(
-    Array.from({ length: 30 }, () => call('POST', '/api/auth/signup/mobile/verify', { phone, signupToken: start.data.signupToken, otp: wrong })),
-  );
-  const incorrect = answers.filter((a) => a.error?.code === 'OTP_INCORRECT').length;
-  assert.ok(incorrect <= 4, `at most 4 "incorrect" answers before the lock (got ${incorrect})`);
-  assert.equal((await PendingPhoneSignup.findOne({ phoneE164: phone }))!.otpAttempts, 5, 'exactly five attempts were spent');
-
-  const right = await call('POST', '/api/auth/signup/mobile/verify', { phone, signupToken: start.data.signupToken, otp: code });
-  assert.equal(right.error?.code, 'OTP_LOCKED');
-  assert.equal(await User.countDocuments({ phoneE164: phone }), 0);
-});
 
 test('password reset: 30 parallel wrong guesses still get only 5 attempts', async () => {
   const user = await User.create({ name: 'Reset Race', email: 'race@example.com', passwordHash: await bcrypt.hash(PASSWORD, 4) });
@@ -162,11 +137,11 @@ test('failed sign-ins are limited per account, across any number of addresses', 
 
 test('rate-limit counters live in MongoDB, so every serverless instance shares them', async () => {
   const ip = '203.0.113.77';
-  const hit = () => call('POST', '/api/auth/signup/mobile', {}, { 'x-forwarded-for': ip });
+  const hit = () => call('POST', '/api/auth/signup', {}, { 'x-forwarded-for': ip });
   for (let i = 0; i < 10; i++) assert.equal((await hit()).status, 400);
   assert.equal((await hit()).status, 429);
 
-  const window = await RateLimitWindow.findById(`sms-send-ip:${ip}`).lean();
+  const window = await RateLimitWindow.findById(`signup-ip:${ip}`).lean();
   assert.ok(window, 'the window is a database row');
   assert.ok(window!.count >= 10);
   assert.ok(window!.resetAt.getTime() > Date.now(), 'and expires by itself (TTL index on resetAt)');
@@ -174,7 +149,7 @@ test('rate-limit counters live in MongoDB, so every serverless instance shares t
   assert.equal(ttl?.expireAfterSeconds, 0);
 
   // The database row is the only state: clear it and the limit is lifted for everyone.
-  await RateLimitWindow.deleteOne({ _id: `sms-send-ip:${ip}` });
+  await RateLimitWindow.deleteOne({ _id: `signup-ip:${ip}` });
   assert.equal((await hit()).status, 400);
 });
 

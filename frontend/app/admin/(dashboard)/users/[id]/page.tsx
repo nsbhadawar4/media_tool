@@ -205,7 +205,7 @@ export default function AdminUserDetailPage() {
             <dl className="divide-y divide-border px-4 sm:px-5">
               <Fact label="Name">{user.name}</Fact>
               <Fact label="Email">{user.email ?? <span className="text-subtle">—</span>}</Fact>
-              <Fact label="Mobile">{user.phone ?? user.mobile ?? <span className="text-subtle">—</span>}</Fact>
+              <Fact label="Mobile">{user.mobile ?? <span className="text-subtle">—</span>}</Fact>
               <Fact label="Signed up with"><ProviderBadge provider={user.authProvider} /></Fact>
               {user.googleLinked && user.authProvider !== 'google' && <Fact label="Google">Linked</Fact>}
               <Fact label="Role"><RoleBadge role={user.role} /></Fact>
@@ -221,7 +221,6 @@ export default function AdminUserDetailPage() {
           ) : (
             <dl className="divide-y divide-border px-4 sm:px-5">
               <Fact label="Email"><Verified ok={user.isEmailVerified} na={!user.email} /></Fact>
-              <Fact label="Mobile"><Verified ok={user.mobileVerified} at={user.phoneVerifiedAt} na={!user.phone && !user.mobile} /></Fact>
             </dl>
           )}
         </DashboardPanel>

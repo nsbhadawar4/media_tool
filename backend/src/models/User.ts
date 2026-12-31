@@ -6,7 +6,7 @@ export const USER_ROLES = ['user', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 /** How an account was created. Absent on accounts that predate it — see authProviderOf. */
-export const AUTH_PROVIDERS = ['email', 'mobile', 'google'] as const;
+export const AUTH_PROVIDERS = ['email', 'google'] as const;
 export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
 
 /** Plans a user can pick. Prices and features live in the frontend's plan config. */
@@ -23,17 +23,10 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 export interface IUser extends Document {
   _id: Types.ObjectId;
   name: string;
-  /** Absent for accounts created by mobile-number signup. */
   email?: string | null;
   passwordHash: string;
+  /** Optional contact number, as typed. Never verified and never used to sign in. */
   mobile?: string | null;
-  /**
-   * A phone number proved by OTP, in E.164 form (+919876543210). Unique where present, and the
-   * identifier mobile-signup accounts sign in with. Separate from `mobile`, which is free text
-   * the user typed and was never verified, so it can't identify anyone.
-   */
-  phoneE164?: string | null;
-  phoneVerifiedAt?: Date | null;
   /** Google account id (the ID token's `sub`), once this account signs in with Google. */
   googleId?: string | null;
   authProvider?: AuthProvider;
@@ -99,11 +92,7 @@ export interface IUser extends Document {
 const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
-    /**
-     * Optional since mobile-number signup, which creates accounts without one. Uniqueness is a
-     * partial index (below) — a plain unique index would count every missing email as the same
-     * value and allow only one email-less account.
-     */
+    // Unique through the partial index below. Every way of signing up sets it.
     email: {
       type: String,
       lowercase: true,
@@ -113,8 +102,6 @@ const userSchema = new Schema<IUser>(
     // it, so a forgotten `.select()` cannot leak it through an API response.
     passwordHash: { type: String, required: true, select: false },
     mobile: { type: String, trim: true, default: null },
-    phoneE164: { type: String, trim: true },
-    phoneVerifiedAt: { type: Date, default: null },
     googleId: { type: String },
     authProvider: { type: String, enum: AUTH_PROVIDERS },
     onboardingRequired: { type: Boolean },
@@ -169,10 +156,6 @@ userSchema.index(
   { googleId: 1 },
   { unique: true, name: 'google_unique_present', partialFilterExpression: { googleId: { $type: 'string' } } },
 );
-userSchema.index(
-  { phoneE164: 1 },
-  { unique: true, name: 'phone_unique_present', partialFilterExpression: { phoneE164: { $type: 'string' } } },
-);
 
 userSchema.methods.comparePassword = function comparePassword(
   this: IUser & { passwordHash: string },
@@ -194,13 +177,9 @@ export interface PublicUser {
   id: string;
   name: string;
   email: string | null;
-  /** The verified phone number (E.164), for accounts that have one. */
-  phone: string | null;
   authProvider: AuthProvider;
   /** Whether Google sign-in is linked. The Google id itself is never sent to clients. */
   googleLinked: boolean;
-  /** A verified phone number exists (proved by OTP at mobile signup). Derived from phoneVerifiedAt. */
-  mobileVerified: boolean;
   onboardingRequired: boolean;
   /** The inverse of onboardingRequired, for readability; accounts from before onboarding read as completed. */
   onboardingCompleted: boolean;
@@ -224,10 +203,8 @@ export function toPublicUser(user: IUser): PublicUser {
     id: user._id.toString(),
     name: user.name,
     email: user.email ?? null,
-    phone: user.phoneE164 ?? null,
     authProvider: authProviderOf(user),
     googleLinked: Boolean(user.googleId),
-    mobileVerified: Boolean(user.phoneE164 && user.phoneVerifiedAt),
     onboardingRequired: user.role !== 'admin' && user.onboardingRequired === true,
     onboardingCompleted: !(user.role !== 'admin' && user.onboardingRequired === true),
     plan: user.plan ?? null,
@@ -257,16 +234,14 @@ export function toSessionUser(user: IUser): SessionUser {
   return { ...toPublicUser(user), audience, ageRequired: user.role !== 'admin' && audience === null };
 }
 
-/** The stored provider, or the one implied by an account that predates the field. */
-export function authProviderOf(user: Pick<IUser, 'authProvider' | 'googleId' | 'email' | 'phoneE164'>): AuthProvider {
-  if (user.authProvider) return user.authProvider;
-  if (!user.email && user.phoneE164) return 'mobile';
-  return 'email';
+/** The stored provider; accounts from before the field existed are email accounts. */
+export function authProviderOf(user: Pick<IUser, 'authProvider'>): AuthProvider {
+  return user.authProvider === 'google' ? 'google' : 'email';
 }
 
-/** How an account is referred to in logs and admin lists: its email, or its phone number. */
-export function accountLabel(user: Pick<IUser, 'email' | 'phoneE164'>): string {
-  return user.email ?? user.phoneE164 ?? 'unknown account';
+/** How an account is referred to in logs and admin lists. */
+export function accountLabel(user: Pick<IUser, 'email'>): string {
+  return user.email ?? 'unknown account';
 }
 
 export const User = model<IUser>('User', userSchema);

@@ -12,11 +12,6 @@ import {
   forgotPassword,
   verifyOtp,
   resetPassword,
-  startMobileSignup,
-  resendMobileSignupCode,
-  verifyMobileSignup,
-  loginWithMobile,
-  mobileSignupConfig,
   googleConfig,
   googleSignIn,
   completeOnboarding,
@@ -30,8 +25,6 @@ import {
   signupRateLimiter,
   forgotPasswordRateLimiter,
   verifyOtpRateLimiter,
-  phoneOtpSendRateLimiter,
-  phoneOtpVerifyRateLimiter,
 } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import {
@@ -42,10 +35,6 @@ import {
   forgotPasswordSchema,
   verifyOtpSchema,
   resetPasswordSchema,
-  mobileSignupStartSchema,
-  mobileSignupResendSchema,
-  mobileSignupVerifySchema,
-  mobileLoginSchema,
   googleSignInSchema,
   completeOnboardingSchema,
   setAgeSchema,
@@ -57,13 +46,6 @@ router.post('/signup', signupRateLimiter, validate({ body: signupSchema }), sign
 router.post('/login', loginRateLimiter, loginAccountRateLimiter, validate({ body: loginSchema }), login);
 // The admin panel's own sign-in page: same password check, administrator accounts only.
 router.post('/admin/login', loginRateLimiter, loginAccountRateLimiter, validate({ body: loginSchema }), adminLogin);
-
-// Mobile-number signup (OTP-verified) and login. All public; see phoneSignupService.
-router.get('/signup/mobile/config', mobileSignupConfig);
-router.post('/signup/mobile', phoneOtpSendRateLimiter, validate({ body: mobileSignupStartSchema }), startMobileSignup);
-router.post('/signup/mobile/resend', phoneOtpSendRateLimiter, validate({ body: mobileSignupResendSchema }), resendMobileSignupCode);
-router.post('/signup/mobile/verify', phoneOtpVerifyRateLimiter, validate({ body: mobileSignupVerifySchema }), verifyMobileSignup);
-router.post('/login/mobile', loginRateLimiter, loginAccountRateLimiter, validate({ body: mobileLoginSchema }), loginWithMobile);
 
 // "Continue with Google" (ID-token flow, verified server-side) and first-time onboarding.
 router.get('/google/config', googleConfig);

@@ -17,7 +17,7 @@ export interface MarketingLink {
   anchor?: string;
   /** A page of the signed-in app rather than a section of the home page. */
   app?: boolean;
-  /** One of the header's buttons (Login, Get Started) rather than a link in the menu. */
+  /** One of the header's buttons (Login, Sign Up) rather than a link in the menu. */
   button?: boolean;
   /** Set by navForViewer: the link goes to sign-in first (shown with a lock). */
   signIn?: boolean;
@@ -99,7 +99,7 @@ export function withLandingSections(links: readonly MarketingLink[], present: Re
  * Only a display choice: proxy.ts and the backend still check every request.
  */
 export function navForViewer(links: readonly MarketingLink[], viewer: Viewer): MarketingLink[] {
-  // Someone signed in has no use for Login or Get Started: the header shows their account menu
+  // Someone signed in has no use for Login or Sign Up: the header shows their account menu
   // instead (components/auth/AccountMenu), which leads to their Dashboard or Admin panel.
   if (viewer === 'admin') return links.filter((link) => !link.app && !link.button);
   if (viewer === 'user') return links.filter((link) => !link.button);

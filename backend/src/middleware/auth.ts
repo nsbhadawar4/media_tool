@@ -91,7 +91,7 @@ async function authenticate(req: Request, res: Response): Promise<void> {
   };
   req.user = {
     id: user._id.toString(),
-    // Used to label log and activity entries: the email, or the verified phone for mobile accounts.
+    // Used to label log and activity entries.
     email: accountLabel(user),
     name: user.name,
     // Read from the database, not the token, so a role change takes effect immediately.

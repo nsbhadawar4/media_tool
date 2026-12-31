@@ -21,15 +21,13 @@ import { User } from '../src/models/User';
 import { ActivityLog } from '../src/models/ActivityLog';
 import { signSessionToken } from '../src/services/tokenService';
 import { setGoogleTokenVerifier, type GoogleIdentity } from '../src/services/googleAuthService';
-import { getSmsProvider, type SmsMessage } from '../src/services/sms';
-import { flushBackgroundTasks } from '../src/services/backgroundTasks';
+import { migrateUserEmailIndex } from '../src/config/userIndexes';
 
 const PASSWORD = 'Strong-Passw0rd';
 
 let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
-const texts: SmsMessage[] = [];
 
 function call(method: string, path: string, body?: unknown, cookie?: string) {
   return fetch(`${baseUrl}${path}`, {
@@ -57,9 +55,6 @@ before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   await User.init();
-  getSmsProvider().send = async (m) => {
-    texts.push(m);
-  };
   setGoogleTokenVerifier(async (token) => {
     const [marker, payload] = token.split('.');
     if (marker !== 'test-google-token' || !payload) throw new Error('invalid token');
@@ -87,21 +82,8 @@ test('a new email user', async () => {
   assert.equal(status, 201);
   const u = body.data;
   assert.deepEqual(
-    { email: u.email, role: u.role, authProvider: u.authProvider, isEmailVerified: u.isEmailVerified, mobileVerified: u.mobileVerified, onboardingCompleted: u.onboardingCompleted, plan: u.plan, effectivePlan: u.effectivePlan },
-    { email: 'email.user@example.com', role: 'user', authProvider: 'email', isEmailVerified: false, mobileVerified: false, onboardingCompleted: false, plan: null, effectivePlan: 'free' },
-  );
-});
-
-test('a new mobile user', async () => {
-  const start = await json(await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Mobile User', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
-  await flushBackgroundTasks();
-  const otp = /\b(\d{4})\b/.exec(texts.at(-1)!.body)![1]!;
-  const { status, body } = await json(await call('POST', '/api/auth/signup/mobile/verify', { phone: start.body.data.phone, signupToken: start.body.data.signupToken, otp }));
-  assert.equal(status, 201);
-  const u = body.data;
-  assert.deepEqual(
-    { email: u.email, phone: u.phone, role: u.role, authProvider: u.authProvider, mobileVerified: u.mobileVerified, onboardingCompleted: u.onboardingCompleted },
-    { email: null, phone: '+919833300001', role: 'user', authProvider: 'mobile', mobileVerified: true, onboardingCompleted: false },
+    { email: u.email, role: u.role, authProvider: u.authProvider, isEmailVerified: u.isEmailVerified, onboardingCompleted: u.onboardingCompleted, plan: u.plan, effectivePlan: u.effectivePlan },
+    { email: 'email.user@example.com', role: 'user', authProvider: 'email', isEmailVerified: false, onboardingCompleted: false, plan: null, effectivePlan: 'free' },
   );
 });
 
@@ -131,8 +113,8 @@ test('an existing user from before these fields existed', async () => {
   assert.equal(status, 200);
   const u = body.data;
   assert.deepEqual(
-    { authProvider: u.authProvider, onboardingRequired: u.onboardingRequired, onboardingCompleted: u.onboardingCompleted, plan: u.plan, subscriptionStatus: u.subscriptionStatus, effectivePlan: u.effectivePlan, mobileVerified: u.mobileVerified },
-    { authProvider: 'email', onboardingRequired: false, onboardingCompleted: true, plan: null, subscriptionStatus: null, effectivePlan: 'free', mobileVerified: false },
+    { authProvider: u.authProvider, onboardingRequired: u.onboardingRequired, onboardingCompleted: u.onboardingCompleted, plan: u.plan, subscriptionStatus: u.subscriptionStatus, effectivePlan: u.effectivePlan },
+    { authProvider: 'email', onboardingRequired: false, onboardingCompleted: true, plan: null, subscriptionStatus: null, effectivePlan: 'free' },
   );
 });
 
@@ -148,17 +130,6 @@ test('duplicate email: refused at signup (any letter case) and by the database',
   assert.equal(await User.countDocuments({ email: 'dup@example.com' }), 1);
 });
 
-test('duplicate mobile number: impossible in the database, and a second signup can never verify', async () => {
-  await assert.rejects(User.create({ name: 'x', phoneE164: '+919833300001', passwordHash: 'x' }), /E11000/);
-  // Signing up again with the registered number creates nothing.
-  const again = await json(await call('POST', '/api/auth/signup/mobile', { age: 30, name: 'Thief', country: 'IN', mobile: '9833300001', password: PASSWORD, confirmPassword: PASSWORD }));
-  await flushBackgroundTasks();
-  assert.equal(again.status, 200, 'same answer as a new number');
-  const guess = await call('POST', '/api/auth/signup/mobile/verify', { phone: '+919833300001', signupToken: again.body.data.signupToken, otp: '0000' });
-  assert.equal(guess.status, 400);
-  assert.equal(await User.countDocuments({ phoneE164: '+919833300001' }), 1);
-});
-
 test('duplicate Google id: impossible in the database; signing in again reuses the account', async () => {
   await assert.rejects(User.create({ name: 'x', email: 'other@gmail.com', googleId: 'g-model-1', passwordHash: 'x' }), /E11000/);
   const again = await google({ sub: 'g-model-1', email: 'google.user@gmail.com' });
@@ -167,18 +138,31 @@ test('duplicate Google id: impossible in the database; signing in again reuses t
   assert.equal(await User.countDocuments({ googleId: 'g-model-1' }), 1);
 });
 
-test('emails, phones and Google ids that are absent never collide with each other', async () => {
-  // Many accounts without an email / phone / Google id coexist (partial unique indexes).
+test('Google ids that are absent never collide with each other', async () => {
+  // Many accounts without a Google id coexist (partial unique index).
   await User.create([
-    { name: 'a', phoneE164: '+919833300101', passwordHash: 'x' },
-    { name: 'b', phoneE164: '+919833300102', passwordHash: 'x' },
     { name: 'c', email: 'c@example.com', passwordHash: 'x' },
     { name: 'd', email: 'd@example.com', passwordHash: 'x' },
   ]);
   const names = (await User.collection.indexes()).map((i) => i.name);
-  for (const index of ['email_unique_present', 'phone_unique_present', 'google_unique_present', 'createdAt_-1__id_-1', 'role_1']) {
+  for (const index of ['email_unique_present', 'google_unique_present', 'createdAt_-1__id_-1', 'role_1']) {
     assert.ok(names.includes(index), `index ${index}`);
   }
+});
+
+test('the legacy unique email index is replaced without ever dropping uniqueness', async () => {
+  const legacy = mongoose.connection.collection('legacy_users');
+  await legacy.createIndex({ email: 1 }, { unique: true });
+  await legacy.insertOne({ email: 'a@example.com' });
+
+  assert.equal(await migrateUserEmailIndex(legacy), 'migrated');
+  const names = (await legacy.indexes()).map((i) => i.name);
+  assert.ok(names.includes('email_unique_present'));
+  assert.ok(!names.includes('email_1'));
+
+  await legacy.insertMany([{ name: '1' }, { name: '2' }]);
+  await assert.rejects(legacy.insertOne({ email: 'a@example.com' }), /E11000/, 'duplicate emails are still refused');
+  assert.equal(await migrateUserEmailIndex(legacy), 'already-done', 'idempotent');
 });
 
 // ---------------------------------------------------------------------------------------------
