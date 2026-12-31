@@ -150,7 +150,7 @@ export function DateRangeFilter({ value, onChange, label = 'Date' }: { value: Da
         aria-expanded={isOpen}
         aria-label={`${label} range: ${current}`}
         className={cn(
-          'focus-ring-custom focus-glow inline-flex h-9 min-w-36 items-center gap-2 whitespace-nowrap rounded-xl border bg-surface-elevated px-3 text-[13px] font-medium text-foreground outline-none transition',
+          'focus-ring-custom focus-glow inline-flex h-9 min-w-36 items-center gap-2 whitespace-nowrap rounded-xl border bg-surface-elevated px-3 text-base font-medium text-foreground outline-none transition md:text-[13px]',
           isOpen ? 'border-accent' : 'border-border hover:border-border-strong',
         )}
       >
@@ -196,7 +196,7 @@ export function DateRangeFilter({ value, onChange, label = 'Date' }: { value: Da
                   if (canApply) apply(draft);
                 }}
               >
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 md:grid-cols-2">
                   {(['fromDay', 'toDay'] as const).map((key) => (
                     <div key={key} className="min-w-0">
                       <label htmlFor={`${fieldId}-${key}`} className="mb-1 block text-xs font-medium text-muted">

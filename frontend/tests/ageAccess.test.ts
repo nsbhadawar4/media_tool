@@ -39,7 +39,7 @@ test('dashboard: every storage and activity block belongs to an adult page', () 
   for (const key of ['learning', 'classes', 'games', 'kid-games']) assert.equal(isPathOpen(minorAccess, WIDGET_PAGE[key]!), true, key);
 });
 
-test('both signup forms ask for the age through the shared field', () => {
+test('the signup form asks for the age through the shared field', () => {
   const form = readFileSync(join(__dirname, '..', 'components', 'auth', 'SignupForm.tsx'), 'utf8');
-  assert.equal(form.match(/<AgeField/g)?.length, 2);
+  assert.equal(form.match(/<AgeField/g)?.length, 1);
 });
