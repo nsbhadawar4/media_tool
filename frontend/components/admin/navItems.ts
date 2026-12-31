@@ -5,7 +5,6 @@ import {
   BookOpenCheck,
   FileText,
   FolderClosed,
-  FolderTree,
   Gamepad2,
   GraduationCap,
   HardDrive,
@@ -41,13 +40,6 @@ export interface NavItem {
   exact?: boolean;
   /** Pages below this path that have their own entry (with everything below them), so this one doesn't light up with them. */
   except?: readonly string[];
-  /**
-   * Makes this entry an expandable parent (e.g. Storage Management). The parent is itself a link to
-   * its own `href` (its overview page, which is also its first child) plus a chevron that opens or
-   * closes the children. Desktop and the mobile drawer render the children nested; the mobile tab
-   * bar lists them flat, without the parent (see liveNavItems).
-   */
-  children?: readonly NavItem[];
 }
 
 export interface NavGroup {
@@ -56,13 +48,12 @@ export interface NavGroup {
 }
 
 /**
- * The storage pages, grouped under one expandable parent for users and administrators alike. A
- * navigation grouping only: every page keeps its own route (the parent reuses /manage-storage).
+ * The storage system: a section of its own, the same for users and administrators. A navigation
+ * grouping only: every page keeps its own route.
  */
-const STORAGE_MANAGEMENT: NavItem = {
-  // The parent opens the overview (/manage-storage); the children are the pages it leads to.
-  href: '/manage-storage', label: 'Storage Management', icon: FolderTree,
-  children: [
+const STORAGE_GROUP: NavGroup = {
+  label: 'Storage',
+  items: [
     { href: '/manage-storage', label: 'Storage', icon: HardDrive },
     { href: '/folders', label: 'Folders', icon: FolderClosed },
     { href: '/media', label: 'Media', icon: ImageIcon },
@@ -83,14 +74,21 @@ const STORAGE_MANAGEMENT: NavItem = {
 export const USER_NAV_GROUPS: readonly NavGroup[] = [
   {
     label: 'Library',
-    items: [
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      STORAGE_MANAGEMENT,
-      // Courses follow Manage Courses alone: never hidden by the Kid Games switch.
-      { href: '/courses', label: 'Courses', icon: BookOpenCheck },
-      { href: '/games', label: 'Games', icon: Gamepad2, section: 'games' },
-      { href: '/knowledge', label: 'Knowledge Hub', icon: Library },
-    ],
+    items: [{ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+  },
+  STORAGE_GROUP,
+  {
+    // Courses follow Manage Courses alone: never hidden by the Kid Games switch.
+    label: 'Courses',
+    items: [{ href: '/courses', label: 'Courses', icon: BookOpenCheck }],
+  },
+  {
+    label: 'Games',
+    items: [{ href: '/games', label: 'Games', icon: Gamepad2, section: 'games' }],
+  },
+  {
+    label: 'Knowledge Hub',
+    items: [{ href: '/knowledge', label: 'Knowledge Hub', icon: Library }],
   },
   {
     label: 'Learning',
@@ -126,9 +124,6 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
       { href: '/admin/manual-courses', label: 'Manual Courses', icon: NotebookPen },
       { href: '/admin/activity', label: 'User activity', icon: Activity },
       { href: '/admin/reviews', label: 'Reviews', icon: Star },
-      // Shared with the user app: an administrator's own files live in the same library pages
-      // (see ADMIN_LIBRARY_PATH), so these are the existing routes, not /admin copies.
-      STORAGE_MANAGEMENT,
     ],
   },
   {
@@ -140,6 +135,9 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
       { href: '/admin/trash', label: 'Trash / Deleted', icon: Trash2 },
     ],
   },
+  // Shared with the user app: an administrator's own files live in the same library pages
+  // (see ADMIN_LIBRARY_PATH), so these are the existing routes, not /admin copies.
+  STORAGE_GROUP,
   {
     // Knowledge Hub: articles (history, general knowledge, science, music…) shown to visitors at
     // /knowledge. Status tabs and categories live on the list page itself.
@@ -170,30 +168,18 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
 
 /**
  * The groups without areas whose website section is switched off, and without pages closed to
- * the viewer — hidden by an administrator or not for their age (`isPageOpen`, from usePageAccess). A parent stays while any of its pages is open, and opens the
- * first of them when its own page is hidden; a group with nothing left goes.
+ * the viewer — hidden by an administrator or not for their age (`isPageOpen`, from usePageAccess).
+ * A group with nothing left goes.
  */
 export function openNavGroups(groups: readonly NavGroup[], isSectionOn: (key: string) => boolean, isPageOpen: (href: string) => boolean = () => true): NavGroup[] {
-  const open = (items: readonly NavItem[]): NavItem[] =>
-    items.flatMap((item) => {
-      if (item.section && !isSectionOn(item.section)) return [];
-      if (!item.children) return isPageOpen(item.href) ? [item] : [];
-      const children = open(item.children);
-      return children.length ? [{ ...item, href: isPageOpen(item.href) ? item.href : children[0].href, children }] : [];
-    });
-  return groups.map((group) => ({ ...group, items: open(group.items) })).filter((group) => group.items.length > 0);
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => (!item.section || isSectionOn(item.section)) && isPageOpen(item.href)) }))
+    .filter((group) => group.items.length > 0);
 }
 
 /** Flat list of real pages in display order — what the mobile tab bar slices into tabs and "More". */
 export function liveNavItems(groups: readonly NavGroup[]): NavItem[] {
-  // A parent contributes its children (in place, so the order is the sidebar's), never itself.
-  const flat = (items: readonly NavItem[]): NavItem[] => items.flatMap((item) => (item.children ? flat(item.children) : [item]));
-  return flat(groups.flatMap((group) => group.items)).filter((item) => !item.planned);
-}
-
-/** A parent is "active" while any of its pages is open (the sidebar then keeps it expanded). */
-export function isNavParentActive(pathname: string, item: NavItem): boolean {
-  return (item.children ?? []).some((child) => !child.planned && isNavItemActive(pathname, child.href, child.exact, child.except));
+  return groups.flatMap((group) => group.items).filter((item) => !item.planned);
 }
 
 /**

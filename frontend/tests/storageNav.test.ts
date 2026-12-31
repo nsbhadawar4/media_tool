@@ -1,51 +1,43 @@
 /**
- * Storage Management: Storage (overview), Folders, Media and Documents live under ONE expandable sidebar
- * parent — for users and administrators (the same shared library routes) — and the public website
- * never links to private storage pages.
+ * Storage: Storage (overview), Folders, Media and Documents are a sidebar section of their own — for
+ * users and administrators (the same shared library routes) — and the public website never links to
+ * private storage pages.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavParentActive, liveNavItems, openNavGroups } from '../components/admin/navItems';
+import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, liveNavItems, openNavGroups } from '../components/admin/navItems';
 
-const topLevel = (groups: typeof USER_NAV_GROUPS) => groups.flatMap((g) => g.items);
+const storageItems = [['Storage', '/manage-storage'], ['Folders', '/folders'], ['Media', '/media'], ['Documents', '/documents']];
+const STORAGE_HREFS = storageItems.map(([, h]) => h!);
+const storage = (groups: typeof USER_NAV_GROUPS) => groups.find((g) => g.label === 'Storage')!;
 
-const storageKids = [['Storage', '/manage-storage'], ['Folders', '/folders'], ['Media', '/media'], ['Documents', '/documents']];
-const STORAGE_HREFS = storageKids.map(([, h]) => h!);
-
-test('user sidebar: ONE Storage Management parent (a link to the overview) holding Storage, Folders, Media, Documents', () => {
-  const items = topLevel(USER_NAV_GROUPS);
-  for (const label of ['Storage', 'Folders', 'Media', 'Documents', 'Manage Storage']) assert.deepEqual(items.filter((i) => i.label === label), [], `${label} is not a top-level entry`);
-  assert.deepEqual(items.filter((i) => STORAGE_HREFS.includes(i.href) && !i.children), [], 'no storage page outside the group');
-  const parents = items.filter((i) => i.children);
-  assert.deepEqual(parents.map((p) => p.label), ['Storage Management']);
-  assert.equal(parents[0]!.href, '/manage-storage', 'the parent opens the existing overview page');
-  assert.deepEqual(parents[0]!.children!.map((c) => [c.label, c.href]), storageKids);
-  assert.deepEqual(USER_NAV_GROUPS.find((g) => g.label === 'Account')!.items.map((i) => i.label), ['Profile', 'Settings']);
-  // The tab bar lists the children as plain pages, in the sidebar's order, never the parent.
-  const live = liveNavItems(USER_NAV_GROUPS).map((i) => i.href);
-  assert.deepEqual(live.slice(0, 5), ['/dashboard', ...STORAGE_HREFS]);
-  assert.equal(live.length, new Set(live).size, 'no destination twice');
-  // Section switches still filter inside a parent.
-  const open = openNavGroups(USER_NAV_GROUPS, () => false);
-  assert.deepEqual(topLevel(open).find((i) => i.children)!.children!.map((c) => c.label), storageKids.map(([l]) => l));
+test('both sidebars: one Storage section with its four pages, listed nowhere else', () => {
+  for (const groups of [USER_NAV_GROUPS, ADMIN_NAV_GROUPS]) {
+    assert.deepEqual(storage(groups).items.map((i) => [i.label, i.href]), storageItems);
+    assert.ok(storage(groups).items.every((i) => !i.planned));
+    const all = groups.flatMap((g) => g.items);
+    for (const [label, href] of storageItems) assert.equal(all.filter((i) => i.label === label || i.href === href).length, 1, label);
+    assert.ok(!all.some((i) => i.label === 'Storage Management'), 'no parent entry');
+  }
+  assert.equal(storage(USER_NAV_GROUPS), storage(ADMIN_NAV_GROUPS), 'one definition for both');
 });
 
-test('the parent is active, so the sidebar keeps it expanded, on every storage page and anything below it', () => {
-  const parent = topLevel(USER_NAV_GROUPS).find((i) => i.children)!;
-  for (const h of STORAGE_HREFS) for (const p of [h, `${h}/x`]) assert.equal(isNavParentActive(p, parent), true, p);
-  for (const p of ['/mediax', '/foldersx', '/manage-storagex', '/dashboard', '/settings', '/trash', '/admin/dashboard']) assert.equal(isNavParentActive(p, parent), false, p);
+test('section order, and the tab bar follows it', () => {
+  assert.deepEqual(USER_NAV_GROUPS.map((g) => g.label), ['Library', 'Storage', 'Courses', 'Games', 'Knowledge Hub', 'Learning', 'Account']);
+  assert.deepEqual(ADMIN_NAV_GROUPS.map((g) => g.label).slice(0, 4), ['Overview', 'Manage', 'Content management', 'Storage']);
+  assert.deepEqual(liveNavItems(USER_NAV_GROUPS).map((i) => i.href).slice(0, 5), ['/dashboard', ...STORAGE_HREFS]);
+  // The storage pages do not depend on any website section switch.
+  assert.deepEqual(storage(openNavGroups(USER_NAV_GROUPS, () => false)).items.map((i) => i.href), STORAGE_HREFS);
 });
 
-test('admin sidebar: the same group over the same existing routes (shared library pages, no /admin copies)', () => {
-  const parent = topLevel(ADMIN_NAV_GROUPS).find((i) => i.label === 'Storage Management')!;
-  assert.deepEqual(parent.children, topLevel(USER_NAV_GROUPS).find((i) => i.children)!.children, 'one definition for both');
-  assert.ok(parent.children!.every((c) => !c.planned && !c.href.startsWith('/admin')), 'real routes, no fake admin pages');
-  assert.ok(topLevel(ADMIN_NAV_GROUPS).every((i) => !['Storage', 'Media', 'Documents', 'Folders'].includes(i.label)), 'no top-level copies');
-  const live = liveNavItems(ADMIN_NAV_GROUPS).map((i) => i.href);
-  for (const h of STORAGE_HREFS) assert.ok(live.includes(h), h);
-  assert.ok(!live.includes('/admin/media') && !live.includes('/admin/documents'));
+test('each storage page, and anything below it, lights only its own entry', () => {
+  for (const groups of [USER_NAV_GROUPS, ADMIN_NAV_GROUPS]) {
+    const lit = (p: string) => liveNavItems(groups).filter((i) => isNavItemActive(p, i.href, i.exact, i.except)).map((i) => i.href);
+    for (const h of STORAGE_HREFS) for (const p of [h, `${h}/x`]) assert.deepEqual(lit(p), [h], p);
+    for (const p of ['/mediax', '/foldersx', '/manage-storagex', '/trash']) assert.deepEqual(lit(p), [], p);
+  }
 });
 
 test('the public website carries no private storage navigation', () => {

@@ -5,7 +5,7 @@ import { accountLabel } from '@/lib/auth/account';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, ChevronsLeft, FolderClosed, HardDrive, LogOut, Users } from 'lucide-react';
+import { ChevronsLeft, FolderClosed, HardDrive, LogOut, Users } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -14,7 +14,7 @@ import { dashboardApi } from '@/lib/api/dashboard';
 import { adminApi } from '@/lib/api/admin';
 import { formatBytes } from '@/utils/format';
 import { ADMIN_HOME_PATH, ADMIN_LIBRARY_PATH, USER_HOME_PATH } from '@/lib/auth/routes';
-import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, isNavParentActive, openNavGroups, type NavItem } from './navItems';
+import { ADMIN_NAV_GROUPS, USER_NAV_GROUPS, isNavItemActive, openNavGroups, type NavItem } from './navItems';
 import { useContentCatalog } from '@/lib/content/useContentCatalog';
 import { usePageAccess } from '@/lib/navigation/usePageAccess';
 import { BADGE_MEANING, badgeText, useNavBadges } from './navBadges';
@@ -56,10 +56,6 @@ export function SidebarContent({
   const storageUsed =
     (variant === 'admin' ? adminStatsQuery.data?.data.storageUsedBytes : statsQuery.data?.data.storageUsedBytes) ?? null;
 
-  // A parent's own open/closed choice lasts for the page it was made on; on any navigation the active
-  // page decides again, so opening Media or Documents (even by URL) expands Storage Management.
-  const [toggled, setToggled] = useState<{ path: string; open: Record<string, boolean> }>({ path: pathname, open: {} });
-
   const { requestLogout } = useLogoutPrompt();
   const handleLogout = () => {
     onNavigate?.();
@@ -94,8 +90,8 @@ export function SidebarContent({
 
   const linkClass = 'nav-link group relative flex items-center gap-3 rounded-xl py-2.5 pl-[17px] pr-3 text-[13px] font-medium transition-colors duration-150';
 
-  /** One row: a link, a disabled "Soon" row, or (nested) a child of an expandable parent. */
-  const renderItem = (item: NavItem, nested = false) => {
+  /** One row: a link, or a disabled "Soon" row. */
+  const renderItem = (item: NavItem) => {
       const Icon = item.icon;
       if (item.planned) {
         // Not a link: the page does not exist yet, and a dead link is worse than a
@@ -138,8 +134,7 @@ export function SidebarContent({
           <span
             aria-hidden
             className={cn(
-              'absolute top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-accent nav-indicator transition-all duration-300',
-              nested && !collapsed ? '-left-[9px]' : '-left-3',
+              'absolute -left-3 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-accent nav-indicator transition-all duration-300',
               isActive ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0',
             )}
           />
@@ -165,69 +160,6 @@ export function SidebarContent({
           ) : null}
         </Link>
       );
-  };
-
-  /**
-   * An expandable parent (Storage Management): a link to its overview, a chevron, its pages nested
-   * below. In the closed rail its pages stay listed (their indent slides away, so each icon lines up
-   * with the rest) and the chevron fades — the same rows, only narrower.
-   */
-  const renderParent = (item: NavItem) => {
-    const Icon = item.icon;
-    const kids = item.children ?? [];
-    const active = isNavParentActive(pathname, item);
-    const overrides = toggled.path === pathname ? toggled.open : {};
-    const open = collapsed || (overrides[item.label] ?? active);
-    const panelId = `nav-sub-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-    return (
-      <div key={item.label}>
-        <div className={cn('relative rounded-xl transition-colors duration-150', active ? 'text-sidebar-active' : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-active')}>
-          {/* The label opens the overview and opens the group; the chevron only toggles it. */}
-          <Link
-            href={item.href}
-            onClick={() => {
-              setToggled({ path: item.href, open: { ...overrides, [item.label]: true } });
-              onNavigate?.();
-            }}
-            aria-label={collapsed ? item.label : undefined}
-            data-tooltip={collapsed ? item.label : undefined}
-            data-tooltip-side="right"
-            className={cn(linkClass, 'w-full pr-11')}
-          >
-            <Icon className={cn('nav-icon h-[18px] w-[18px] shrink-0', active ? 'text-accent-2' : 'text-sidebar-foreground/80 group-hover:text-sidebar-active')} strokeWidth={1.85} />
-            <span className={cn(fade, 'truncate')}>{item.label}</span>
-          </Link>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={`${item.label} submenu`}
-            tabIndex={collapsed ? -1 : undefined}
-            onClick={() => setToggled({ path: pathname, open: { ...overrides, [item.label]: !open } })}
-            className={cn(
-              fade,
-              'absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-sidebar-foreground/60 transition hover:bg-sidebar-hover hover:text-sidebar-active',
-              collapsed && 'pointer-events-none',
-            )}
-          >
-            <ChevronRight aria-hidden className={cn('h-4 w-4 transition-transform duration-200', open && 'rotate-90')} />
-          </button>
-        </div>
-        {/* Closed rows are inert (not focusable, not announced); the grid-rows trick animates the height. */}
-        <div id={panelId} inert={!open} className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-          <div className="min-h-0 overflow-hidden">
-            <div
-              className={cn(
-                'mt-0.5 space-y-0.5 border-l transition-[margin,padding,border-color] duration-300 ease-out motion-reduce:transition-none',
-                collapsed ? 'ml-0 border-transparent pl-0' : 'ml-[21px] border-border pl-2',
-              )}
-            >
-              {kids.map((child) => renderItem(child, true))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
   };
 
   return (
@@ -268,7 +200,7 @@ export function SidebarContent({
               </p>
             )}
             <div className="space-y-0.5">
-              {group.items.map((item) => (item.children ? renderParent(item) : renderItem(item)))}
+              {group.items.map(renderItem)}
             </div>
           </div>
         ))}

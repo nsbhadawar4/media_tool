@@ -51,8 +51,8 @@ test('menu: hidden pages leave, come back in the same place, and take nothing el
   const all = hrefs();
   assert.deepEqual(hrefs('/games', '/kid-games'), all.filter((h) => h !== '/games' && h !== '/kid-games'));
   assert.deepEqual(hrefs(), all);
-  const storage = (...hidden: string[]) => menu(...hidden).flatMap((g) => g.items).find((i) => i.label === 'Storage Management');
-  assert.equal(storage('/manage-storage')!.href, '/folders', 'the group opens its first open page');
+  const storage = (...hidden: string[]) => menu(...hidden).find((g) => g.label === 'Storage')?.items.map((i) => i.href);
+  assert.deepEqual(storage('/manage-storage'), ['/folders', '/media', '/documents'], 'the section keeps its open pages');
   assert.equal(storage('/manage-storage', '/folders', '/media', '/documents'), undefined);
   assert.ok(!menu('/profile', '/settings').some((g) => g.label === 'Account'), 'no empty heading');
   for (const page of Object.values(WIDGET_PAGE)) assert.ok(routes.includes(page), page);

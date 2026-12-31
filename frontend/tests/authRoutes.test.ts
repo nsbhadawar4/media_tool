@@ -185,7 +185,7 @@ test('admin and user navigation stay separate; the admin panel links every manag
   }
   assert.ok(!admin.includes('/admin/content'), 'the content overview is part of the Dashboard');
   assert.equal(CONTENT_TYPES.find((t) => t.slug === 'sections')?.href, '/admin/pages?page=landing', 'landing sections open in Manage Pages');
-  // The one shared exception: Storage Management, whose pages are the library routes an administrator
+  // The one shared exception: the Storage section, whose pages are the library routes an administrator
   // uses for their own files (the user app's /manage-storage, /folders, /media, /documents — not /admin copies).
   const shared = ['/manage-storage', '/folders', '/media', '/documents'];
   assert.ok(admin.every((h) => h.startsWith('/admin/') || shared.includes(h)), 'no other user pages in the admin nav');
