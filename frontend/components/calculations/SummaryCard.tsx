@@ -22,17 +22,18 @@ export function SummaryCard({ calc, busy, readOnly, onDetails, onSave }: Props) 
   const { totals, currency } = calc;
   if (!totals) return null;
   const money = (minor: number) => formatMoney(minor, currency);
-  const extras = calc.discountMinor > 0 || calc.extraChargesMinor > 0 || calc.receiptTotalMinor !== null;
+  const extras = calc.discountMinor > 0 || calc.extraChargesMinor > 0;
 
   return (
     <section aria-label="Total" className="rounded-2xl border border-border bg-surface p-5">
       <h2 className="brand-title text-xl text-foreground">Total</h2>
       <dl className="mt-4 space-y-2.5 text-[15px]">
-        <Line label="Items total" value={money(totals.subtotalMinor)} />
+        {/* One total. The sum of the items is only worth showing when something is added to it or taken off. */}
+        {extras && <Line label="Items" value={money(totals.subtotalMinor)} />}
         {calc.discountMinor > 0 && <Line label="Discount" value={`− ${money(calc.discountMinor)}`} />}
         {calc.extraChargesMinor > 0 && <Line label="Extra charges" value={`+ ${money(calc.extraChargesMinor)}`} />}
-        <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
-          <dt className="text-base font-semibold text-foreground">{totals.missing ? 'Total so far' : 'Final total'}</dt>
+        <div className={cn('flex items-baseline justify-between gap-3', extras && 'border-t border-border pt-3')}>
+          <dt className="text-base font-semibold text-foreground">{totals.missing ? 'Total so far' : 'Total'}</dt>
           <dd className="min-w-0 break-all text-right text-3xl font-semibold tabular-nums text-foreground">{money(totals.grandTotalMinor)}</dd>
         </div>
       </dl>
@@ -82,8 +83,10 @@ function TotalNotice({ calc }: { calc: Calculation }) {
   if (totals.discountTooBig) return notice('warn', 'The discount is more than the total', 'Please check the discount.');
   if (totals.missing) return notice('warn', totals.missing === 1 ? '1 item is not counted yet' : `${totals.missing} items are not counted yet`, 'Fill in what is missing to get the full total.');
   if (totals.receipt === 'mismatch') {
-    return notice('warn', 'Total does not match', `The items add up to ${money(totals.grandTotalMinor)}, but the bill shows ${money(calc.receiptTotalMinor!)}. Please check the items or add missing charges.`);
+    return notice('warn', 'Total does not match', `The bill says ${money(calc.receiptTotalMinor!)}, which is ${money(Math.abs(calc.receiptTotalMinor! - totals.grandTotalMinor))} ${calc.receiptTotalMinor! > totals.grandTotalMinor ? 'more' : 'less'}. Please check the items.`);
   }
+  if (totals.toCheck === 1) return notice('warn', 'Please check 1 item', 'It is marked in the list. Compare it with your bill.');
+  if (totals.toCheck) return notice('warn', `Please check ${totals.toCheck} items`, 'They are marked in the list. Compare them with your bill.');
   if (totals.receipt === 'match' && calc.items.length) return notice('good', 'Total matches the bill');
   return null;
 }

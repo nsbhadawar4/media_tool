@@ -14,6 +14,8 @@ export interface CalculationItem {
   totalMinor: number | null;
   state: 'ok' | 'check' | 'missing';
   unclear: Array<'name' | 'quantity' | 'price'>;
+  /** Its number was written over or changed by hand on the bill. */
+  corrected: boolean;
   /** The user has corrected or confirmed it. */
   checked: boolean;
   source: 'scan' | 'manual';

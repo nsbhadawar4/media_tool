@@ -4,14 +4,14 @@ import path from 'node:path';
 import mongoose, { Types, type QueryFilter } from 'mongoose';
 import sharp from 'sharp';
 import { env } from '../../config/env';
-import { Calculation, calculationTotals, itemState, itemTotal, liveItems, type CalculationStatus, type Currency, type ICalculation, type ICalculationItem } from '../../models/Calculation';
+import { Calculation, calculationTotals, itemState, itemTotal, liveItems, unclearFields, type CalculationStatus, type Currency, type ICalculation, type ICalculationItem } from '../../models/Calculation';
 import { AppError } from '../../utils/AppError';
 import { logger } from '../../utils/logger';
 import { runAfterResponse } from '../backgroundTasks';
 import { validateUploadedFile } from '../fileValidationService';
 import { getStorageProvider, getStorageProviderFor, storageFailure, type StorageService } from '../storage';
 import type { AiFile } from '../curriculum/providers';
-import { BillReadError, readBill, type ReadBill } from './extract';
+import { BillReadError, READING_VERSION, readBill, type ReadBill } from './extract';
 import { MAX_ITEMS, MAX_PRICE_MINOR, parseMoney, parseQuantity, quantityText, unitPriceFromAmount } from './money';
 
 /**
@@ -39,7 +39,8 @@ export function serializeItem(item: ICalculationItem) {
     totalMinor: total,
     state: itemState(item),
     /** Which fields to look at, while they haven't been. */
-    unclear: item.checked ? [] : (['name', 'quantity', 'price'] as const).filter((f) => item.confidence[f] !== 'high'),
+    unclear: unclearFields(item),
+    corrected: item.corrected,
     checked: item.checked,
     source: item.source,
     billText: item.billText,
@@ -312,7 +313,7 @@ export async function deleteCalculationForever(ownerId: string, id: string): Pro
 export async function duplicateCalculation(ownerId: string, id: string): Promise<ICalculation> {
   const calc = await find(ownerId, id);
   if (isProcessing(calc)) assertEditable(calc);
-  const items = liveItems(calc).map((i) => ({ name: i.name, quantityMilli: i.quantityMilli, unit: i.unit, unitPriceMinor: i.unitPriceMinor, confidence: i.confidence, source: i.source, billText: i.billText, billAmountMinor: i.billAmountMinor, checked: i.checked }));
+  const items = liveItems(calc).map((i) => ({ name: i.name, quantityMilli: i.quantityMilli, unit: i.unit, unitPriceMinor: i.unitPriceMinor, confidence: i.confidence, source: i.source, billText: i.billText, billAmountMinor: i.billAmountMinor, corrected: i.corrected, checked: i.checked }));
   return Calculation.create({
     ownerId,
     title: `${calc.title.slice(0, 93)} (copy)`,
@@ -459,9 +460,22 @@ export async function openFile(ownerId: string, id: string) {
 const newAttempt = () => ({ step: 'received' as const, attempt: crypto.randomUUID(), startedAt: new Date(), error: null });
 
 /** A bill for a new calculation (no id), or a better photo for one that exists. Reading goes on after the response. */
+const photoHash = (data: Buffer | string) => crypto.createHash('sha256').update(typeof data === 'string' ? Buffer.from(data, 'base64') : data).digest('hex');
+
+/** What this user's same photo was read as before. */
+async function earlierReading(ownerId: string, hash: string): Promise<ReadBill | null> {
+  const earlier = await Calculation.findOne({ ownerId, 'reading.hash': hash, 'reading.version': READING_VERSION }).select('+reading').lean();
+  return (earlier?.reading?.bill as ReadBill | undefined) ?? null;
+}
+
 export async function scanBill(ownerId: string, upload: Express.Multer.File, input: { id?: string; title?: string; tz?: string }): Promise<ICalculation> {
   if (input.id) assertEditable(await find(ownerId, input.id));
   const prepared = await prepareFile(upload);
+  if (input.id) {
+    // The photo it was already read from: what the user has corrected since stays as it is.
+    const same = await Calculation.findOne({ _id: input.id, ownerId, 'reading.hash': photoHash(prepared.data), 'processing.step': 'done' });
+    if (same && liveItems(same).some((i) => i.source === 'scan')) return same;
+  }
   const file = await storeFile(ownerId, prepared);
   const processing = newAttempt();
   let previous: StoredFile | null = null;
@@ -514,9 +528,13 @@ function startReading(calc: ICalculation, file: AiFile, nameIt: boolean): void {
   runAfterResponse(async () => {
     try {
       await update((c) => void (c.processing!.step = 'reading'));
-      const bill = await readBill(file);
+      const hash = photoHash(file.data);
+      const bill = (await earlierReading(ownerId, hash)) ?? (await readBill(file));
       await update((c) => void (c.processing!.step = 'checking'));
-      await update((c) => applyReading(c, bill, nameIt));
+      await update((c) => {
+        applyReading(c, bill, nameIt);
+        c.set('reading', { hash, version: READING_VERSION, bill });
+      });
     } catch (err) {
       if (!(err instanceof BillReadError)) logger.error('smart calculation: a reading failed', err instanceof Error ? err.name : 'unknown');
       await update((c) => finishWithError(c, err instanceof BillReadError ? err.code : 'failed'));
@@ -531,8 +549,13 @@ function finishWithError(calc: ICalculation, error: BillReadError['code']): void
 }
 
 function applyReading(calc: ICalculation, bill: ReadBill, nameIt: boolean): void {
-  // A second reading replaces the first one's items, which wait in Deleted Items; typed ones stay.
-  for (const item of calc.items) if (item.source === 'scan') item.deletedAt ??= new Date();
+  // A new photo replaces what the last one gave. What the user typed stays, and what they had corrected
+  // waits in Deleted Items; the rest would only pile up there as copies.
+  for (const item of [...calc.items]) {
+    if (item.source !== 'scan') continue;
+    if (item.checked) item.deletedAt ??= new Date();
+    else calc.items.pull(item._id);
+  }
   const room = Math.max(0, MAX_ITEMS - liveItems(calc).length);
   for (const item of bill.items.slice(0, room)) calc.items.push({ ...item, source: 'scan' } as ICalculationItem);
   if (nameIt && bill.title) calc.title = bill.title;

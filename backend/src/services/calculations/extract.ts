@@ -1,6 +1,7 @@
+import sharp from 'sharp';
 import { z } from 'zod/v4';
 import { AiProviderError, aiConfig, createAiProvider, type AiFile, type AiProvider } from '../curriculum/providers';
-import { CURRENCIES, type Currency, type ProcessingError, type ReadConfidence } from '../../models/Calculation';
+import { CURRENCIES, itemTotal, type Currency, type ProcessingError, type ReadConfidence } from '../../models/Calculation';
 import { logger } from '../../utils/logger';
 import { MAX_ITEMS, MAX_PRICE_MINOR, MAX_TOTAL_MINOR, parseMoney, parseQuantity, unitPriceFromAmount } from './money';
 
@@ -11,7 +12,12 @@ import { MAX_ITEMS, MAX_PRICE_MINOR, MAX_TOTAL_MINOR, parseMoney, parseQuantity,
  * with how clearly it could be read. It does no sums and its word is not taken for the values: a number
  * it reports that isn't in its own copy of the line (a quantity of 1 for "Milk ? 60") is dropped, and
  * the item asks for it to be entered. What is uncertain is marked, never completed.
+ *
+ * Each bill is read twice, from two different renderings of the photo (shown the same one, a model makes
+ * the same mistake twice), and the two are compared: a number counts as read only when both have it. Changing what a bill is read as? Raise READING_VERSION, or known photos keep their old result.
  */
+export const READING_VERSION = 1;
+
 export interface ReadItem {
   name: string;
   quantityMilli: number | null;
@@ -20,6 +26,7 @@ export interface ReadItem {
   confidence: { name: ReadConfidence; quantity: ReadConfidence; price: ReadConfidence };
   billText: string;
   billAmountMinor: number | null;
+  corrected: boolean;
 }
 
 export interface ReadBill {
@@ -56,6 +63,7 @@ const REPLY = z.object({
       unitPrice: z.string().nullable(),
       lineAmount: z.string().nullable(),
       priceConfidence: CONFIDENCE,
+      corrected: z.enum(['amount', 'quantity', 'both']).nullish(),
     }),
   ),
   discounts: z.array(AMOUNT_LINE),
@@ -80,11 +88,13 @@ For every item line, in order from top to bottom (never skip one you can't read)
 - "lineAmount": the amount for the whole line: after "=", or in an amount or total column.
 - If a line has a single amount and nothing shows which of the two it is: with a weight or measure before it ("Sugar 2kg 90") it is the lineAmount; otherwise it is the unitPrice. Use "medium" for priceConfidence then. Never put the same written amount in both.
 - Amounts: only the number as written, without the currency sign ("1,245.50").
+- "corrected": "amount", "quantity" or "both" when that number was changed by hand: a digit written over another one, much thicker or darker than the other digits on the page, struck through or smudged. Otherwise null. Look at every number for this.
+- Where a digit has two sets of strokes, copy the thicker, darker one on top; it replaced the one underneath. A tick or a curl after an amount is a check mark, not a digit.
 - Confidences: "high" only when every character is sharp and certain; "medium" when probably right; "low" when doubtful; "unreadable" with null.
 
 Totals, tax, discounts, the date, phone numbers and headings are not items.
 - "discounts": each discount that is subtracted. "extraCharges": each tax, delivery, packing, service or round-off charge that is ADDED on top of the items. Leave out a tax that the prices already include, and subtotals.
-- "grandTotal": the final amount to pay as printed or written, or null if there is none. Don't work it out.
+- "grandTotal": the final amount to pay as printed or written, or null if there is none. Most handwritten lists have none. Never work it out: if you can't point at it in the picture, it is null.
 - "shopName": the shop's name if it is written, else null. "currency": its three-letter code only if the bill shows it (₹, Rs → INR), else null.
 
 "isBill": false if the picture is not a list of bought or needed things at all. "readable": false, with no items, if it is too blurred, dark, small or cut off to read its items.`;
@@ -126,11 +136,17 @@ function readItem(row: BillReply['items'][number]): ReadItem {
   const priceText = grounded(row.unitPrice, row.priceConfidence);
   const amountText = grounded(row.lineAmount, row.priceConfidence);
 
+  const changed = (field: 'quantity' | 'amount') => row.corrected === field || row.corrected === 'both';
   const name = unknown(row.name) || row.nameConfidence === 'unreadable' ? '' : clean(row.name, 120);
   const quantityMilli = quantityText === null ? null : parseQuantity(quantityText);
-  const billAmountMinor = amountText === null ? null : parseMoney(amountText);
+  let billAmountMinor = amountText === null ? null : parseMoney(amountText);
   let unitPriceMinor = priceText === null ? null : parseMoney(priceText, MAX_PRICE_MINOR);
   let price: ReadConfidence = row.priceConfidence;
+  // "Patel 200": no quantity written, not even an unreadable one. The one amount is what the line costs.
+  if (quantityMilli === null && billAmountMinor === null && unitPriceMinor !== null && !/[?@×]|\sx\s/i.test(row.line)) {
+    billAmountMinor = unitPriceMinor;
+    unitPriceMinor = null;
+  }
   // Only the line's amount is written: its unit price, where that is exact. Worth a look by the user.
   if (unitPriceMinor === null && billAmountMinor !== null && quantityMilli !== null) {
     unitPriceMinor = unitPriceFromAmount(billAmountMinor, quantityMilli);
@@ -145,11 +161,12 @@ function readItem(row: BillReply['items'][number]): ReadItem {
     confidence: {
       // A "?" the AI left in the name is a letter it couldn't read.
       name: name ? (name.includes('?') ? 'low' : row.nameConfidence) : 'unreadable',
-      quantity: quantityMilli === null ? 'unreadable' : row.quantityConfidence,
-      price: unitPriceMinor === null ? 'unreadable' : price,
+      quantity: quantityMilli === null ? 'unreadable' : changed('quantity') ? weaker(row.quantityConfidence, 'low') : row.quantityConfidence,
+      price: unitPriceMinor === null ? 'unreadable' : changed('amount') ? weaker(price, 'low') : price,
     },
     billText: clean(row.line, 200),
     billAmountMinor,
+    corrected: Boolean(row.corrected),
   };
 }
 
@@ -178,6 +195,64 @@ export function billFromReply(reply: BillReply): ReadBill {
   };
 }
 
+const amountOf = (i: ReadItem) => itemTotal(i);
+const sameNumbers = (a: ReadItem, b: ReadItem) => a.quantityMilli === b.quantityMilli && amountOf(a) === amountOf(b);
+const totalOf = (bill: ReadBill) => bill.items.reduce((sum, i) => sum + (amountOf(i) ?? 0), 0) + bill.extraChargesMinor - bill.discountMinor;
+
+/** The line of the other reading that each line goes with; undefined where it has none. */
+function pairs(items: ReadItem[], others: ReadItem[]): Array<ReadItem | undefined> {
+  if (items.length === others.length) return others;
+  let from = 0;
+  return items.map((item) => {
+    const at = others.findIndex((o, i) => i >= from && sameNumbers(item, o));
+    if (at >= 0) from = at + 1;
+    return at >= 0 ? others[at] : undefined;
+  });
+}
+
+/**
+ * One result from two separate readings (the first one being the better model's). A number both have is
+ * certain, unless it was changed by hand on the bill; one they differ on is for the user to check. The
+ * bill's own total, a discount or a charge counts only when both saw it: one that is made up would
+ * change, or contradict, the sum. With a single reading, a total is kept only if the items add up to it.
+ */
+export function compareReadings(first: ReadBill, second: ReadBill | null): ReadBill {
+  if (!second) return { ...first, receiptTotalMinor: first.receiptTotalMinor === totalOf(first) ? first.receiptTotalMinor : null };
+  const receiptTotalMinor = first.receiptTotalMinor === second.receiptTotalMinor ? first.receiptTotalMinor : null;
+  // The one that adds up to the bill's total; else the one that left no line out.
+  const proven = receiptTotalMinor !== null && totalOf(first) !== receiptTotalMinor && totalOf(second) === receiptTotalMinor;
+  const secondIsBetter = proven || (second.items.length > first.items.length && (receiptTotalMinor === null || totalOf(first) !== receiptTotalMinor));
+  const [main, other] = secondIsBetter ? [second, first] : [first, second];
+  const partners = pairs(main.items, other.items);
+  const settled = (own: ReadConfidence, theirs: ReadConfidence | undefined, same: boolean): ReadConfidence => {
+    if (own === 'unreadable') return own;
+    if (!same || own === 'low' || theirs === 'low') return 'low';
+    return 'high';
+  };
+  return {
+    ...main,
+    title: main.title || other.title,
+    currency: main.currency ?? other.currency,
+    items: main.items.map((item, i) => {
+      const o = partners[i];
+      return {
+        ...item,
+        // An amount only the other one could read is in the total too, and marked.
+        billAmountMinor: amountOf(item) === null && o ? amountOf(o) : item.billAmountMinor,
+        corrected: item.corrected || Boolean(o?.corrected),
+        confidence: {
+          name: item.confidence.name,
+          quantity: settled(item.confidence.quantity, o?.confidence.quantity, o?.quantityMilli === item.quantityMilli),
+          price: settled(item.confidence.price, o?.confidence.price, o !== undefined && amountOf(o) === amountOf(item)),
+        },
+      };
+    }),
+    discountMinor: first.discountMinor === second.discountMinor ? first.discountMinor : 0,
+    extraChargesMinor: first.extraChargesMinor === second.extraChargesMinor ? first.extraChargesMinor : 0,
+    receiptTotalMinor,
+  };
+}
+
 /** Some models answer 60 where "60" was asked for. */
 function numbersAsText(value: unknown): unknown {
   if (typeof value === 'number') return String(value);
@@ -188,10 +263,10 @@ function numbersAsText(value: unknown): unknown {
 
 /** All within one serverless request (60 s), upload included. */
 const DEADLINE_MS = 48_000;
-/** How long the main model has the bill to itself before the backup starts on it too. */
-const HEAD_START_MS = 12_000;
+/** How long to wait for a second reading once there is a first. */
+const SECOND_WAIT_MS = 15_000;
 
-/** Used when the configured model is overloaded: a light model of the same provider, on the same key. */
+/** Reads along with the configured model, and instead of it when that is overloaded: a light model of the same provider, on the same key. */
 const BACKUP_MODEL: Record<string, string> = { gemini: 'gemini-3.5-flash-lite' };
 
 /**
@@ -227,45 +302,100 @@ async function ask(provider: AiProvider, file: AiFile): Promise<BillReply> {
   }
 }
 
-/** The first usable answer: the main model's, or the backup's when the main one fails or is slow. */
-function firstReply(providers: AiProvider[], file: AiFile, headStartMs: number): Promise<BillReply> {
+/**
+ * The two pictures a photo is read from: in colour, and in grey with the contrast evened out. Small
+ * photos are enlarged, without which a faint last digit gets lost (1400 read as 140).
+ */
+async function renderings(file: AiFile): Promise<[AiFile, AiFile]> {
+  if (!file.mimeType.startsWith('image/')) return [file, file];
+  try {
+    const data = Buffer.from(file.data, 'base64');
+    const { width = 0, height = 0 } = await sharp(data).metadata();
+    const side = Math.max(width, height);
+    const sized = (edge: number) => (side < edge ? sharp(data).resize(edge, edge, { fit: 'inside', kernel: 'lanczos3' }) : sharp(data));
+    const pictures = await Promise.all([
+      side < 1600 ? sized(1600).jpeg({ quality: 92 }).toBuffer() : data,
+      sized(1200).grayscale().clahe({ width: 150, height: 150, maxSlope: 3 }).jpeg({ quality: 88 }).toBuffer(),
+    ]);
+    return [{ mimeType: side < 1600 ? 'image/jpeg' : file.mimeType, data: pictures[0].toString('base64') }, { mimeType: 'image/jpeg', data: pictures[1].toString('base64') }];
+  } catch {
+    return [file, file];
+  }
+}
+
+/**
+ * Two separate readings, the main model's first. The backup reads at the same time, and once more if the
+ * main model fails or is still busy when the backup is done. One is enough if no second comes in time.
+ */
+function twoReadings(providers: AiProvider[], [colour, grey]: [AiFile, AiFile], secondWaitMs: number): Promise<[BillReply, BillReply?]> {
   const [main, backup = main] = providers as [AiProvider, AiProvider?];
   return new Promise((resolve, reject) => {
-    let waiting = 2;
-    let started = false;
+    const replies: Array<{ reply: BillReply; rank: number }> = [];
+    let pending = 0;
+    let backupRuns = 0;
     let firstError: unknown;
-    const failed = (err: unknown) => {
-      // The main model's reason says more than the backup's.
-      firstError ??= err;
-      waiting -= 1;
-      if (waiting === 0) reject(firstError);
-      else startBackup();
-    };
-    const startBackup = () => {
-      if (started) return;
-      started = true;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = () => {
       clearTimeout(timer);
-      ask(backup, file).then(resolve, failed);
+      const [a, b] = replies.sort((x, y) => x.rank - y.rank).map((r) => r.reply);
+      resolve([a!, b]);
     };
-    const timer = setTimeout(startBackup, headStartMs);
-    timer.unref?.();
-    ask(main, file).then((reply) => {
-      clearTimeout(timer);
-      started = true;
-      resolve(reply);
-    }, failed);
+    const start = (provider: AiProvider, isMain: boolean) => {
+      pending += 1;
+      if (!isMain) backupRuns += 1;
+      // The backup reads the grey picture beside the main model, and the colour one in its place.
+      const inColour = isMain || backupRuns > 1;
+      const rank = isMain ? 0 : inColour ? 1 : 2;
+      ask(provider, inColour ? colour : grey).then(
+        (reply) => {
+          pending -= 1;
+          replies.push({ reply, rank });
+          if (replies.length === 2) return finish();
+          if (!isMain && backupRuns < 2) start(backup, false);
+          if (pending === 0) return finish();
+          timer = setTimeout(finish, secondWaitMs);
+        },
+        (err: unknown) => {
+          pending -= 1;
+          // The main model's reason says more than the backup's.
+          if (isMain) firstError = err;
+          else firstError ??= err;
+          if (isMain && backupRuns < 2) start(backup, false);
+          // Overloaded models often answer on the next try.
+          else if (!isMain && backupRuns < 3) start(backup, false);
+          if (pending === 0) replies.length ? finish() : reject(firstError);
+        },
+      );
+    };
+    start(main, true);
+    start(backup, false);
   });
 }
 
-export async function readBill(file: AiFile, { headStartMs = HEAD_START_MS, deadlineMs = DEADLINE_MS } = {}): Promise<ReadBill> {
+/** A photo only one of the two could read is read, but unconfirmed. */
+function bothRead(first: BillReply, second?: BillReply): ReadBill {
+  const bills = [first, second].flatMap((reply) => {
+    try {
+      return reply ? [billFromReply(reply)] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (!bills.length) throw new BillReadError('unreadable');
+  return compareReadings(bills[0]!, bills[1] ?? null);
+}
+
+export async function readBill(file: AiFile, { secondWaitMs = SECOND_WAIT_MS, deadlineMs = DEADLINE_MS } = {}): Promise<ReadBill> {
   const providers = override ?? readers();
   if (!providers.length) throw new BillReadError('unavailable');
   let deadline: NodeJS.Timeout | undefined;
+  const pictures = await renderings(file);
   try {
     const late = new Promise<never>((_resolve, reject) => {
       deadline = setTimeout(() => reject(new AiProviderError('timeout', 'Reading the bill took too long.')), deadlineMs);
     });
-    return billFromReply(await Promise.race([firstReply(providers, file, headStartMs), late]));
+    const [first, second] = await Promise.race([twoReadings(providers, pictures, secondWaitMs), late]);
+    return bothRead(first, second);
   } catch (err) {
     if (err instanceof BillReadError) throw err;
     const code = err instanceof AiProviderError ? err.code : 'upstream';

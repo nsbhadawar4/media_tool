@@ -19,6 +19,9 @@ const STATE = {
   missing: { label: 'Could not read', icon: CircleHelp, className: 'text-danger' },
 } as const;
 
+/** How sure an item is, at a glance: light green, yellow or red behind the whole row. */
+const TINT = { ok: 'bg-emerald-400/10', check: 'bg-amber-400/15', missing: 'bg-danger/10' } as const;
+
 /** Same columns for the heading row and every item; on a phone each item is a card instead. */
 const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1fr)_6rem_7rem_7.5rem_6rem] md:items-center md:gap-3';
 
@@ -157,7 +160,7 @@ function Row({ number, item, currency, busy, readOnly, onEdit, onDelete }: { num
   const iconButton = 'flex h-11 w-11 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover disabled:opacity-50';
 
   return (
-    <div className={cn('flex px-4 py-3.5 sm:px-5', item.state === 'missing' ? 'bg-danger/5' : item.state === 'check' ? 'bg-warning/5' : undefined)}>
+    <div className={cn('flex px-4 py-3.5 sm:px-5', TINT[item.state])}>
       <p className={cn(NUMBER, 'text-base font-semibold text-muted md:flex md:h-11 md:items-center')}>{number}.</p>
       <div className="min-w-0 flex-1">
         <div className={COLUMNS}>

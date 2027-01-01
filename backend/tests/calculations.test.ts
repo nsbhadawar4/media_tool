@@ -24,7 +24,7 @@ import { Media } from '../src/models/Media';
 import { apiRateLimiter, billScanRateLimiter } from '../src/middleware/rateLimit';
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { searchedDate } from '../src/services/calculations/calculationService';
-import { billFromReply, BillReadError, readBill, setBillReaders, type BillReply } from '../src/services/calculations/extract';
+import { billFromReply, BillReadError, compareReadings, readBill, setBillReaders, type BillReply } from '../src/services/calculations/extract';
 import { lineTotal, parseMoney, parseQuantity, quantityText, totalsOf, unitPriceFromAmount } from '../src/services/calculations/money';
 import { AiProviderError, type AiProvider } from '../src/services/curriculum/providers';
 import { signSessionToken } from '../src/services/tokenService';
@@ -92,6 +92,13 @@ test('formats of the same number agree, and a line amount gives a unit price onl
   assert.deepEqual([eggs.unitPriceMinor, eggs.billAmountMinor], [null, 10000]);
 });
 
+test('a line with one amount and no quantity costs that amount; an unreadable quantity stays unknown', () => {
+  const amounts = (r: Row) => { const i = first(r); return [i.quantityMilli, i.unitPriceMinor, i.billAmountMinor]; };
+  for (const as of ['unitPrice', 'lineAmount'] as const) assert.deepEqual(amounts(row('Patel 200', { name: 'Patel', [as]: '200' })), [null, null, 20000], as);
+  assert.deepEqual(amounts(row('Milk ? 60', { name: 'Milk', unitPrice: '60' })), [null, 6000, null]);
+  assert.deepEqual(amounts(row('Milk x 60', { name: 'Milk', unitPrice: '60' })), [null, 6000, null]);
+});
+
 test('totals at the foot count only when surely there; an unreadable bill is refused', () => {
   const bill = (rest: Partial<BillReply>) => billFromReply(reply([row('Milk 2 x 60', { name: 'Milk', quantity: '2', unitPrice: '60' })], rest));
   assert.equal(bill({ grandTotal: { line: 'TOTAL 500', amount: '500', confidence: 'high' } }).receiptTotalMinor, 50000);
@@ -109,27 +116,52 @@ test('totals at the foot count only when surely there; an unreadable bill is ref
 const provider = (model: string, json: () => Promise<unknown>): AiProvider => ({ name: 'gemini', model, json: json as AiProvider['json'] });
 const MILK = reply([row('Milk 2 x 60', { name: 'Milk', quantity: '2', unitPrice: '60' })]);
 
-test('a slow or failing main model hands over to the backup; its own good answer never waits', async () => {
+test('a bill is read twice; a slow or failing main model is replaced by the backup, and one reading is enough', async () => {
   const file = { mimeType: 'image/jpeg' as const, data: '' };
   const fail = (code: 'upstream' | 'rate_limited' | 'auth') => () => Promise.reject(new AiProviderError(code, code));
   const never = () => new Promise<never>(() => undefined);
   let asked = 0;
   const backup = provider('b', async () => (asked++, MILK));
-  const read = (main: () => Promise<unknown>, second = backup, options = { headStartMs: 30, deadlineMs: 300 }) => (setBillReaders([provider('a', main), second]), readBill(file, options));
+  const read = (main: () => Promise<unknown>, second = backup, options = { secondWaitMs: 30, deadlineMs: 300 }) => (setBillReaders([provider('a', main), second]), (asked = 0), readBill(file, options));
   assert.equal((await read(async () => MILK)).items.length, 1);
-  assert.equal(asked, 0);
-  assert.equal((await read(fail('upstream'))).items[0]!.name, 'Milk');
-  assert.equal((await read(never)).items[0]!.name, 'Milk');
-  assert.equal((await read(async () => ({ nonsense: true }))).items[0]!.name, 'Milk');
+  assert.equal(asked, 1);
+  for (const main of [fail('upstream'), never, async () => ({ nonsense: true })]) {
+    assert.equal((await read(main)).items[0]!.name, 'Milk');
+    assert.equal(asked, 2, 'the backup’s own second reading takes its place');
+  }
+  let once = 0;
+  assert.equal((await read(never, provider('b', () => (once++ ? never() : Promise.resolve(MILK))))).items[0]!.name, 'Milk', 'no second reading in time');
   const code = (p: Promise<unknown>) => p.then(() => 'read', (e: BillReadError) => e.code);
   assert.equal(await code(read(fail('rate_limited'), provider('b', fail('upstream')))), 'busy');
   assert.equal(await code(read(fail('auth'), provider('b', fail('auth')))), 'unavailable');
   assert.equal(await code(read(never, provider('b', never))), 'busy');
-  asked = 0;
-  assert.equal(await code(read(async () => reply([], { readable: false }))), 'unreadable');
-  assert.equal(asked, 0, 'an honest "can’t read it" is an answer');
+  const blurred = async () => reply([], { readable: false });
+  assert.equal(await code(read(blurred, provider('b', blurred))), 'unreadable');
   setBillReaders([]);
   assert.equal(await code(readBill(file)), 'unavailable');
+});
+
+test('two readings compared: what both have is certain, what they differ on is not, and nothing made up gets in', () => {
+  const line = (name: string, quantity: string | null, lineAmount: string, over: Partial<Row> = {}) => row(`${quantity ?? ''} ${name} ${lineAmount}`, { name, quantity, quantityConfidence: quantity ? 'medium' : 'unreadable', lineAmount, priceConfidence: 'medium', ...over });
+  const bill = (amount: string, rest: Partial<BillReply> = {}) => billFromReply(reply([line('Rajshree', '4', amount), line('Patel', null, '200'), line('Dairy Milk', '1', '110', { corrected: 'amount' })], rest));
+  const sure = (b: ReturnType<typeof bill>) => b.items.map((i) => [i.confidence.quantity, i.confidence.price]);
+
+  const same = compareReadings(bill('1400'), bill('1400'));
+  assert.deepEqual(sure(same), [['high', 'high'], ['unreadable', 'unreadable'], ['high', 'low']], 'a number written over stays to be checked, however often it is read alike');
+  const differ = compareReadings(bill('1400'), bill('140'));
+  assert.deepEqual([differ.items[0]!.billAmountMinor, differ.items[0]!.confidence.price], [140000, 'low']);
+
+  const foot = (amount: string) => ({ grandTotal: { line: `Total ${amount}`, amount, confidence: 'high' as const } });
+  assert.equal(compareReadings(bill('1400', foot('9590')), bill('1400')).receiptTotalMinor, null, 'a total only one of them saw');
+  assert.equal(compareReadings(bill('1400', foot('9590')), null).receiptTotalMinor, null);
+  assert.equal(compareReadings(bill('1400', foot('1710')), null).receiptTotalMinor, 171000, '1400 + 200 + 110');
+  assert.equal(compareReadings(bill('1400', foot('1900')), bill('1400', foot('1900'))).receiptTotalMinor, 190000, 'a real difference is still reported');
+  const proven = compareReadings(bill('140', foot('1710')), bill('1400', foot('1710')));
+  assert.equal(proven.items[0]!.billAmountMinor, 140000, 'the reading that adds up to the bill’s total wins');
+
+  const short = billFromReply(reply([line('Rajshree', '4', '1400'), line('Dairy Milk', '1', '110')]));
+  const whole = compareReadings(short, bill('1400'));
+  assert.deepEqual([whole.items.length, whole.items[1]!.confidence.price, whole.items[0]!.confidence.price], [3, 'unreadable', 'high'], 'a skipped line is not lost');
 });
 
 test('a search can name a date', () => {
@@ -143,6 +175,7 @@ let mongo: MongoMemoryServer;
 let server: Server;
 let baseUrl: string;
 let photo: Buffer;
+let photos: Buffer[];
 const cookies: Record<'alice' | 'bob' | 'minor' | 'admin' | 'ageless', string> = {} as never;
 
 async function call(method: string, path: string, body?: unknown, cookie: string | undefined = cookies.alice) {
@@ -151,7 +184,9 @@ async function call(method: string, path: string, body?: unknown, cookie: string
   const json = (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as any) : null;
   return { status: res.status, data: json?.data, meta: json?.meta, code: json?.error?.code as string | undefined, message: json?.error?.message as string | undefined, headers: res.headers, bytes: json ? null : Buffer.from(await res.arrayBuffer()) };
 }
-const bill = (data: Buffer = photo, name = 'bill.jpg', type = 'image/jpeg', fields: Record<string, string> = {}) => {
+/** A different photo each time: the same one is read only once. */
+const nextPhoto = () => (photo = photos.pop()!);
+const bill = (data: Buffer = nextPhoto(), name = 'bill.jpg', type = 'image/jpeg', fields: Record<string, string> = {}) => {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   form.append('bill', new Blob([new Uint8Array(data)], { type }), name);
@@ -161,7 +196,7 @@ const reads = (r: BillReply | (() => Promise<unknown>)) => setBillReaders([provi
 /** Scans a bill and waits for the reading. */
 async function scan(r: BillReply | (() => Promise<unknown>), fields = {}) {
   reads(r);
-  const res = await call('POST', '/scan', bill(photo, 'bill.jpg', 'image/jpeg', fields));
+  const res = await call('POST', '/scan', bill(undefined, 'bill.jpg', 'image/jpeg', fields));
   assert.equal(res.status, 201, res.message);
   await flushBackgroundTasks();
   return (await call('GET', `/${res.data.id}`)).data;
@@ -177,7 +212,7 @@ before(async () => {
     const user = await User.create({ name, email, role, passwordHash, ...(age ? { age } : {}) });
     cookies[name] = `${env.COOKIE_NAME}=${signSessionToken({ sub: user._id.toString(), role, email, name, tokenVersion: 0 })}`;
   }
-  photo = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#eee' } }).withExif({ IFD0: { Copyright: 'SECRET-PLACE' } }).jpeg().toBuffer();
+  photos = await Promise.all(Array.from({ length: 80 }, (_, i) => sharp({ create: { width: 300 + i, height: 400, channels: 3, background: '#eee' } }).withExif({ IFD0: { Copyright: 'SECRET-PLACE' } }).jpeg().toBuffer()));
   server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -207,7 +242,7 @@ test('18 and over only, on every endpoint; administrators are not limited', asyn
 test('scan → review → correct → save, with the bill’s own total compared', async () => {
   const calc = await scan(
     reply(
-      [row('Milk 2 x 60', { name: 'Milk', quantity: '2', unitPrice: '60' }), row('Bread ? 50', { name: 'Bread', quantity: '1', unitPrice: '50' }), row('Sugar 1 x 40', { name: 'Sugar', quantity: '1', unitPrice: '40', priceConfidence: 'medium' })],
+      [row('Milk 2 x 60', { name: 'Milk', quantity: '2', unitPrice: '60' }), row('Bread ? 50', { name: 'Bread', quantity: '1', unitPrice: '50' }), row('Sugar 1 x 40', { name: 'Sugar', quantity: '1', unitPrice: '40', priceConfidence: 'low' })],
       { shopName: 'Sharma Store', grandTotal: { line: 'Total 500', amount: '500', confidence: 'high' } },
     ),
   );
@@ -276,14 +311,14 @@ test('a bill that can’t be read says so, keeps the photo, and can be tried aga
   await flushBackgroundTasks();
   let now = (await call('GET', `/${calc.id}`)).data;
   assert.deepEqual([now.title, now.items.map((i: any) => i.name)], ['Blurry', ['Typed', 'Milk']]);
-  // A clearer photo: what the first one gave waits in Deleted Items; typed items stay; the old photo goes.
+  // Another photo: what the first one gave is replaced; typed items stay; the old photo goes.
   const oldKey = (await Calculation.findById(calc.id))!.file!.storageKey;
   assert.ok(stored(oldKey));
   reads(reply([row('Eggs 6 x 7', { name: 'Eggs', quantity: '6', unitPrice: '7' })]));
   assert.equal((await call('POST', `/${calc.id}/bill`, bill())).status, 200);
   await flushBackgroundTasks();
   now = (await call('GET', `/${calc.id}`)).data;
-  assert.deepEqual([now.items.map((i: any) => i.name), now.deletedItems.map((i: any) => i.name), now.totals.grandTotalMinor], [['Typed', 'Eggs'], ['Milk'], 5200]);
+  assert.deepEqual([now.items.map((i: any) => i.name), now.deletedItems.map((i: any) => i.name), now.totals.grandTotalMinor], [['Typed', 'Eggs'], [], 5200]);
   assert.ok(!stored(oldKey));
 
   const failed = await scan(() => Promise.reject(new AiProviderError('upstream', 'secret upstream text')));
@@ -294,15 +329,47 @@ test('a bill that can’t be read says so, keeps the photo, and can be tried aga
   assert.equal((await call('GET', `/${none.id}`)).data.processing.error, 'unavailable');
 });
 
+test('the same photo gives the same result every time, and a written line amount is always in the total', async () => {
+  const lines = (milk: string) => reply([row('4 Rajshree 1400', { name: 'Rajshree', quantity: '4', lineAmount: '1400' }), row('Patel 200', { name: 'Patel', lineAmount: '200', quantityConfidence: 'unreadable' }), row(`1 Dairy Milk ${milk}`, { name: 'Dairy Milk', quantity: '1', lineAmount: milk, corrected: 'amount' })]);
+  const photo = async (shade: string) => {
+    const form = new FormData();
+    form.append('bill', new Blob([await sharp({ create: { width: 33, height: 21, channels: 3, background: shade } }).jpeg().toBuffer()]), 'bill.jpg');
+    return form;
+  };
+  const upload = async (path: string, r: BillReply, shade = '#abc', cookie = cookies.alice) => {
+    reads(r);
+    const { id } = (await call('POST', path, await photo(shade), cookie)).data;
+    await flushBackgroundTasks();
+    return (await call('GET', `/${id}`, undefined, cookie)).data;
+  };
+  const first = await upload('/scan', lines('110'));
+  assert.deepEqual([first.totals.grandTotalMinor, first.totals.missing, first.totals.toCheck, first.totals.receipt], [171000, 0, 2, null]);
+  assert.deepEqual(first.items.map((i: any) => [i.totalMinor, i.state, i.corrected]), [[140000, 'ok', false], [20000, 'check', false], [11000, 'check', true]]);
+  assert.equal(JSON.stringify(first).includes('hash'), false);
+
+  const again = await upload('/scan', lines('100'));
+  assert.equal(again.totals.grandTotalMinor, 171000, 'not read anew, so it can’t come out differently');
+  const corrected = (await call('PATCH', `/${first.id}/items/${first.items[2].id}`, { price: '120' })).data;
+  assert.equal(corrected.totals.grandTotalMinor, 172000);
+  const same = await upload(`/${first.id}/bill`, lines('100'));
+  assert.deepEqual([same.totals.grandTotalMinor, same.items.length, same.deletedItems.length], [172000, 3, 0], 'the user’s correction stays');
+
+  const other = await upload(`/${first.id}/bill`, lines('90'), '#123');
+  assert.deepEqual([other.totals.grandTotalMinor, other.items.length, other.deletedItems.map((i: any) => i.name)], [169000, 3, ['Dairy Milk']], 'only what the user had corrected is kept aside');
+  const theirs = await upload('/scan', lines('100'), '#abc', cookies.bob);
+  assert.equal(theirs.totals.grandTotalMinor, 170000, 'one user’s reading is never used for another');
+  await Calculation.deleteOne({ _id: theirs.id });
+});
+
 test('while a bill is being read there are no figures and no edits; a reading that died is reported', async () => {
-  let answer: (r: BillReply) => void = () => undefined;
-  reads(() => new Promise((resolve) => (answer = resolve)));
+  const answers: Array<(r: BillReply) => void> = [];
+  reads(() => new Promise((resolve) => answers.push(resolve)));
   const { id, totals, grandTotalMinor, status } = (await call('POST', '/scan', bill())).data;
   assert.deepEqual([status, totals, grandTotalMinor], ['processing', null, null]);
   assert.equal((await call('POST', `/${id}/items`, { name: 'x', quantity: '1', price: '1' })).status, 409);
   await Calculation.updateOne({ _id: id }, { $set: { 'processing.startedAt': new Date(Date.now() - 10 * 60_000) } });
   assert.deepEqual((await call('GET', `/${id}`)).data.processing, { step: 'failed', error: 'failed' });
-  answer(MILK);
+  answers.forEach((answer) => answer(MILK));
   await flushBackgroundTasks();
   assert.equal((await call('GET', `/${id}`)).data.items.length, 0, 'an answer that comes after all is ignored');
 });

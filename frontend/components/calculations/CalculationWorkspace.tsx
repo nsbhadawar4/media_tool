@@ -134,7 +134,7 @@ export function CalculationWorkspace({ id }: { id: string }) {
               <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
               <p className="text-[15px] text-foreground-soft">
                 <span className="font-semibold text-foreground">Please check your items.</span>{' '}
-                {calc.totals.missing > 0 ? 'We couldn’t clearly read some parts of the bill. Fill them in yourself, or upload a clearer photo.' : 'Look at the marked items and compare them with your bill.'}
+                {calc.totals.missing > 0 ? 'We couldn’t clearly read some parts of the bill. Fill them in yourself, or upload a clearer photo.' : 'Look at the marked items and compare them with your bill. All other numbers were read the same twice.'}
               </p>
             </div>
           )}
@@ -155,7 +155,7 @@ export function CalculationWorkspace({ id }: { id: string }) {
           {!readOnly && calc.totals && calc.items.length > 0 && (
             <div className="sticky -bottom-6 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
               <div className="min-w-0">
-                <p className="text-[13px] text-muted">{calc.totals.missing ? 'Total so far' : 'Final total'}</p>
+                <p className="text-[13px] text-muted">{calc.totals.missing ? 'Total so far' : 'Total'}</p>
                 <p className="truncate text-2xl font-semibold tabular-nums text-foreground">{formatMoney(calc.totals.grandTotalMinor, calc.currency)}</p>
               </div>
               <Button className="min-h-12 shrink-0 px-5!" onClick={() => void save(false)} isLoading={busy} disabled={calc.status === 'completed'}>

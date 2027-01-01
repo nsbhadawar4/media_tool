@@ -9,7 +9,7 @@ import { type CalculationItem } from '../lib/api/calculations';
 import { dayLabel, formatMoney, itemAdvice, moneyInput } from '../lib/calculations/format';
 import { MAX_UPLOAD_BYTES, billProblem } from '../lib/calculations/photo';
 
-const item = (over: Partial<CalculationItem>): CalculationItem => ({ id: '1', name: 'Milk', quantity: '2', unit: '', unitPriceMinor: 6000, totalMinor: 12000, state: 'ok', unclear: [], checked: false, source: 'scan', billText: '', billAmountMinor: null, ...over });
+const item = (over: Partial<CalculationItem>): CalculationItem => ({ id: '1', name: 'Milk', quantity: '2', unit: '', unitPriceMinor: 6000, totalMinor: 12000, state: 'ok', unclear: [], corrected: false, checked: false, source: 'scan', billText: '', billAmountMinor: null, ...over });
 
 test('amounts', () => {
   assert.deepEqual([47500, 12050, 124500000, 5, 0].map((n) => formatMoney(n, 'INR')), ['₹475', '₹120.50', '₹12,45,000', '₹0.05', '₹0']);
@@ -29,7 +29,9 @@ test('the preview total and the saved total come from the same code, and the lim
 test('what to do about an item is said in plain words', () => {
   assert.equal(itemAdvice(item({}), 'INR'), '');
   assert.equal(itemAdvice(item({ state: 'missing', quantity: null, totalMinor: null }), 'INR'), 'We couldn’t read the quantity. Please fill it in.');
-  assert.equal(itemAdvice(item({ state: 'missing', name: '', quantity: null, unitPriceMinor: null, totalMinor: null, billAmountMinor: 10000 }), 'INR'), 'We couldn’t read the name, quantity and price. The bill shows ₹100 for this line. Please fill it in.');
+  assert.equal(itemAdvice(item({ state: 'missing', name: '', quantity: null, unitPriceMinor: null, totalMinor: null, billAmountMinor: 10000 }), 'INR'), 'We couldn’t read the name, quantity and price. Please fill it in.');
+  assert.equal(itemAdvice(item({ state: 'check', quantity: null, unitPriceMinor: null, totalMinor: 20000, billAmountMinor: 20000, unclear: ['quantity', 'price'] }), 'INR'), 'We couldn’t read the quantity and price. The ₹200 on the bill is counted.');
+  assert.equal(itemAdvice(item({ state: 'check', corrected: true, unclear: ['price'] }), 'INR'), 'A number here was changed by hand on the bill. Please check it.');
   assert.equal(itemAdvice(item({ state: 'check', unclear: ['price'] }), 'INR'), 'Please check the price.');
   assert.equal(itemAdvice(item({ state: 'check', billAmountMinor: 13000 }), 'INR'), 'The bill shows ₹130 for this line. Please check the quantity and price.');
 });

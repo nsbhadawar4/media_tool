@@ -35,8 +35,10 @@ export function itemAdvice(item: CalculationItem, currency: string): string {
   const gone = [!item.name && 'name', item.quantity === null && 'quantity', item.unitPriceMinor === null && 'price'].filter((f): f is 'name' | 'quantity' | 'price' => Boolean(f));
   const join = (fields: string[]) => (fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}` : fields[0]!);
   const amount = item.billAmountMinor === null ? '' : formatMoney(item.billAmountMinor, currency);
-  if (gone.length) return `We couldn’t read the ${join(gone)}.${amount ? ` The bill shows ${amount} for this line.` : ''} Please fill it in.`;
-  if (item.state !== 'check') return '';
+  if (item.state === 'ok') return '';
+  // Its amount is on the bill, so it is in the total even without the rest.
+  if (gone.length) return `We couldn’t read the ${join(gone)}.${item.totalMinor !== null && item.name ? ` The ${amount} on the bill is counted.` : ' Please fill it in.'}`;
   if (item.billAmountMinor !== null && item.billAmountMinor !== item.totalMinor) return `The bill shows ${amount} for this line. Please check the quantity and price.`;
+  if (item.corrected) return 'A number here was changed by hand on the bill. Please check it.';
   return `Please check the ${join(item.unclear.length ? item.unclear : ['price'])}.`;
 }

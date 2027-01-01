@@ -38,6 +38,8 @@ export interface ICalculationItem {
   billText: string;
   /** The amount the bill prints for the whole line, if it does. */
   billAmountMinor: number | null;
+  /** A number of this line was written over or changed by hand on the bill. */
+  corrected: boolean;
   /** The user has looked at it: nothing left to verify. */
   checked: boolean;
   /** In this calculation's Deleted Items since. */
@@ -61,6 +63,11 @@ export interface ICalculation extends Document {
   grandTotalMinor: number;
   itemCount: number;
   file: { storageKey: string; storageProvider: string; mimeType: string; size: number } | null;
+  /**
+   * What the photo was read as, by the photo's hash: the same photo always gives the same result.
+   * Not loaded unless asked for.
+   */
+  reading?: { hash: string; version: number; bill: unknown } | null;
   processing: { step: ProcessingStep; attempt: string; startedAt: Date; error: ProcessingError | null } | null;
   /** In the owner's Trash since. */
   trashedAt: Date | null;
@@ -80,6 +87,7 @@ const itemSchema = new Schema<ICalculationItem>({
   source: { type: String, enum: ['scan', 'manual'], default: 'manual' },
   billText: { type: String, default: '', maxlength: 200 },
   billAmountMinor: { type: Number, default: null, validate: wholeNumber },
+  corrected: { type: Boolean, default: false },
   checked: { type: Boolean, default: false },
   deletedAt: { type: Date, default: null },
 });
@@ -102,6 +110,7 @@ const calculationSchema = new Schema<ICalculation>(
       type: new Schema({ storageKey: { type: String, required: true }, storageProvider: { type: String, required: true }, mimeType: { type: String, required: true }, size: { type: Number, required: true } }, { _id: false }),
       default: null,
     },
+    reading: { type: new Schema({ hash: String, version: Number, bill: Schema.Types.Mixed }, { _id: false }), default: undefined, select: false },
     processing: {
       type: new Schema({ step: { type: String, enum: PROCESSING_STEPS, required: true }, attempt: { type: String, required: true }, startedAt: { type: Date, required: true }, error: { type: String, default: null } }, { _id: false }),
       default: null,
@@ -114,9 +123,19 @@ const calculationSchema = new Schema<ICalculation>(
 
 type ItemValues = Pick<ICalculationItem, 'name' | 'quantityMilli' | 'unitPriceMinor' | 'confidence' | 'billAmountMinor' | 'checked'>;
 
-/** An item's total, or null while its quantity or price isn't known. */
-export function itemTotal(item: Pick<ItemValues, 'quantityMilli' | 'unitPriceMinor'>): number | null {
-  return item.quantityMilli === null || item.unitPriceMinor === null ? null : lineTotal(item.quantityMilli, item.unitPriceMinor);
+/**
+ * An item's total: quantity × price, or the amount its line has on the bill when one of those isn't
+ * known, so nothing the bill clearly charges is left out of the sum. Null when neither is there.
+ */
+export function itemTotal(item: Pick<ItemValues, 'quantityMilli' | 'unitPriceMinor' | 'billAmountMinor'>): number | null {
+  return item.quantityMilli === null || item.unitPriceMinor === null ? (item.billAmountMinor ?? null) : lineTotal(item.quantityMilli, item.unitPriceMinor);
+}
+
+/** What to compare with the bill. Numbers must be certain; a name only has to be recognisable. */
+export function unclearFields(item: Pick<ItemValues, 'confidence' | 'checked'>): Array<'name' | 'quantity' | 'price'> {
+  if (item.checked) return [];
+  const { name, quantity, price } = item.confidence;
+  return [...(name === 'low' || name === 'unreadable' ? ['name' as const] : []), ...(quantity !== 'high' ? ['quantity' as const] : []), ...(price !== 'high' ? ['price' as const] : [])];
 }
 
 /** missing: something has to be entered. check: read, but not surely, or its line doesn't add up. ok: nothing to do. */
@@ -124,13 +143,12 @@ export function itemState(item: ItemValues): 'ok' | 'check' | 'missing' {
   const total = itemTotal(item);
   if (!item.name || total === null) return 'missing';
   if (item.checked) return 'ok';
-  const unsure = [item.confidence.name, item.confidence.quantity, item.confidence.price].some((c) => c !== 'high');
-  return unsure || (item.billAmountMinor !== null && item.billAmountMinor !== total) ? 'check' : 'ok';
+  return unclearFields(item).length > 0 || (item.billAmountMinor !== null && item.billAmountMinor !== total) ? 'check' : 'ok';
 }
 
 export const liveItems = (calc: Pick<ICalculation, 'items'>) => calc.items.filter((i) => !i.deletedAt);
 
-/** The totals of what is known so far: an item with a missing quantity or price adds nothing (and is reported as missing). */
+/** The totals of what is known so far: an item with no amount at all adds nothing (and is reported as missing). */
 export function calculationTotals(calc: Pick<ICalculation, 'items' | 'discountMinor' | 'extraChargesMinor'>) {
   const lines = liveItems(calc).map(itemTotal).filter((t): t is number => t !== null);
   return totalsOf(lines, calc.discountMinor, calc.extraChargesMinor);
