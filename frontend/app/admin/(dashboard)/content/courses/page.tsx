@@ -11,6 +11,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -275,7 +276,7 @@ export default function AdminCoursesPage() {
             <li key={course.id} className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 {!course.archivedAt && (
-                  <input type="checkbox" checked={picked.has(course.id)} onChange={() => toggle(course.id)} aria-label={`Select ${course.title}`} className="mt-2 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                  <Checkbox checked={picked.has(course.id)} onChange={() => toggle(course.id)} aria-label={`Select ${course.title}`} className="mt-2" />
                 )}
                 <div className="flex shrink-0 flex-col items-center">
                   <button type="button" onClick={() => move.mutate({ id: course.id, direction: 'up' })} disabled={!canReorder || busy || Boolean(course.archivedAt)} aria-label={`Move ${course.title} up`} className="flex h-7 w-8 items-center justify-center rounded-md text-muted transition hover:bg-surface-hover disabled:opacity-30">

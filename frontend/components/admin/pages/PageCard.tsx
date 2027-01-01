@@ -52,6 +52,7 @@ export function PageCard({ option }: { option: PageOption }) {
               </span>
             )}
             {page?.audience === 'adult' && <Badge variant="accent">18+ only</Badge>}
+            {page?.audience === 'minor' && <Badge variant="accent">Under 18 only</Badge>}
           </div>
           {page && <code className="mt-0.5 block truncate font-mono text-[13px] text-muted">{page.route}</code>}
           <p className="mt-2 text-sm text-foreground-soft">{option.description}</p>

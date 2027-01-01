@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutGrid, List, UploadCloud } from 'lucide-react';
 import { mediaApi } from '@/lib/api/media';
@@ -12,9 +12,9 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useUploads } from '@/lib/upload/UploadContext';
 import { MediaGrid, MediaGridSkeleton, type MediaView } from './MediaGrid';
 import { MediaFilters } from './MediaFilters';
+import type { FolderActions } from '@/components/folders/FolderCard';
 import { BulkActionBar } from './BulkActionBar';
 import { UploadButton } from './UploadButton';
-import { UploadZone } from './UploadZone';
 import { checkBatch, labelFor, type UploadCategory } from '@/utils/uploadAccept';
 import { MediaViewerModals } from '@/components/modals/MediaViewerModals';
 import { FolderPickerModal } from '@/components/modals/FolderPickerModal';
@@ -24,17 +24,32 @@ import { Pagination } from '@/components/ui/Pagination';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { downloadFilesSequentially } from '@/utils/bulkDownload';
 import { ApiError } from '@/lib/api/client';
-import type { FileType, Media, SortOption } from '@/types/api';
+import type { FileType, Folder, Media, SortOption } from '@/types/api';
 
 const PAGE_SIZE = 48;
 
 /** One remembered choice per kind of page, so Documents can stay a list while Media stays a grid. */
 const viewStorageKey = (documentsOnly: boolean) => `media_tool_view_${documentsOnly ? 'documents' : 'media'}`;
 
+const byName = (a: Folder, b: Folder) => a.name.localeCompare(b.name);
+const byAge = (a: Folder, b: Folder) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+/** The files' sort order, applied to folders. A folder has no size of its own, so those orders list them by name. */
+const FOLDER_ORDER: Record<SortOption, (a: Folder, b: Folder) => number> = {
+  newest: (a, b) => byAge(b, a),
+  oldest: byAge,
+  name_asc: byName,
+  name_desc: (a, b) => byName(b, a),
+  size_desc: byName,
+  size_asc: byName,
+};
+
 interface MediaLibraryViewProps {
   /** Restrict the grid (and default upload destination) to this folder. Omit to show/upload across the whole library. */
   folderId?: string;
   fixedFileType?: FileType;
+  /** The folders inside this one: listed before its files, under the same search, filter and sort. */
+  folders?: readonly Folder[];
+  folderActions?: FolderActions;
   /**
    * Everything this view is allowed to list. Omitted means the whole library, which is
    * what the dashboard and the folder pages want.
@@ -60,6 +75,8 @@ interface MediaLibraryViewProps {
 export function MediaLibraryView({
   folderId,
   fixedFileType,
+  folders,
+  folderActions,
   allowedFileTypes,
   uploadCategory,
   emptyMessage,
@@ -134,6 +151,12 @@ export function MediaLibraryView({
   });
 
   const media = data?.data ?? [];
+  // Folders lead the first page. Choosing a file type asks for files only.
+  const visibleFolders = useMemo(() => {
+    if (!folders || fileType || page > 1) return [];
+    const term = search.trim().toLowerCase();
+    return folders.filter((f) => f.name.toLowerCase().includes(term)).sort(FOLDER_ORDER[sort]);
+  }, [folders, fileType, page, search, sort]);
   const viewer = useMediaViewer(media);
   const selection = useMediaSelection(media);
 
@@ -355,15 +378,23 @@ export function MediaLibraryView({
           search={searchInput}
           onSearchChange={handleSearchChange}
           sort={sort}
-          onSortChange={setSort}
+          onSortChange={(value) => {
+            setSort(value);
+            setPage(1);
+          }}
           fileType={fileType}
-          onFileTypeChange={fixedFileType ? undefined : (value) => setFileType(value)}
+          onFileTypeChange={fixedFileType ? undefined : (value) => {
+            setFileType(value);
+            setPage(1);
+          }}
           showTypeFilter={!fixedFileType}
           availableFileTypes={allowedFileTypes}
+          searchPlaceholder={folderId ? 'Search this folder…' : undefined}
         />
         <div className="ml-auto flex shrink-0 items-center gap-3">
           {!isLoading && (
-            <p className="hidden text-xs text-muted sm:block">
+            <p className={`hidden whitespace-nowrap text-xs text-muted ${visibleFolders.length ? '2xl:block' : 'sm:block'}`}>
+              {visibleFolders.length > 0 && `${visibleFolders.length} folder${visibleFolders.length === 1 ? '' : 's'} · `}
               {total} file{total === 1 ? '' : 's'}
             </p>
           )}
@@ -396,31 +427,24 @@ export function MediaLibraryView({
       {/* Falling through to the empty state here would tell the user their folder is
           empty when the request simply failed. */}
       {isError ? (
-        <ErrorState error={error} onRetry={() => refetch()} subject="files" />
+        <div className="flex flex-col gap-4">
+          {visibleFolders.length > 0 && <MediaGrid media={[]} folders={visibleFolders} folderActions={folderActions} view={view} onPreview={(item) => viewer.openAt(item.id)} onRename={setMediaToRename} onMove={setMediaToMove} onDelete={setMediaToDelete} />}
+          <ErrorState error={error} onRetry={() => refetch()} subject="files" />
+        </div>
       ) : isLoading ? (
         <MediaGridSkeleton view={view} />
       ) : (
         <div className={isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}>
           <MediaGrid
             media={media}
+            folders={visibleFolders}
+            folderActions={folderActions}
             onPreview={(item) => viewer.openAt(item.id)}
             onRename={setMediaToRename}
             onMove={setMediaToMove}
             onDelete={setMediaToDelete}
             onSetCover={folderId ? handleSetCover : undefined}
-            emptyMessage={searchInput ? `No files match “${searchInput}”.` : emptyMessage}
-            // A search that matched nothing is not an empty folder, so it gets no upload
-            // prompt — clearing the search is the way out of that one.
-            emptyAction={
-              searchInput ? undefined : (
-                <UploadZone
-                  onFilesSelected={handleFilesSelected}
-                  uploadCategory={activeUploadCategory}
-                  title={documentsOnly ? 'Drop documents here' : 'Drop photos & videos here'}
-                  hint="or click to browse your device"
-                />
-              )
-            }
+            emptyMessage={searchInput ? `${folderId ? 'Nothing matches' : 'No files match'} “${searchInput}”.` : emptyMessage}
             selection={selection}
             view={view}
             documentsOnly={documentsOnly}

@@ -28,6 +28,7 @@ import { audienceOf } from '../src/utils/audience';
 const PASSWORD = 'Strong-Passw0rd';
 const ID = 'a'.repeat(24);
 const ADULT_ROUTES = ['/manage-storage', '/folders', '/media', '/documents', '/trash', '/activity', '/knowledge'];
+const MINOR_ROUTES = ['/classes', '/courses'];
 const STORAGE_ROUTES = ['/manage-storage', '/folders', '/media', '/documents', '/trash'];
 
 let mongo: MongoMemoryServer;
@@ -91,7 +92,9 @@ const KNOWLEDGE_APIS: Array<[string, string, unknown?]> = [
   ['GET', '/api/content/knowledge/articles/anything'],
   ['POST', '/api/content/knowledge/articles/anything/hindi', {}],
 ];
-const EDUCATION_APIS = ['/api/content/courses', '/api/content/catalog', '/api/kid-games/progress', '/api/progress/classes', '/api/progress/overview', '/api/dashboard/recent'];
+/** Only for under 18. The classes' own endpoints answer 404 here when open: this database has no classes. */
+const CLASS_APIS = ['/api/content/classes/class-1/subjects/math', '/api/content/classes/class-1/subjects/math/chapters/x', '/api/content/classes/class-1/subjects/math/manual-courses'];
+const EDUCATION_APIS = ['/api/content/catalog', '/api/kid-games/progress', '/api/progress/classes', '/api/progress/overview', '/api/dashboard/recent'];
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
@@ -155,11 +158,15 @@ test('under 18: education is open; storage, activity and the Knowledge Hub are c
   assert.equal((await gate(minor)).home, '/dashboard');
   for (const [method, path, body] of [...STORAGE_APIS, ...KNOWLEDGE_APIS]) assert.equal((await call(method, path, minor, body)).status, 403, `${method} ${path}`);
   assert.equal((await call('GET', '/api/activity', minor)).status, 403);
-  for (const path of EDUCATION_APIS) assert.equal((await call('GET', path, minor)).status, 200, path);
+  for (const path of ['/api/content/courses', ...EDUCATION_APIS]) assert.equal((await call('GET', path, minor)).status, 200, path);
+  for (const path of CLASS_APIS) assert.notEqual((await call('GET', path, minor)).status, 403, path);
 });
 
-test('18 and over: everything is open', async () => {
-  assert.deepEqual(await hiddenFor(adult), []);
+test('18 and over: everything is open but Courses and Classes, closed on every path', async () => {
+  assert.deepEqual((await hiddenFor(adult)).sort(), MINOR_ROUTES);
+  assert.deepEqual((await gate(adult)).hidden.sort(), MINOR_ROUTES);
+  for (const path of ['/api/content/courses', '/api/content/courses/anything', ...CLASS_APIS]) assert.equal((await call('GET', path, adult)).status, 403, path);
+  assert.equal((await call('POST', '/api/progress/lessons', adult, {})).status, 403);
   for (const path of ['/api/folders', '/api/media', '/api/search?q=x', '/api/dashboard/stats', '/api/dashboard/storage', '/api/trash', '/api/activity', '/api/content/knowledge', ...EDUCATION_APIS]) {
     assert.equal((await call('GET', path, adult)).status, 200, path);
   }
@@ -175,7 +182,7 @@ test('files a minor already has are kept but not served, by signed link either',
   assert.deepEqual(recent.data, { recentUploads: [], recentFolders: [], recentActivity: [] });
   // Their stored age now says adult: the same session has everything back.
   await User.updateOne({ _id: owner }, { $set: { age: 18 } });
-  assert.deepEqual(await hiddenFor(minor), []);
+  assert.deepEqual((await hiddenFor(minor)).sort(), MINOR_ROUTES);
   assert.equal((await call('GET', '/api/folders', minor)).data.folders[0].name, 'Kept');
   await User.updateOne({ _id: owner }, { $set: { age: 17 } });
   assert.equal(await Media.countDocuments({ ownerId: owner }), 0);
@@ -191,13 +198,13 @@ test('a stored age grows with time, never early', () => {
 
 test('Storage hidden by the administrator closes it for adults with its pages and APIs; shown again, it is back', async () => {
   assert.equal((await show('manage-storage', false)).status, 200);
-  assert.deepEqual((await hiddenFor(adult)).sort(), [...STORAGE_ROUTES].sort());
+  assert.deepEqual((await hiddenFor(adult)).sort(), [...STORAGE_ROUTES, ...MINOR_ROUTES].sort());
   for (const [method, path, body] of STORAGE_APIS) assert.equal((await call(method, path, adult, body)).status, 403, `${method} ${path}`);
   assert.equal((await call('GET', '/api/folders', admin)).status, 200, 'administrators keep it');
   const folders = (await call('GET', '/api/admin/pages', admin)).data.find((p: { pageKey: string }) => p.pageKey === 'folders');
   assert.deepEqual([folders.enabled, folders.closedBy, folders.audience], [true, 'Storage Management', 'adult']);
   await show('manage-storage', true);
-  assert.deepEqual(await hiddenFor(adult), []);
+  assert.deepEqual((await hiddenFor(adult)).sort(), MINOR_ROUTES);
   assert.equal((await call('GET', '/api/folders', adult)).data.folders[0].name, 'Mine', 'nothing was lost');
   assert.ok((await hiddenFor(minor)).includes('/manage-storage'), 'showing it never opens it to a minor');
 });
@@ -214,6 +221,15 @@ test('Knowledge Hub: adults while it is shown; signed-out visitors and minors ne
   await show('knowledge', true);
 });
 
+test('signed-out visitors keep the website’s class pages', async () => {
+  assert.ok(!(await publicContent.pageAccess(undefined)).hidden.includes('/classes'));
+  for (const path of CLASS_APIS) assert.notEqual((await call('GET', path)).status, 403, path);
+  await show('classes', false);
+  assert.ok((await publicContent.pageAccess(undefined)).hidden.includes('/classes'), 'unless the administrator hides them');
+  for (const path of CLASS_APIS) assert.equal((await call('GET', path)).status, 403, path);
+  await show('classes', true);
+});
+
 test('an education page hidden by the administrator is hidden at every age', async () => {
   await show('courses', false);
   for (const cookie of [minor, adult]) {
@@ -228,7 +244,8 @@ test('one page every age can open always stays', async () => {
   const everyone = USER_PAGES.filter((p) => !p.isPublic && !p.section && p.audience === 'all').map((p) => p.pageKey);
   for (const key of everyone.slice(0, -1)) assert.equal((await show(key, false)).status, 200, key);
   assert.equal((await show(everyone.at(-1)!, false)).status, 409, 'storage is still shown, but not to a minor');
-  assert.equal((await gate(minor)).home, '/settings');
+  assert.equal((await gate(minor)).home, '/courses');
+  assert.equal((await gate(adult)).home, '/manage-storage');
   for (const key of everyone) await show(key, true);
 });
 
@@ -240,7 +257,8 @@ test('an account without an age signs in, is asked for it once, and gets its fil
   assert.deepEqual([me.data.audience, me.data.ageRequired, me.data.onboardingRequired], [null, true, false]);
   const refused = await call('GET', '/api/folders', cookie);
   assert.deepEqual([refused.status, refused.code], [403, 'AGE_REQUIRED']);
-  assert.equal((await call('GET', '/api/content/courses', cookie)).status, 200);
+  const courses = await call('GET', '/api/content/courses', cookie);
+  assert.deepEqual([courses.status, courses.code], [403, 'AGE_REQUIRED']);
   for (const age of [0, 121, '30', undefined]) assert.equal((await call('POST', '/api/auth/age', cookie, { age })).status, 400);
   // Two at once: one is stored, the other refused.
   const both = await Promise.all([30, 12].map((age) => call('POST', '/api/auth/age', cookie, { age })));

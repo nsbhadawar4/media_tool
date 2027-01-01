@@ -22,7 +22,7 @@ function serializePage(page: PageRow, featureOff: boolean, parentOff: string | n
     route: page.route,
     icon: page.icon,
     category: page.category,
-    /** Which signed-in users it is for: 'all', or 'adult' (18+). Fixed by the app, shown to the administrator. */
+    /** Which signed-in users it is for: 'all', 'adult' (18+) or 'minor' (under 18). Fixed by the app, shown to the administrator. */
     audience: registered(page.pageKey)?.audience ?? 'all',
     // A feature's page is open exactly while its feature is on (Manage Games).
     enabled: registered(page.pageKey)?.section ? !featureOff : page.enabled,

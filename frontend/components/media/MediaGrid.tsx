@@ -5,15 +5,20 @@ import { FileText, ImageOff, SearchX } from 'lucide-react';
 import { MediaCard } from './MediaCard';
 import { DocumentCard } from './DocumentCard';
 import { MediaRow } from './MediaRow';
+import { FolderCard, type FolderActions } from '@/components/folders/FolderCard';
+import { FolderRow } from '@/components/folders/FolderRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { MediaSelection } from '@/hooks/useMediaSelection';
-import type { Media } from '@/types/api';
+import type { Folder, Media } from '@/types/api';
 
 export type MediaView = 'grid' | 'list';
 
 interface MediaGridProps {
   media: Media[];
+  /** Folders listed before the files, in the same grid or list. Needs `folderActions`. */
+  folders?: readonly Folder[];
+  folderActions?: FolderActions;
   onPreview: (media: Media) => void;
   onRename: (media: Media) => void;
   onMove: (media: Media) => void;
@@ -45,6 +50,8 @@ export const MEDIA_GRID_CLASSES =
 
 export function MediaGrid({
   media,
+  folders = [],
+  folderActions,
   onPreview,
   onRename,
   onMove,
@@ -58,7 +65,8 @@ export function MediaGrid({
   isSearching = false,
   onClearSearch,
 }: MediaGridProps) {
-  if (media.length === 0) {
+  const shownFolders = folderActions ? folders : [];
+  if (media.length === 0 && shownFolders.length === 0) {
     if (isSearching) {
       return (
         <EmptyState
@@ -105,6 +113,7 @@ export function MediaGrid({
   if (view === 'list') {
     return (
       <div className="app-content-enter overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+        {folderActions && shownFolders.map((folder) => <FolderRow key={folder._id} folder={folder} {...folderActions} />)}
         {media.map((item) => (
           <MediaRow key={item.id} {...shared(item)} onSetCover={onSetCover} />
         ))}
@@ -114,11 +123,12 @@ export function MediaGrid({
 
   return (
     <div className={MEDIA_GRID_CLASSES}>
+      {folderActions && shownFolders.map((folder, index) => <FolderCard key={folder._id} folder={folder} index={index} square {...folderActions} />)}
       {media.map((item, index) =>
         documentsOnly ? (
           <DocumentCard key={item.id} {...shared(item)} index={index} />
         ) : (
-          <MediaCard key={item.id} {...shared(item)} onSetCover={onSetCover} index={index} />
+          <MediaCard key={item.id} {...shared(item)} onSetCover={onSetCover} index={shownFolders.length + index} />
         ),
       )}
     </div>

@@ -22,6 +22,7 @@ import { useToast } from '@/lib/toast/ToastContext';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
@@ -337,12 +338,11 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
         )
       ) : (
         <div className={cn('overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition-opacity', (list.isFetching || busy) && 'opacity-70')}>
-          <label className="flex items-center gap-2.5 border-b border-border bg-surface-hover/30 px-4 py-2.5 text-xs font-medium text-muted sm:px-5">
-            <input
-              type="checkbox"
+          <label className="flex cursor-pointer select-none items-center gap-2.5 border-b border-border bg-surface-hover/30 px-4 py-2.5 text-xs font-medium text-muted sm:px-5">
+            <Checkbox
               checked={allPicked}
-              onChange={(e) => setSelected(e.target.checked ? new Set(items.map(refKey)) : new Set())}
-              className="h-4 w-4 rounded border-border accent-[var(--accent)]"
+              indeterminate={items.some((i) => selected.has(refKey(i)))}
+              onChange={(on) => setSelected(on ? new Set(items.map(refKey)) : new Set())}
             />
             Select all on this page ({items.length})
           </label>
@@ -529,15 +529,7 @@ export function LifecycleManager({ bin }: { bin: LifecycleBin }) {
 }
 
 function RowCheck({ item, checked, onChange }: { item: LifecycleItem; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      aria-label={`Select ${item.title}`}
-      className="h-4 w-4 shrink-0 rounded border-border accent-[var(--accent)]"
-    />
-  );
+  return <Checkbox checked={checked} onChange={onChange} aria-label={`Select ${item.title}`} />;
 }
 
 function NameCell({ item }: { item: LifecycleItem }) {

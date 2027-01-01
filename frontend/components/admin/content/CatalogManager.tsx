@@ -10,6 +10,7 @@ import { useToast } from '@/lib/toast/ToastContext';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -463,12 +464,11 @@ export function CatalogManager({ info, header }: { info: ContentTypeInfo; header
       ) : (
         <div className={cn('overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition-opacity', list.isFetching && 'opacity-70')}>
           {feature && liveOnPage.length > 0 && (
-            <label className="flex items-center gap-2.5 border-b border-border bg-surface-hover/30 px-4 py-2.5 text-xs font-medium text-muted sm:px-5">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer select-none items-center gap-2.5 border-b border-border bg-surface-hover/30 px-4 py-2.5 text-xs font-medium text-muted sm:px-5">
+              <Checkbox
                 checked={allPicked}
-                onChange={(e) => setSelected(e.target.checked ? new Set(liveOnPage.map((i) => i.id)) : new Set())}
-                className="h-4 w-4 rounded border-border accent-[var(--accent)]"
+                indeterminate={liveOnPage.some((i) => selected.has(i.id))}
+                onChange={(on) => setSelected(on ? new Set(liveOnPage.map((i) => i.id)) : new Set())}
               />
               Select all on this page ({liveOnPage.length})
             </label>
@@ -481,13 +481,12 @@ export function CatalogManager({ info, header }: { info: ContentTypeInfo; header
                 <li key={item.id} className={cn('flex flex-col gap-3 px-4 py-3.5 transition-colors sm:px-5 lg:flex-row lg:items-center', selected.has(item.id) && 'bg-accent/5')}>
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     {feature && (
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selected.has(item.id)}
-                        onChange={(e) => pick(item.id, e.target.checked)}
+                        onChange={(on) => pick(item.id, on)}
                         disabled={Boolean(item.archivedAt)}
                         aria-label={`Select ${item.title}`}
-                        className="mt-2.5 h-4 w-4 shrink-0 rounded border-border accent-[var(--accent)] disabled:opacity-30"
+                        className="mt-2.5"
                       />
                     )}
                     {/* Position controls */}

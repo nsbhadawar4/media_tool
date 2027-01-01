@@ -29,6 +29,10 @@ let server: Server;
 let baseUrl: string;
 let admin: string;
 let user: string;
+let learner: string;
+
+/** Closed to the 30-year-old `user` whatever the administrator sets: Courses and Classes are for under 18. */
+const NOT_FOR_ADULTS = ['/classes', '/courses'];
 
 async function login(email: string, role: 'user' | 'admin') {
   const res = await fetch(`${baseUrl}/api/auth/${role === 'admin' ? 'admin/' : ''}login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
@@ -45,9 +49,10 @@ async function call(method: string, path: string, cookie?: string, body?: unknow
   return { status: res.status, data: json?.data, message: json?.message };
 }
 const set = (key: string, enabled: unknown, cookie: string | undefined = admin) => call('PATCH', `/api/admin/pages/${key}`, cookie, { enabled });
-const access = async (cookie: string) => (await call('GET', '/api/pages/access', cookie)).data as { hidden: string[]; home: string };
+const sorted = (a: { hidden: string[]; home: string }) => ({ ...a, hidden: [...a.hidden].sort() });
+const access = async (cookie: string) => sorted((await call('GET', '/api/pages/access', cookie)).data);
 /** What the server-rendered page gate is told for this cookie. */
-const gate = (cookie?: string) => publicContent.pageAccess(cookie?.replace('mt_session=', ''));
+const gate = async (cookie?: string) => sorted(await publicContent.pageAccess(cookie?.replace('mt_session=', '')));
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
@@ -59,10 +64,12 @@ before(async () => {
   const passwordHash = await bcrypt.hash(PASSWORD, 4);
   await User.create([
     { name: 'Root', email: 'root@example.com', role: 'admin', passwordHash },
-    { name: 'Reader', age: 30, email: 'kid@example.com', role: 'user', passwordHash },
+    { name: 'Reader', age: 30, email: 'reader@example.com', role: 'user', passwordHash },
+    { name: 'Learner', age: 12, email: 'kid@example.com', role: 'user', passwordHash },
   ]);
   admin = await login('root@example.com', 'admin');
-  user = await login('kid@example.com', 'user');
+  user = await login('reader@example.com', 'user');
+  learner = await login('kid@example.com', 'user');
 });
 
 after(async () => {
@@ -73,7 +80,7 @@ after(async () => {
 
 test('before anything is stored every page is open; the first list adds them all as visible', async () => {
   assert.equal(await PageConfig.countDocuments(), 0);
-  assert.deepEqual(await access(user), { hidden: [], home: '/dashboard' });
+  assert.deepEqual(await access(user), { hidden: NOT_FOR_ADULTS, home: '/dashboard' });
   assert.equal((await call('GET', '/api/trash', user)).status, 200);
   const res = await call('GET', '/api/admin/pages', admin);
   assert.equal(res.status, 200);
@@ -96,37 +103,37 @@ test('only administrators list or switch pages, and only their visibility', asyn
   assert.equal((await call('PATCH', '/api/admin/pages/courses', admin, { enabled: false, route: '/evil' })).status, 400);
   assert.equal((await set('not-a-page', false)).status, 404);
   assert.equal((await call('GET', '/api/pages/access')).status, 401);
-  assert.deepEqual((await access(user)).hidden, []);
+  assert.deepEqual((await access(user)).hidden, NOT_FOR_ADULTS);
 });
 
 test('hiding a page closes it for users and not for administrators; showing it again reopens it; both audited once', async () => {
-  const hide = await set('courses', false);
+  const hide = await set('activity', false);
   assert.equal(hide.status, 200);
   assert.equal(hide.message, 'Page disabled successfully');
   assert.deepEqual([hide.data.enabled, hide.data.updatedBy.name], [false, 'Root']);
-  assert.deepEqual(await access(user), { hidden: ['/courses'], home: '/dashboard' });
+  assert.deepEqual(await access(user), { hidden: ['/activity', ...NOT_FOR_ADULTS], home: '/dashboard' });
   assert.deepEqual((await access(admin)).hidden, []);
 
-  await set('courses', false); // a repeated click changes nothing
+  await set('activity', false); // a repeated click changes nothing
   let log = await ActivityLog.find({ action: 'page_disabled' }).lean();
   assert.equal(log.length, 1);
-  assert.deepEqual([log[0]!.targetName, log[0]!.metadata?.page, log[0]!.performedByEmail], ['Courses', 'courses', 'root@example.com']);
+  assert.deepEqual([log[0]!.targetName, log[0]!.metadata?.page, log[0]!.performedByEmail], ['Activity', 'activity', 'root@example.com']);
 
   // Another sign-in, and another deployment's seed, find the same state.
-  assert.deepEqual((await access(await login('kid@example.com', 'user'))).hidden, ['/courses']);
+  assert.deepEqual((await access(await login('reader@example.com', 'user'))).hidden, ['/activity', ...NOT_FOR_ADULTS]);
   await seedPages();
-  assert.equal((await PageConfig.findOne({ pageKey: 'courses' }).lean())!.enabled, false);
+  assert.equal((await PageConfig.findOne({ pageKey: 'activity' }).lean())!.enabled, false);
 
-  const show = await set('courses', true);
+  const show = await set('activity', true);
   assert.equal(show.message, 'Page enabled successfully');
-  assert.deepEqual((await access(user)).hidden, []);
+  assert.deepEqual((await access(user)).hidden, NOT_FOR_ADULTS);
   log = await ActivityLog.find({ action: 'page_enabled' }).lean();
   assert.equal(log.length, 1);
 });
 
 test('the page gate believes only a verified session: a forged admin cookie gets a visitor’s answer', async () => {
   await set('profile', false);
-  assert.deepEqual(await gate(user), { hidden: ['/profile'], home: '/dashboard' });
+  assert.deepEqual(await gate(user), { hidden: [...NOT_FOR_ADULTS, '/profile'], home: '/dashboard' });
   assert.deepEqual((await gate(admin)).hidden, []);
   const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
   const forged = `mt_session=${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: String((await User.findOne({ role: 'admin' }))!._id), role: 'admin' })}.`;
@@ -141,21 +148,21 @@ test('the page gate believes only a verified session: a forged admin cookie gets
 });
 
 test('the API refuses a hidden page’s data to users and visitors, never to administrators', async () => {
-  const cases: Array<[string, string]> = [
+  const cases: Array<[string, string, string?]> = [
     ['trash', '/api/trash'],
     ['activity', '/api/activity'],
     ['dashboard', '/api/dashboard/recent'],
     ['manage-storage', '/api/dashboard/storage'],
-    ['courses', '/api/content/courses'],
+    ['courses', '/api/content/courses', learner],
     ['knowledge', '/api/content/knowledge'],
   ];
-  for (const [key, path] of cases) {
-    assert.equal((await call('GET', path, user)).status, 200, `${path} open`);
+  for (const [key, path, as = user] of cases) {
+    assert.equal((await call('GET', path, as)).status, 200, `${path} open`);
     await set(key, false);
-    assert.equal((await call('GET', path, user)).status, 403, `${path} hidden`);
+    assert.equal((await call('GET', path, as)).status, 403, `${path} hidden`);
     assert.equal((await call('GET', path, admin)).status, 200, `${path} for an administrator`);
     await set(key, true);
-    assert.equal((await call('GET', path, user)).status, 200, `${path} open again`);
+    assert.equal((await call('GET', path, as)).status, 200, `${path} open again`);
   }
   await set('classes', false);
   assert.equal((await call('GET', '/api/content/classes/class-1/subjects/math')).status, 403, 'visitors too');
@@ -183,7 +190,7 @@ test('Games and Kid Games have one switch, their feature’s: Manage Pages repor
     // Whatever an earlier version stored for the page no longer counts.
     await PageConfig.updateOne({ pageKey: key }, { $set: { enabled: false } });
     assert.equal(await enabled(key), true);
-    assert.deepEqual((await access(user)).hidden, []);
+    assert.deepEqual((await access(user)).hidden, NOT_FOR_ADULTS);
     const section = (await ContentItem.findOne({ type: 'section', key }))!;
     await call('PATCH', `/api/admin/content/items/${section._id}`, admin, { isEnabled: false });
     assert.equal(await enabled(key), false, 'the list follows the feature');
@@ -195,7 +202,7 @@ test('Games and Kid Games have one switch, their feature’s: Manage Pages repor
 test('landing page hidden: visitors go to sign-in, signed-in users to their own area, administrators still open it', async () => {
   await set('landing', false);
   assert.deepEqual(await gate(), { hidden: ['/', '/knowledge'], home: '/login' });
-  assert.deepEqual(await gate(user), { hidden: ['/'], home: '/dashboard' });
+  assert.deepEqual(await gate(user), { hidden: ['/', ...NOT_FOR_ADULTS], home: '/dashboard' });
   assert.deepEqual((await gate(admin)).hidden, []);
   await set('landing', true);
   assert.deepEqual(await gate(), { hidden: ['/knowledge'], home: '/' });
@@ -204,10 +211,10 @@ test('landing page hidden: visitors go to sign-in, signed-in users to their own 
 test('home moves to the first open page, and the last one can’t be hidden', async () => {
   await set('dashboard', false);
   assert.equal((await access(user)).home, '/manage-storage');
-  const own = USER_PAGES.filter((p) => !p.isPublic && !p.section).map((p) => p.pageKey);
+  const own = USER_PAGES.filter((p) => !p.isPublic && !p.section && p.audience !== 'minor').map((p) => p.pageKey);
   for (const key of own.slice(1, -1)) assert.equal((await set(key, false)).status, 200, key);
   assert.equal((await access(user)).home, '/settings');
   assert.equal((await set('settings', false)).status, 409);
   for (const key of own) await set(key, true);
-  assert.deepEqual(await access(user), { hidden: [], home: '/dashboard' });
+  assert.deepEqual(await access(user), { hidden: NOT_FOR_ADULTS, home: '/dashboard' });
 });

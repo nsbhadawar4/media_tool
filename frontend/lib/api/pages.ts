@@ -11,7 +11,7 @@ export interface ManagedPage {
   route: string;
   icon: string;
   category: PageCategory;
-  /** Which signed-in users it is for, by age: 'adult' is 18+. */
+  /** Which signed-in users it is for, by age: 'adult' is 18+, 'minor' under 18. */
   audience: 'all' | 'adult' | 'minor' | 'admin';
   enabled: boolean;
   sortOrder: number;

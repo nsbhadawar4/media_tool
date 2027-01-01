@@ -35,6 +35,7 @@ interface MediaFiltersProps {
    */
   availableFileTypes?: readonly FileType[];
   showTypeFilter?: boolean;
+  searchPlaceholder?: string;
 }
 
 export function MediaFilters({
@@ -46,12 +47,13 @@ export function MediaFilters({
   availableFileTypes,
   onFileTypeChange,
   showTypeFilter = true,
+  searchPlaceholder = 'Search files…',
 }: MediaFiltersProps) {
   return (
     // `contents`: the search and the filter group sit straight in the toolbar's own wrapping row
     // (MediaLibraryView), so they share one line when there is room and wrap cleanly when not.
     <div className="contents">
-      <SearchInput value={search} onChange={onSearchChange} placeholder="Search files…" className="w-full sm:w-60 sm:max-w-60 sm:flex-none" />
+      <SearchInput value={search} onChange={onSearchChange} placeholder={searchPlaceholder} className="w-full sm:w-60 sm:max-w-60 sm:flex-none" />
 
       <div className="flex w-full min-w-0 max-w-full items-center gap-2 sm:w-auto">
         {showTypeFilter && onFileTypeChange && (

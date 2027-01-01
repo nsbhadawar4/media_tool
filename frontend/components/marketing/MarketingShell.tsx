@@ -133,11 +133,11 @@ function HomeFooter({ nav, legal, viewer }: { nav: readonly MarketingLink[]; leg
  * show; Kid Games points at the "Learn by Class" cards, shown while that section and the Kid Games
  * feature are on.
  */
-function landingSections(raw: PublicCatalog | null): Set<string> {
+function landingSections(raw: PublicCatalog | null, classesOpen: boolean): Set<string> {
   const catalog = resolveCatalog(raw);
   const present = new Set<string>();
   if (isOnLanding(raw, 'games') && catalog.landingArcadeGames.length > 0) present.add('games');
-  if (isSectionOn(raw, 'kid-games') && homeBlocks(raw).some((b) => b.key === 'classes') && catalog.classViews.length > 0) present.add('kid-games');
+  if (classesOpen && isSectionOn(raw, 'kid-games') && homeBlocks(raw).some((b) => b.key === 'classes') && catalog.classViews.length > 0) present.add('kid-games');
   return present;
 }
 
@@ -183,7 +183,7 @@ export async function MarketingShell({
   const [catalog, appearance, pages] = await Promise.all([getServerCatalog(), getServerAppearance(), getPageAccess()]);
   const viewer = await currentViewer();
   // Switched-off sections lose their links; Games and Kid Games point where this viewer can go.
-  const items = navForViewer(withLandingSections(linksFor(navItemsFor(catalog), catalog), isPathOpen(pages, '/') ? landingSections(catalog) : new Set()), viewer)
+  const items = navForViewer(withLandingSections(linksFor(navItemsFor(catalog), catalog), isPathOpen(pages, '/') ? landingSections(catalog, isPathOpen(pages, '/classes')) : new Set()), viewer)
     // Links leave with the page they lead to, when it is hidden in Admin → Manage Pages.
     .filter((item) => isPathOpen(pages, item.app ? `/${item.key}` : item.href));
   const nav = items.filter((item) => !item.button);

@@ -10,8 +10,7 @@ import { formatRelativeTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
 import type { Folder } from '@/types/api';
 
-interface FolderCardProps {
-  folder: Folder;
+export interface FolderActions {
   onRename: (folder: Folder) => void;
   onMove: (folder: Folder) => void;
   onDelete: (folder: Folder) => void;
@@ -20,11 +19,28 @@ interface FolderCardProps {
    * upload queue mounted — offering the action there would open a picker that goes nowhere.
    */
   onUpload?: (folder: Folder) => void;
-  /** Position in the grid, for the staggered entrance. */
-  index?: number;
 }
 
-export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index = 0 }: FolderCardProps) {
+interface FolderCardProps extends FolderActions {
+  folder: Folder;
+  /** Position in the grid, for the staggered entrance. */
+  index?: number;
+  /** Square picture, to line up with the file cards it shares a grid with. */
+  square?: boolean;
+}
+
+/** What can be done with a folder, for its card's and its row's menu. */
+export function folderMenuItems(folder: Folder, open: () => void, { onRename, onMove, onDelete, onUpload }: FolderActions) {
+  return [
+    { label: 'Open', icon: <FolderOpen className="h-4 w-4" />, onClick: open },
+    ...(onUpload ? [{ label: 'Upload files', icon: <Upload className="h-4 w-4" />, onClick: () => onUpload(folder) }] : []),
+    { label: 'Rename', icon: <PencilLine className="h-4 w-4" />, onClick: () => onRename(folder) },
+    { label: 'Move', icon: <FolderInput className="h-4 w-4" />, onClick: () => onMove(folder) },
+    { label: 'Delete', icon: <Trash2 className="h-4 w-4" />, onClick: () => onDelete(folder), danger: true },
+  ];
+}
+
+export function FolderCard({ folder, index = 0, square = false, ...actions }: FolderCardProps) {
   const router = useNavigationRouter();
   const cover = typeof folder.coverImage === 'object' ? folder.coverImage : null;
   const href = `/folders/${folder._id}`;
@@ -48,7 +64,7 @@ export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index
         className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />
 
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FBF6F3]">
+      <div className={cn('relative w-full overflow-hidden bg-[#FBF6F3]', square ? 'aspect-square' : 'aspect-[4/3]')}>
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -105,20 +121,7 @@ export function FolderCard({ folder, onRename, onMove, onDelete, onUpload, index
           <DropdownMenu
             triggerClassName="border border-border bg-white/95 text-foreground-soft hover:border-border-strong hover:bg-white! hover:text-foreground!"
             triggerLabel={`Actions for folder ${folder.name}`}
-            items={[
-              { label: 'Open', icon: <FolderOpen className="h-4 w-4" />, onClick: () => router.push(href) },
-              ...(onUpload
-                ? [{ label: 'Upload files', icon: <Upload className="h-4 w-4" />, onClick: () => onUpload(folder) }]
-                : []),
-              { label: 'Rename', icon: <PencilLine className="h-4 w-4" />, onClick: () => onRename(folder) },
-              { label: 'Move', icon: <FolderInput className="h-4 w-4" />, onClick: () => onMove(folder) },
-              {
-                label: 'Delete',
-                icon: <Trash2 className="h-4 w-4" />,
-                onClick: () => onDelete(folder),
-                danger: true,
-              },
-            ]}
+            items={folderMenuItems(folder, () => router.push(href), actions)}
           />
         </div>
       </div>

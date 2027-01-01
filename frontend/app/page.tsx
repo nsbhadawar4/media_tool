@@ -19,7 +19,8 @@ import {
   SecuritySection,
 } from '@/components/marketing/sections';
 import { getServerCatalog } from '@/lib/server/contentCatalog';
-import { enforcePage } from '@/lib/server/pageAccess';
+import { enforcePage, getPageAccess } from '@/lib/server/pageAccess';
+import { isPathOpen } from '@/lib/navigation/pageAccess';
 import { resolveCatalog, type ResolvedCatalog } from '@/lib/content/catalog';
 import { homeBlocks, isSectionOn, type HomeBlock } from '@/lib/content/sections';
 import { classCards } from '@/lib/content/learnPaths';
@@ -86,6 +87,8 @@ interface Ctx {
   catalog: ResolvedCatalog;
   /** Who is looking (session cookie): signed in, the sign-up and sign-in buttons lead to their own area. */
   viewer: Viewer;
+  /** The class pages are open to whoever is looking: not for signed-in users of 18 and over. */
+  classesOpen: boolean;
 }
 
 /**
@@ -113,7 +116,7 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
   // The classes come straight after the headline (while Kid Games, where they live, is on).
   // Classes come only from the managed catalog (none from code when it can't be read), and what
   // shows is decided in Manage Courses — visible classes — not by the Kid Games feature switch.
-  hero: ({ on, catalog, featureOn, viewer }) => <Hero featuresLink={on('features')} kidGames={featureOn('kid-games')} security={on('security')} classes={catalog.fromServer ? catalog.classViews : []} viewer={viewer} />,
+  hero: ({ on, catalog, featureOn, viewer, classesOpen }) => <Hero featuresLink={on('features')} kidGames={featureOn('kid-games')} security={on('security')} learning={classesOpen} classes={classesOpen && catalog.fromServer ? catalog.classViews : []} viewer={viewer} />,
   highlights: () => <Highlights />,
   features: () => <Features />,
   documents: () => <DocumentsSection />,
@@ -121,7 +124,7 @@ const SECTION: Record<string, (ctx: Ctx) => React.ReactNode> = {
   // Kid Games, so it shows only while that feature is on.
   // The visible classes from Manage Courses (this block has its own switch on the Landing page
   // settings). Game counts only while Kid Games, where the games are played, is open.
-  classes: ({ catalog, featureOn }) => <LearnByClassSection status={catalog.fromServer ? 'ready' : 'error'} classes={classCards(catalog, featureOn('kid-games'))} kidGamesOn={featureOn('kid-games')} />,
+  classes: ({ catalog, featureOn, classesOpen }) => classesOpen && <LearnByClassSection status={catalog.fromServer ? 'ready' : 'error'} classes={classCards(catalog, featureOn('kid-games'))} kidGamesOn={featureOn('kid-games')} />,
   // Games and Kid Games: only while the feature is on AND opted in to the home page (homeBlocks);
   // each lists only the games switched on for the landing page. Empty, the block isn't rendered.
   games: ({ catalog, viewer }) => <GamesSection games={catalog.landingArcadeGames} viewer={viewer} />,
@@ -160,7 +163,7 @@ export default async function HomePage() {
   const blocks = homeBlocks(raw);
   const shown = new Set(blocks.map((b) => b.key));
   const viewer = await currentViewer();
-  const ctx: Ctx = { viewer, catalog: resolveCatalog(raw), featureOn: (key) => isSectionOn(raw, key), on: (key) => shown.has(key) || (key === 'contact' && isSectionOn(raw, key)) };
+  const ctx: Ctx = { viewer, classesOpen: isPathOpen(await getPageAccess(), '/classes'), catalog: resolveCatalog(raw), featureOn: (key) => isSectionOn(raw, key), on: (key) => shown.has(key) || (key === 'contact' && isSectionOn(raw, key)) };
   return (
     <MarketingShell variant="home">
       {/* Only while the FAQ itself is shown. */}

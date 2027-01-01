@@ -26,7 +26,8 @@ export const WIDGET_PAGE: Readonly<Record<string, string>> = {
   'recent-activity': '/activity',
   games: '/games',
   'kid-games': '/kid-games',
-  learning: '/kid-games',
+  // Class and course progress: for whoever has the classes. (Its Kid Games switch is in catalog.dashboardWidgets.)
+  learning: '/classes',
   classes: '/classes',
   'recent-folders': '/folders',
 };

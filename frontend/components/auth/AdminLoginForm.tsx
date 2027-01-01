@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useNavigationRouter } from '@/lib/navigation/progress';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { ApiError } from '@/lib/api/client';
@@ -97,12 +98,7 @@ export function AdminLoginForm() {
 
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-muted">
           <label className="flex cursor-pointer select-none items-center gap-2 transition hover:text-foreground-soft">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 cursor-pointer rounded border-border accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            />
+            <Checkbox checked={rememberMe} onChange={setRememberMe} />
             Remember me
           </label>
           <Link href="/forgot-password" className={authLinkClass}>

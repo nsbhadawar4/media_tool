@@ -282,12 +282,15 @@ export function Hero({
   featuresLink = true,
   kidGames = false,
   security = false,
+  learning = true,
   classes = [],
   viewer = "visitor",
 }: {
   featuresLink?: boolean;
   kidGames?: boolean;
   security?: boolean;
+  /** The "Learn by Class" slide: left out for someone the class pages are closed to. */
+  learning?: boolean;
   classes?: readonly ClassView[];
   /** Who is looking: signed in, sign-up buttons lead to their own area instead. */
   viewer?: Viewer;
@@ -303,20 +306,21 @@ export function Hero({
     viewer === "user"
       ? { href: "/kid-games", label: "Start learning" }
       : account ?? { href: `${LOGIN_PATH}?from=/kid-games`, label: "Sign in to start learning" };
+  const learnSlide: HeroSlide = {
+    image: "/images/hero/classroom.jpg",
+    alt: "Two students in school uniform reading and writing at their desks",
+    focus: "60% 35%",
+    eyebrow: "All-in-one Learning Space",
+    title: "Learn by Class",
+    highlight: "Class 1 to 5",
+    description:
+      "Fun, engaging and structured learning for every young learner — with your photos, videos and documents kept safe in the same private place.",
+    primary: hasClasses ? { href: "/#kid-games", label: "Explore Classes" } : signup,
+    secondary: hasClasses ? createAccount : features,
+    info: { label: "Classes 1–5", points: ["Interactive Learning", "Games & Activities", "Progress Tracking"] },
+  };
   const slides: HeroSlide[] = [
-    {
-      image: "/images/hero/classroom.jpg",
-      alt: "Two students in school uniform reading and writing at their desks",
-      focus: "60% 35%",
-      eyebrow: "All-in-one Learning Space",
-      title: "Learn by Class",
-      highlight: "Class 1 to 5",
-      description:
-        "Fun, engaging and structured learning for every young learner — with your photos, videos and documents kept safe in the same private place.",
-      primary: hasClasses ? { href: "/#kid-games", label: "Explore Classes" } : signup,
-      secondary: hasClasses ? createAccount : features,
-      info: { label: "Classes 1–5", points: ["Interactive Learning", "Games & Activities", "Progress Tracking"] },
-    },
+    ...(learning ? [learnSlide] : []),
     ...(kidGames
       ? [
           {

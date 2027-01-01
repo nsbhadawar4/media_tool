@@ -30,8 +30,8 @@ let adminId: string;
 let user: string;
 let userId: string;
 
-async function signIn(email: string, role: 'user' | 'admin') {
-  const created = await User.create({ age: 30, name: `Name ${email}`, email, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
+async function signIn(email: string, role: 'user' | 'admin', age = 30) {
+  const created = await User.create({ age, name: `Name ${email}`, email, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
   const res = await fetch(`${baseUrl}/api/auth/${role === 'admin' ? 'admin/' : ''}login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
   return { cookie: (res.headers.get('set-cookie') ?? '').match(/mt_session=[^;]+/)![0], id: created._id.toString() };
 }
@@ -135,7 +135,9 @@ test('course: create, read, update, disable, enable, reorder, archive, restore â
   const created = await asAdmin('POST', '/api/admin/content/courses', { title: 'Shapes', classLevel: 1, subject: 'math', summary: 'Circles' });
   assert.equal(created.status, 201, created.raw);
   const { id, slug } = created.data as { id: string; slug: string };
-  const visible = async () => (await call('GET', `/api/content/courses/${slug}`, undefined, user)).status;
+  // Courses are for users under 18.
+  const { cookie: learner } = await signIn('child@example.com', 'user', 12);
+  const visible = async () => (await call('GET', `/api/content/courses/${slug}`, undefined, learner)).status;
   assert.equal(await visible(), 200);
   assert.equal((await asAdmin('GET', `/api/admin/content/courses/${id}`)).data.title, 'Shapes');
   assert.equal((await asAdmin('PATCH', `/api/admin/content/courses/${id}`, { title: 'Shapes and sizes' })).status, 200);

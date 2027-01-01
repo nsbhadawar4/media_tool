@@ -14,6 +14,7 @@ import { needsSetup } from '../lib/auth/routes';
 import { WIDGET_PAGE, isPathOpen } from '../lib/navigation/pageAccess';
 
 const minorAccess = { hidden: USER_PAGES.filter((p) => p.audience === 'adult').map((p) => p.route), home: '/dashboard' };
+const adultAccess = { hidden: USER_PAGES.filter((p) => p.audience === 'minor').map((p) => p.route), home: '/dashboard' };
 const labels = (hidden: string[]) => openNavGroups(USER_NAV_GROUPS, () => true, (href) => isPathOpen({ hidden, home: '/' }, href)).map((g) => [g.label, g.items.map((i) => i.label)]);
 
 test('age field: digits only, required, 1 to 120 — the same limits as the server', () => {
@@ -29,14 +30,15 @@ test('setup comes first for an account with no age, new or old', () => {
   assert.equal(needsSetup({ onboardingRequired: false, ageRequired: false }), false);
 });
 
-test('menu: a minor sees education only, an adult everything', () => {
+test('menu: a minor sees education only, an adult everything but Courses and Classes', () => {
   assert.deepEqual(labels(minorAccess.hidden), [['Library', ['Dashboard']], ['Courses', ['Courses']], ['Games', ['Games']], ['Learning', ['Classes', 'Kid Games']], ['Account', ['Profile', 'Settings']]]);
-  assert.deepEqual(labels([]), [['Library', ['Dashboard']], ['Storage', ['Storage', 'Folders', 'Media', 'Documents']], ['Courses', ['Courses']], ['Games', ['Games']], ['Knowledge Hub', ['Knowledge Hub']], ['Learning', ['Classes', 'Kid Games']], ['Account', ['Profile', 'Settings']]]);
+  assert.deepEqual(labels(adultAccess.hidden), [['Library', ['Dashboard']], ['Storage', ['Storage', 'Folders', 'Media', 'Documents']], ['Games', ['Games']], ['Knowledge Hub', ['Knowledge Hub']], ['Learning', ['Kid Games']], ['Account', ['Profile', 'Settings']]]);
 });
 
-test('dashboard: every storage and activity block belongs to an adult page', () => {
+test('dashboard: storage and activity blocks belong to adult pages, class blocks to pages for under 18', () => {
   for (const key of ['stats', 'storage', 'recent-files', 'recent-folders', 'recent-activity']) assert.equal(isPathOpen(minorAccess, WIDGET_PAGE[key]!), false, key);
   for (const key of ['learning', 'classes', 'games', 'kid-games']) assert.equal(isPathOpen(minorAccess, WIDGET_PAGE[key]!), true, key);
+  for (const key of ['learning', 'classes']) assert.equal(isPathOpen(adultAccess, WIDGET_PAGE[key]!), false, key);
 });
 
 test('the signup form asks for the age through the shared field', () => {

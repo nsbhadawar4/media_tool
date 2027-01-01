@@ -80,9 +80,12 @@ export interface PageViewer {
 export async function closedPageKeys(viewer: PageViewer | null): Promise<Set<string>> {
   if (viewer?.role === 'admin') return new Set();
   const closed = await hiddenPageKeys();
-  // Visitors have no known age: a website page with an age limit is closed to them. (Pages of the user app
-  // are not listed for them; those send visitors to sign in by themselves.)
-  for (const p of USER_PAGES) if ((viewer || p.isPublic) && !allowsAudience(p.audience, viewer?.audience ?? null)) closed.add(p.pageKey);
+  // Visitors have no known age: a website page with an age limit is closed to them, unless it is open to
+  // visitors. (Pages of the user app are not listed for them; those send visitors to sign in by themselves.)
+  for (const p of USER_PAGES) {
+    const applies = viewer ? true : p.isPublic && !p.openToVisitors;
+    if (applies && !allowsAudience(p.audience, viewer?.audience ?? null)) closed.add(p.pageKey);
+  }
   return closed;
 }
 

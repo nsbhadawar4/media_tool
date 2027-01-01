@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock3, Eye, Globe, PartyPopper, RefreshCw, Search, Star, XCircle, MessagesSquare } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -229,13 +230,12 @@ export function AdminReviewsView() {
               <thead className="border-b border-border bg-surface-hover/50 text-xs font-semibold uppercase tracking-wider text-muted">
                 <tr>
                   <th scope="col" className="w-10 px-3 py-3">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={allSelected}
+                      indeterminate={selected.length > 0}
                       disabled={selectable.length === 0}
                       onChange={() => setSelected(allSelected ? [] : selectable.map((r) => r.id))}
                       aria-label="Select all pending reviews on this page"
-                      className="h-4 w-4 accent-accent"
                     />
                   </th>
                   <th scope="col" className="w-[18%] px-3 py-3">User</th>
@@ -258,13 +258,11 @@ export function AdminReviewsView() {
                     className={cn('cursor-pointer border-b border-border transition-colors last:border-b-0 hover:bg-surface-hover/50', flashId === review.id && 'rv-flash', selected.includes(review.id) && 'bg-accent/5')}
                   >
                     <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selected.includes(review.id)}
                         disabled={review.status !== 'pending'}
                         onChange={() => toggle(review.id)}
                         aria-label={`Select review by ${review.user?.name ?? 'deleted account'}`}
-                        className="h-4 w-4 accent-accent disabled:opacity-30"
                       />
                     </td>
                     <td className="px-3 py-3 align-top">
@@ -331,7 +329,7 @@ export function AdminReviewsView() {
                 <div className="mt-3 flex items-center justify-between gap-2">
                   {review.status === 'pending' ? (
                     <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
-                      <input type="checkbox" checked={selected.includes(review.id)} onChange={() => toggle(review.id)} className="h-4 w-4 accent-accent" />
+                      <Checkbox checked={selected.includes(review.id)} onChange={() => toggle(review.id)} />
                       Select
                     </label>
                   ) : (
