@@ -25,7 +25,7 @@ test('both sidebars: one Storage section with its four pages, listed nowhere els
 });
 
 test('section order, and the tab bar follows it', () => {
-  assert.deepEqual(USER_NAV_GROUPS.map((g) => g.label), ['Library', 'Storage', 'Courses', 'Games', 'Knowledge Hub', 'Learning', 'Account']);
+  assert.deepEqual(USER_NAV_GROUPS.map((g) => g.label), ['Library', 'Storage', 'Smart Calculation', 'Courses', 'Games', 'Knowledge Hub', 'Learning', 'Account']);
   assert.deepEqual(ADMIN_NAV_GROUPS.map((g) => g.label).slice(0, 4), ['Overview', 'Manage', 'Content management', 'Storage']);
   assert.deepEqual(liveNavItems(USER_NAV_GROUPS).map((i) => i.href).slice(0, 5), ['/dashboard', ...STORAGE_HREFS]);
   // The storage pages do not depend on any website section switch.

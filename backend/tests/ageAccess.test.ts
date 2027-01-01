@@ -27,7 +27,7 @@ import { audienceOf } from '../src/utils/audience';
 
 const PASSWORD = 'Strong-Passw0rd';
 const ID = 'a'.repeat(24);
-const ADULT_ROUTES = ['/manage-storage', '/folders', '/media', '/documents', '/trash', '/activity', '/knowledge'];
+const ADULT_ROUTES = ['/manage-storage', '/folders', '/media', '/documents', '/trash', '/activity', '/calculations', '/knowledge'];
 const MINOR_ROUTES = ['/classes', '/courses'];
 const STORAGE_ROUTES = ['/manage-storage', '/folders', '/media', '/documents', '/trash'];
 

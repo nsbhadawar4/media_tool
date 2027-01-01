@@ -87,6 +87,7 @@ const USER_SECTIONS: Record<string, string> = {
   'manage-storage': 'Storage',
   trash: 'Trash',
   activity: 'Activity',
+  calculations: 'Smart Calculation',
 };
 
 const SUBJECT_NAMES: Record<string, string> = { math: 'Mathematics', hindi: 'Hindi', english: 'English' };
@@ -112,6 +113,7 @@ export function userCrumbs(pathname: string): Crumb[] {
     href += `/${segment}`;
     let label: string;
     if (section === 'folders') label = 'Folder';
+    else if (section === 'calculations') label = 'Calculation';
     else if (section === 'kid-games' && i === 2) label = SUBJECT_NAMES[segment] ?? titleCase(segment);
     else if (section === 'kid-games' && i === 3) label = 'Game';
     else label = titleCase(decodeURIComponent(segment));

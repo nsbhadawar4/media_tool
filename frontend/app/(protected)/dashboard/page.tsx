@@ -18,6 +18,7 @@ import { FolderGrid, FolderGridSkeleton } from '@/components/folders/FolderGrid'
 import { FolderCrudModals } from '@/components/folders/FolderCrudModals';
 import { FadeUp } from '@/components/ui/motion';
 import { KidGamesDashboardCard } from '@/components/kid-games/KidGamesDashboardCard';
+import { CalculationsDashboardCard } from '@/components/calculations/CalculationsDashboardCard';
 import { GamesDashboardCard } from '@/components/games/GamesDashboardCard';
 import { LearnClassPicker } from '@/components/courses/LearnClassPicker';
 import { LearningOverview } from '@/components/kid-games/progress/LearningOverview';
@@ -381,6 +382,11 @@ export default function DashboardPage() {
     const pair = last?.length === 1 && ((last[0] === 'recent-files' && key === 'recent-activity') || (last[0] === 'recent-activity' && key === 'recent-files'));
     if (pair) last.push(key);
     else rows.push([key]);
+  }
+  // Smart Calculation follows its page alone (Admin → Manage Pages, and the viewer's age): right below the welcome.
+  if (isOpen('/calculations')) {
+    blocks.calculations = <CalculationsDashboardCard />;
+    rows.splice(rows[0]?.[0] === 'welcome' ? 1 : 0, 0, ['calculations']);
   }
 
   return (

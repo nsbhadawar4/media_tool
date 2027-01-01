@@ -1,0 +1,42 @@
+import type { CalculationItem, CalculationStatus } from '@/lib/api/calculations';
+
+/** 47500 → "₹475", 12050 → "₹120.50". */
+export function formatMoney(minor: number, currency: string): string {
+  const digits = minor % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 100);
+}
+
+/** 12050 → "120.50", for an input. */
+export function moneyInput(minor: number): string {
+  const paise = minor % 100;
+  return `${Math.floor(minor / 100)}${paise ? `.${String(paise).padStart(2, '0')}` : ''}`;
+}
+
+/** "Today", "Yesterday" or "12 Dec 2026". */
+export function dayLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const ago = Math.round((day(now) - day(date)) / 86_400_000);
+  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
+export const itemsLabel = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
+
+export const STATUS: Record<CalculationStatus, { label: string; variant: 'default' | 'success' | 'warning' | 'accent' }> = {
+  draft: { label: 'Not finished', variant: 'default' },
+  processing: { label: 'Reading…', variant: 'accent' },
+  needs_review: { label: 'Please check', variant: 'warning' },
+  completed: { label: 'Saved', variant: 'success' },
+  archived: { label: 'Archived', variant: 'default' },
+};
+
+/** What to do about an item, in plain words; empty when there is nothing to do. */
+export function itemAdvice(item: CalculationItem, currency: string): string {
+  const gone = [!item.name && 'name', item.quantity === null && 'quantity', item.unitPriceMinor === null && 'price'].filter((f): f is 'name' | 'quantity' | 'price' => Boolean(f));
+  const join = (fields: string[]) => (fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}` : fields[0]!);
+  const amount = item.billAmountMinor === null ? '' : formatMoney(item.billAmountMinor, currency);
+  if (gone.length) return `We couldn’t read the ${join(gone)}.${amount ? ` The bill shows ${amount} for this line.` : ''} Please fill it in.`;
+  if (item.state !== 'check') return '';
+  if (item.billAmountMinor !== null && item.billAmountMinor !== item.totalMinor) return `The bill shows ${amount} for this line. Please check the quantity and price.`;
+  return `Please check the ${join(item.unclear.length ? item.unclear : ['price'])}.`;
+}

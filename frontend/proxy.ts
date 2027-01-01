@@ -20,6 +20,7 @@ const PROTECTED_PREFIXES = [
   '/knowledge',
   '/trash',
   '/activity',
+  '/calculations',
   '/profile',
   '/settings',
   '/manage-storage',

@@ -1,4 +1,4 @@
-import { Activity, BookOpenCheck, FileText, FolderClosed, Gamepad2, Globe, GraduationCap, HardDrive, Image as ImageIcon, LayoutDashboard, Library, Navigation, PanelsTopLeft, Puzzle, Settings, Shapes, Trash2, UserRound, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpenCheck, Calculator, FileText, FolderClosed, Gamepad2, Globe, GraduationCap, HardDrive, Image as ImageIcon, LayoutDashboard, Library, Navigation, PanelsTopLeft, Puzzle, Settings, Shapes, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 
 /** The icons named in the page registry (backend/src/content/userPages.ts), and the site parts' (sectionRules.ts). */
 export const PAGE_ICONS: Record<string, LucideIcon> = {
@@ -10,6 +10,7 @@ export const PAGE_ICONS: Record<string, LucideIcon> = {
   documents: FileText,
   trash: Trash2,
   activity: Activity,
+  calculations: Calculator,
   courses: BookOpenCheck,
   classes: GraduationCap,
   knowledge: Library,

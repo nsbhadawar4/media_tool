@@ -98,6 +98,7 @@ import {
   updateArticleSchema,
   updateCategorySchema,
 } from '../validators/knowledgeValidators';
+import { stats as calculationStats } from '../controllers/calculationController';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { getAdminAppearance, updateAppearance } from '../controllers/settingsController';
 import { updateAppearanceSchema } from '../validators/settingsValidators';
@@ -211,6 +212,8 @@ router.patch('/pages/:pageKey', validate({ params: pageKeyParamSchema, body: set
 
 router.get('/stats', validate({ query: adminStatsQuerySchema }), getAdminStats);
 router.get('/activity', validate({ query: listActivityQuerySchema }), listActivity);
+// Smart Calculation: counts only. There is deliberately no way to open a user's bills here.
+router.get('/calculations/stats', calculationStats);
 // Before /users/:id, so "stats" is never read as an id.
 router.get('/users/stats', getUserStats);
 router.get('/users', validate({ query: listUsersQuerySchema }), listUsers);

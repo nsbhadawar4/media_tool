@@ -3,6 +3,7 @@ import {
   Archive,
   BarChart3,
   BookOpenCheck,
+  Calculator,
   FileText,
   FolderClosed,
   Gamepad2,
@@ -77,6 +78,11 @@ export const USER_NAV_GROUPS: readonly NavGroup[] = [
     items: [{ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
   },
   STORAGE_GROUP,
+  {
+    // Bills read into item lists and totals. A feature of its own, for users aged 18 and over.
+    label: 'Smart Calculation',
+    items: [{ href: '/calculations', label: 'Smart Calculation', icon: Calculator }],
+  },
   {
     // Courses follow Manage Courses alone: never hidden by the Kid Games switch.
     label: 'Courses',

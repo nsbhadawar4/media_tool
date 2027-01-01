@@ -41,6 +41,8 @@ import contentRoutes from '../src/routes/contentRoutes';
 import progressRoutes from '../src/routes/progressRoutes';
 import settingsRoutes from '../src/routes/settingsRoutes';
 import pageRoutes from '../src/routes/pageRoutes';
+import enquiryRoutes from '../src/routes/enquiryRoutes';
+import calculationRoutes from '../src/routes/calculationRoutes';
 
 const PASSWORD = 'audit-password-123';
 
@@ -87,7 +89,9 @@ const MOUNTS: ReadonlyArray<[string, Router]> = [
   ['/content', contentRoutes],
   ['/progress', progressRoutes],
   ['/settings', settingsRoutes],
+  ['/enquiries', enquiryRoutes],
   ['/pages', pageRoutes],
+  ['/calculations', calculationRoutes],
 ];
 
 /** Reachable without a session, by design. Everything else must answer 401 when signed out. */
@@ -118,6 +122,8 @@ const PUBLIC_ENDPOINTS = new Set([
   'GET /api/content/classes/:id/subjects/:id/manual-courses/:id',
   // The site's theme rules (light / dark allowed, default): no private data.
   'GET /api/settings/appearance',
+  // The Contact page's form.
+  'POST /api/enquiries/',
 ]);
 
 interface Endpoint {

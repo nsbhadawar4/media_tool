@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { Express } from 'express';
 
@@ -27,6 +28,8 @@ import { User } from '../src/models/User';
 import { Folder } from '../src/models/Folder';
 import { Media } from '../src/models/Media';
 import { signSessionToken, signMediaToken } from '../src/services/tokenService';
+import { flushBackgroundTasks } from '../src/services/backgroundTasks';
+import { setBillReaders } from '../src/services/calculations/extract';
 import { handleWithExpress } from '../../frontend/lib/server/expressBridge';
 
 let mongo: MongoMemoryServer;
@@ -301,4 +304,20 @@ test('owner isolation still holds when the request arrives through the adapter',
 
   // 404 rather than 403: a 403 would confirm the id names something real.
   assert.equal(res.status, 404);
+});
+
+test('a private bill sent to Smart Calculation leaves no copy in the temp folder', async () => {
+  const bills = async () => (await fsp.readdir(env.tmpDir).catch(() => [] as string[])).filter((f) => f.startsWith('bill-'));
+  const before = await bills();
+  setBillReaders([]);
+  const body = new FormData();
+  body.append('bill', new Blob(['not really a photo']), 'bill.jpg');
+  const res = await authed('/api/calculations/scan', { method: 'POST', body });
+  assert.equal(res.status, 400, await res.text());
+  const photo = new FormData();
+  photo.append('bill', new Blob([await sharp({ create: { width: 40, height: 40, channels: 3, background: '#fff' } }).jpeg().toBuffer()]), 'bill.jpg');
+  const accepted = await authed('/api/calculations/scan', { method: 'POST', body: photo });
+  assert.equal(accepted.status, 201, await accepted.text());
+  await flushBackgroundTasks();
+  assert.deepEqual((await bills()).filter((f) => !before.includes(f)), []);
 });

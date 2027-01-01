@@ -151,3 +151,16 @@ export const translationRateLimiter = rateLimit({
     sendError(res, 429, 'Too many requests. Please try again in a few minutes.');
   },
 });
+
+/** Reading a bill costs an AI request, so it is limited per account (it runs after requireAuth). */
+export const billScanRateLimiter = rateLimit({
+  ...shared('bill-scan'),
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.id ?? 'unknown',
+  handler: (_req, res) => {
+    sendError(res, 429, 'You have scanned many bills in the last hour. Please try again later, or enter the items manually.');
+  },
+});

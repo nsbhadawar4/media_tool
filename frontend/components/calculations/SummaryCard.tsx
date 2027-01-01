@@ -1,0 +1,125 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { CheckCircle2, Save, TriangleAlert } from 'lucide-react';
+import { MAX_TOTAL_MINOR, parseMoney } from 'media-tool-backend/calculationMoney';
+import { Button } from '@/components/ui/Button';
+import { Input, Label } from '@/components/ui/Input';
+import { type Calculation, type DetailsInput } from '@/lib/api/calculations';
+import { formatMoney, moneyInput } from '@/lib/calculations/format';
+import { cn } from '@/utils/cn';
+
+interface Props {
+  calc: Calculation;
+  busy: boolean;
+  readOnly: boolean;
+  onDetails: (input: DetailsInput) => Promise<boolean>;
+  onSave: () => void;
+}
+
+/** The sum, how it compares with the bill's own total, and Save Calculation. */
+export function SummaryCard({ calc, busy, readOnly, onDetails, onSave }: Props) {
+  const { totals, currency } = calc;
+  if (!totals) return null;
+  const money = (minor: number) => formatMoney(minor, currency);
+  const extras = calc.discountMinor > 0 || calc.extraChargesMinor > 0 || calc.receiptTotalMinor !== null;
+
+  return (
+    <section aria-label="Total" className="rounded-2xl border border-border bg-surface p-5">
+      <h2 className="brand-title text-xl text-foreground">Total</h2>
+      <dl className="mt-4 space-y-2.5 text-[15px]">
+        <Line label="Items total" value={money(totals.subtotalMinor)} />
+        {calc.discountMinor > 0 && <Line label="Discount" value={`− ${money(calc.discountMinor)}`} />}
+        {calc.extraChargesMinor > 0 && <Line label="Extra charges" value={`+ ${money(calc.extraChargesMinor)}`} />}
+        <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+          <dt className="text-base font-semibold text-foreground">{totals.missing ? 'Total so far' : 'Final total'}</dt>
+          <dd className="min-w-0 break-all text-right text-3xl font-semibold tabular-nums text-foreground">{money(totals.grandTotalMinor)}</dd>
+        </div>
+      </dl>
+
+      <TotalNotice calc={calc} />
+
+      {!readOnly && (
+        <>
+          <details className="mt-4 rounded-xl border border-border" open={extras || undefined}>
+            <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2.5 text-[15px] font-medium text-foreground-soft">Discount, extra charges, bill total</summary>
+            <div className="space-y-3 border-t border-border p-4">
+              <MoneyField key={`d${calc.discountMinor}`} label="Discount" value={calc.discountMinor || null} onSave={(discount) => onDetails({ discount })} />
+              <MoneyField key={`e${calc.extraChargesMinor}`} label="Extra charges (tax, delivery…)" value={calc.extraChargesMinor || null} onSave={(extraCharges) => onDetails({ extraCharges })} />
+              <MoneyField key={`r${calc.receiptTotalMinor}`} label="Total written on the bill" value={calc.receiptTotalMinor} onSave={(value) => onDetails({ receiptTotal: value || null })} />
+            </div>
+          </details>
+          <Button className="mt-5 min-h-13 w-full max-lg:hidden" onClick={onSave} isLoading={busy} disabled={calc.status === 'completed'}>
+            {!busy && (calc.status === 'completed' ? <CheckCircle2 aria-hidden className="h-5 w-5" /> : <Save aria-hidden className="h-5 w-5" />)}
+            {calc.status === 'completed' ? 'Saved' : 'Save Calculation'}
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+const Line = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex items-baseline justify-between gap-3">
+    <dt className="text-muted">{label}</dt>
+    <dd className="tabular-nums text-foreground-soft">{value}</dd>
+  </div>
+);
+
+/** One message: what matters most about this total. */
+function TotalNotice({ calc }: { calc: Calculation }) {
+  const totals = calc.totals!;
+  const money = (minor: number) => formatMoney(minor, calc.currency);
+  const notice = (tone: 'good' | 'warn', title: string, text?: string) => (
+    <div role="status" className={cn('mt-4 flex items-start gap-2.5 rounded-xl px-4 py-3 text-[15px]', tone === 'good' ? 'bg-success/10' : 'bg-warning/10')}>
+      {tone === 'good' ? <CheckCircle2 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-success" /> : <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warning" />}
+      <div>
+        <p className="font-semibold text-foreground">{title}</p>
+        {text && <p className="mt-0.5 text-foreground-soft">{text}</p>}
+      </div>
+    </div>
+  );
+  if (totals.discountTooBig) return notice('warn', 'The discount is more than the total', 'Please check the discount.');
+  if (totals.missing) return notice('warn', totals.missing === 1 ? '1 item is not counted yet' : `${totals.missing} items are not counted yet`, 'Fill in what is missing to get the full total.');
+  if (totals.receipt === 'mismatch') {
+    return notice('warn', 'Total does not match', `The items add up to ${money(totals.grandTotalMinor)}, but the bill shows ${money(calc.receiptTotalMinor!)}. Please check the items or add missing charges.`);
+  }
+  if (totals.receipt === 'match' && calc.items.length) return notice('good', 'Total matches the bill');
+  return null;
+}
+
+/** An amount saved when the field is left (or Enter is pressed), if it changed and is valid. */
+function MoneyField({ label, value, onSave }: { label: string; value: number | null; onSave: (value: string) => Promise<boolean> }) {
+  const id = useId();
+  const saved = value === null ? '' : moneyInput(value);
+  const [text, setText] = useState(saved);
+  const [problem, setProblem] = useState(false);
+  const save = async () => {
+    const next = text.trim();
+    if (next === saved) return setProblem(false);
+    if (next !== '' && parseMoney(next, MAX_TOTAL_MINOR) === null) return setProblem(true);
+    setProblem(false);
+    if (!(await onSave(next))) setText(saved);
+  };
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        inputMode="decimal"
+        autoComplete="off"
+        maxLength={16}
+        placeholder="0"
+        value={text}
+        aria-invalid={problem || undefined}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => void save()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        className="h-12 text-base!"
+      />
+      {problem && <p className="mt-1.5 text-[13px] text-danger">Please enter a valid amount.</p>}
+    </div>
+  );
+}

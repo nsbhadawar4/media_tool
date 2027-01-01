@@ -15,6 +15,7 @@ import progressRoutes from './progressRoutes';
 import settingsRoutes from './settingsRoutes';
 import enquiryRoutes from './enquiryRoutes';
 import pageRoutes from './pageRoutes';
+import calculationRoutes from './calculationRoutes';
 
 const router = Router();
 
@@ -34,5 +35,6 @@ router.use('/progress', progressRoutes);
 router.use('/settings', settingsRoutes);
 router.use('/enquiries', enquiryRoutes);
 router.use('/pages', pageRoutes);
+router.use('/calculations', calculationRoutes);
 
 export default router;

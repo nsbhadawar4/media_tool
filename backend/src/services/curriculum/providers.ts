@@ -35,7 +35,19 @@ export class AiProviderError extends Error {
   }
 }
 
+/** A picture or PDF for the model to look at, along with the prompt. */
+export interface AiFile {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+  /** Its bytes in base64. */
+  data: string;
+}
+
 export interface AiRequest<T> {
+  files?: AiFile[];
+  /** The reply holds someone's private data: no part of it may be written to the log. */
+  isPrivate?: boolean;
+  /** Someone is waiting and the task needs no deep reasoning: ask the model to think less, where that can be set. */
+  quick?: boolean;
   system: string;
   prompt: string;
   schema: z.ZodType<T>;
@@ -123,8 +135,8 @@ function paced(inner: AiProvider, lane: string, gap: number): AiProvider {
   };
 }
 
-/** The configured provider, or null when none is ready. */
-export function createAiProvider(env: NodeJS.ProcessEnv = process.env): AiProvider | null {
+/** The configured provider, or null when none is ready. `queued: false`: don't wait behind other requests (someone is watching). */
+export function createAiProvider(env: NodeJS.ProcessEnv = process.env, { queued = true }: { queued?: boolean } = {}): AiProvider | null {
   const cfg = aiConfig(env);
   if (!cfg.ready) return null;
   const key = keyFor(cfg.provider!, env)!;
@@ -136,7 +148,7 @@ export function createAiProvider(env: NodeJS.ProcessEnv = process.env): AiProvid
       : cfg.provider === 'openai'
         ? new OpenAiProvider(key, cfg.model!, timeout, base)
         : new GeminiProvider(key, cfg.model!, timeout, base);
-  return paced(provider, `${cfg.provider}:${cfg.model}:${base ?? ''}`, intervalMs(env));
+  return queued ? paced(provider, `${cfg.provider}:${cfg.model}:${base ?? ''}`, intervalMs(env)) : provider;
 }
 
 const RATE_LIMITED = 'The AI provider is busy (rate limit reached). It will be retried in a moment.';
@@ -174,7 +186,21 @@ class AnthropicProvider implements AiProvider {
         model: this.model,
         max_tokens: req.maxTokens,
         system: req.system,
-        messages: [{ role: 'user', content: req.prompt }],
+        messages: [
+          {
+            role: 'user',
+            content: req.files?.length
+              ? [
+                  ...req.files.map((f) =>
+                    f.mimeType === 'application/pdf'
+                      ? { type: 'document' as const, source: { type: 'base64' as const, media_type: f.mimeType, data: f.data } }
+                      : { type: 'image' as const, source: { type: 'base64' as const, media_type: f.mimeType, data: f.data } },
+                  ),
+                  { type: 'text' as const, text: req.prompt },
+                ]
+              : req.prompt,
+          },
+        ],
         output_config: { format: zodOutputFormat(req.schema as z.ZodType) },
       });
     } catch (err) {
@@ -183,7 +209,7 @@ class AnthropicProvider implements AiProvider {
     if (response.stop_reason === 'refusal') throw new AiProviderError('refused', 'The AI provider declined to write this content. Try rewording the request.');
     if (response.stop_reason === 'max_tokens') throw new AiProviderError('truncated', 'The AI reply was cut off before it was complete. Try fewer lessons or questions.');
     const text = response.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
-    return parseJsonText(text);
+    return parseJsonText(text, req.isPrivate);
   }
 }
 
@@ -236,7 +262,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   })) as Record<string, unknown>;
 }
 
-function parseJsonText(text: string | undefined): unknown {
+function parseJsonText(text: string | undefined, isPrivate = false): unknown {
   if (!text) throw new AiProviderError('malformed', 'The AI reply was empty.');
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try {
@@ -256,7 +282,8 @@ function parseJsonText(text: string | undefined): unknown {
     const at = Number(/position (\d+)/.exec(why)?.[1] ?? -1);
     const around = at >= 0 ? trimmed.slice(Math.max(0, at - 80), at + 80) : trimmed.slice(-160);
     // Generated course text only (never request headers), so it is safe to log for diagnosis.
-    logger.warn(`course generator: unparseable AI reply (${trimmed.length} chars): ${why} — near: ${JSON.stringify(around)}`);
+    // The parser's own message quotes the text too, so a private reply logs neither.
+    logger.warn(isPrivate ? `unparseable AI reply (${trimmed.length} chars)` : `course generator: unparseable AI reply (${trimmed.length} chars): ${why} — near: ${JSON.stringify(around)}`);
     throw new AiProviderError('malformed', 'The AI reply was not valid JSON.');
   }
 }
@@ -280,7 +307,19 @@ class OpenAiProvider implements AiProvider {
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: req.system },
-          { role: 'user', content: `${req.prompt}\n\n${schemaHint(req)}` },
+          {
+            role: 'user',
+            content: req.files?.length
+              ? [
+                  ...req.files.map((f) =>
+                    f.mimeType === 'application/pdf'
+                      ? { type: 'file', file: { filename: 'document.pdf', file_data: `data:${f.mimeType};base64,${f.data}` } }
+                      : { type: 'image_url', image_url: { url: `data:${f.mimeType};base64,${f.data}` } },
+                  ),
+                  { type: 'text', text: `${req.prompt}\n\n${schemaHint(req)}` },
+                ]
+              : `${req.prompt}\n\n${schemaHint(req)}`,
+          },
         ],
       },
       this.timeout,
@@ -288,7 +327,7 @@ class OpenAiProvider implements AiProvider {
     const choice = (data.choices as Array<{ finish_reason?: string; message?: { content?: string; refusal?: string | null } }> | undefined)?.[0];
     if (choice?.message?.refusal) throw new AiProviderError('refused', 'The AI provider declined to write this content. Try rewording the request.');
     if (choice?.finish_reason === 'length') throw new AiProviderError('truncated', 'The AI reply was cut off before it was complete. Try fewer lessons or questions.');
-    return parseJsonText(choice?.message?.content);
+    return parseJsonText(choice?.message?.content, req.isPrivate);
   }
 }
 
@@ -307,11 +346,11 @@ class GeminiProvider implements AiProvider {
       { 'x-goog-api-key': this.key },
       {
         systemInstruction: { parts: [{ text: req.system }] },
-        contents: [{ role: 'user', parts: [{ text: `${req.prompt}
+        contents: [{ role: 'user', parts: [...(req.files ?? []).map((f) => ({ inlineData: { mimeType: f.mimeType, data: f.data } })), { text: `${req.prompt}
 
 ${schemaHint(req)}` }] }],
         // Thinking models count their reasoning against this limit: leave room for it and the answer.
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: Math.min(65536, req.maxTokens * 2) },
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: Math.min(65536, req.maxTokens * 2), ...(req.quick && /^gemini-([3-9]|\d\d)/.test(this.model) ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
       },
       this.timeout,
     );
@@ -325,6 +364,6 @@ ${schemaHint(req)}` }] }],
     }
     if (reason === 'MAX_TOKENS' || reason === 'CONTINUATION') throw new AiProviderError('truncated', 'The AI reply was cut off before it was complete. Try fewer lessons or questions per chapter.');
     // Only the answer, never the model's thought parts.
-    return parseJsonText(candidate.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join(''));
+    return parseJsonText(candidate.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join(''), req.isPrivate);
   }
 }
