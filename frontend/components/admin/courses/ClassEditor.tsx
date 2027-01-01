@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, Plus, RefreshCw, Wand2, X } from 'lucide-react';
+import { ArrowLeft, Plus, RefreshCw, Wand2, X } from 'lucide-react';
+import { FullPageSpinner } from '@/components/ui/Spinner';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { ADMIN_CLASSES_KEY, adminClassesApi, type AdminClass, type ClassInput } from '@/lib/api/adminClasses';
 import { adminContentApi } from '@/lib/api/adminContent';
@@ -408,10 +409,7 @@ export function ClassEditorPage({ level }: { level?: number }) {
   const cls = level ? list.data?.find((c) => c.classLevel === level) : undefined;
   if (list.isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-muted">
-        <Loader2 aria-hidden className="h-6 w-6 animate-spin" />
-        <span className="sr-only">Loading…</span>
-      </div>
+      <FullPageSpinner />
     );
   }
   if (list.isError) {

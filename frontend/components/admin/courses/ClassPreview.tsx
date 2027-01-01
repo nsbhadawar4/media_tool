@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink, Loader2, PencilLine, RefreshCw, Send, Wand2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, PencilLine, RefreshCw, Send, Wand2 } from 'lucide-react';
+import { FullPageSpinner } from '@/components/ui/Spinner';
 import { CONTENT_CATALOG_KEY } from '@/lib/content/useContentCatalog';
 import { useToast } from '@/lib/toast/ToastContext';
 import { ADMIN_CLASSES_KEY, adminClassesApi } from '@/lib/api/adminClasses';
@@ -37,10 +38,7 @@ export function ClassPreview({ level }: { level: number }) {
 
   if (list.isLoading || curriculum.isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-muted">
-        <Loader2 aria-hidden className="h-6 w-6 animate-spin" />
-        <span className="sr-only">Loading…</span>
-      </div>
+      <FullPageSpinner />
     );
   }
   if (list.isError || curriculum.isError || !cls) {

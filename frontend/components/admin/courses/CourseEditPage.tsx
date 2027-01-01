@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Eye, EyeOff, ExternalLink, Loader2, RefreshCw, Save, Send, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Eye, EyeOff, ExternalLink, RefreshCw, Save, Send, Sparkles } from 'lucide-react';
+import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ADMIN_CLASSES_KEY } from '@/lib/api/adminClasses';
 import { COURSE_KEY, courseAdminApi, type AdminCourse, type CourseBrief, type CourseOutline } from '@/lib/api/courses';
 import { CONTENT_CATALOG_KEY } from '@/lib/content/useContentCatalog';
@@ -133,10 +134,7 @@ export function CourseEditPage({ level, subject }: { level: number; subject: str
 
   if (query.isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-muted" role="status">
-        <Loader2 aria-hidden className="h-6 w-6 animate-spin" />
-        <span className="sr-only">Loading the course…</span>
-      </div>
+      <FullPageSpinner label="Loading the course…" />
     );
   }
   if (query.isError || !query.data || !draft) {

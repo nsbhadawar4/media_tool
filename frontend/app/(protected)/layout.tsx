@@ -73,7 +73,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   if (isLoading || !user || needsOnboarding || adminOnUserDashboard || !pages.settled || pageHidden) {
     if (kidSubject) return <KidGameLoader variant={kidSubject} layout="boot" />;
-    return gameSlug && isGameLoaderVariant(gameSlug) ? <GameLoading variant={gameSlug} layout="boot" /> : <FullPageSpinner />;
+    return gameSlug && isGameLoaderVariant(gameSlug) ? <GameLoading variant={gameSlug} layout="boot" /> : <FullPageSpinner screen />;
   }
 
   // Inside the gate, not outside it: the queue and its progress panel belong to a signed-in

@@ -42,7 +42,7 @@ export default function AdminAreaLayout({ children }: { children: React.ReactNod
   }
 
   if (isLoading || !user || !isAdmin) {
-    return <FullPageSpinner />;
+    return <FullPageSpinner screen />;
   }
 
   return <AdminShell variant="admin">{children}</AdminShell>;

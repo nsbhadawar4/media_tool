@@ -1,7 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { Spinner } from '@/components/ui/Spinner';
 import { adminContentApi, type AdminContentItem } from '@/lib/api/adminContent';
 import { useToast } from '@/lib/toast/ToastContext';
 import { Toggle } from '@/components/ui/Toggle';
@@ -42,7 +43,7 @@ export function ClassSubjectMatrix() {
   if (tax.isLoading || allLinks.isLoading) {
     return (
       <div className="flex items-center gap-2 px-5 py-6 text-sm text-muted" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Spinner />
         Loading classes and subjects…
       </div>
     );

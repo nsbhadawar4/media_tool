@@ -44,7 +44,7 @@ export default function OnboardingPage() {
   }, [isLoading, destination, router]);
 
   if (isLoading) return <OnboardingSkeleton />;
-  if (destination) return <FullPageSpinner />;
+  if (destination) return <FullPageSpinner screen />;
 
   const askAge = Boolean(user!.ageRequired) && !pendingPlan;
   const firstName = user!.name.trim().split(/\s+/)[0];
