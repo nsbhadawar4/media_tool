@@ -5,6 +5,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 import { logActivity } from '../services/activityService';
 import { serializeFolder } from '../utils/serializeFolder';
+import { folderCovers } from '../services/folderCovers';
 import * as folderService from '../services/folderService';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
@@ -42,16 +43,18 @@ export const listFolders = asyncHandler(async (req: Request, res: Response) => {
   let breadcrumbs: Array<{ id: string; name: string }> = [];
   let parent: IFolder | null = null;
   if (parentFolder) {
-    const parentDoc = await Folder.findOne({ _id: parentFolder, ownerId });
+    const parentDoc = await Folder.findOne({ _id: parentFolder, ownerId }).populate('coverImage');
     if (parentDoc) {
       parent = parentDoc;
       breadcrumbs = [...(await folderService.getBreadcrumbs(parentDoc)), { id: parentDoc._id.toString(), name: parentDoc.name }];
     }
   }
 
+  const covers = await folderCovers(ownerId, parent ? [...folders, parent] : folders);
+  const serialize = (f: IFolder) => serializeFolder(f, ownerId, covers.get(f._id.toString()));
   sendSuccess(res, {
-    folders: folders.map((f) => serializeFolder(f, req.user!.id)),
-    parent: parent ? serializeFolder(parent as IFolder, req.user!.id) : null,
+    folders: folders.map(serialize),
+    parent: parent ? serialize(parent) : null,
     breadcrumbs,
   });
 });
@@ -70,9 +73,11 @@ export const getFolder = asyncHandler(async (req: Request, res: Response) => {
     folderService.getBreadcrumbs(folder),
   ]);
 
+  const covers = await folderCovers(ownerId, [folder, ...subfolders]);
+  const serialize = (f: IFolder) => serializeFolder(f, ownerId, covers.get(f._id.toString()));
   sendSuccess(res, {
-    folder: serializeFolder(folder, req.user!.id),
-    subfolders: subfolders.map((f) => serializeFolder(f, req.user!.id)),
+    folder: serialize(folder),
+    subfolders: subfolders.map(serialize),
     breadcrumbs,
   });
 });

@@ -111,7 +111,6 @@ export function SignupForm() {
 
   return (
     <AuthCard
-      width="md"
       title="Create your account"
       subtitle="Your own private space for photos, videos and documents."
       footer={

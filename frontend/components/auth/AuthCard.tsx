@@ -3,6 +3,9 @@ import { Logo } from '@/components/brand/Logo';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/utils/cn';
 
+/** The one width of every authentication form, and of the notices above it. */
+export const AUTH_WIDTH = 'max-w-[500px]';
+
 /**
  * The card every sign-in, sign-up and recovery screen sits in: brand mark, an optional step
  * indicator, the heading, then the screen's own content. One component so the screens can't
@@ -12,7 +15,6 @@ export function AuthCard({
   title,
   subtitle,
   step,
-  width = 'sm',
   footer,
   children,
 }: {
@@ -20,7 +22,6 @@ export function AuthCard({
   subtitle?: ReactNode;
   /** For multi-step flows: shown above the heading. */
   step?: { current: number; total: number; label: string };
-  width?: 'sm' | 'md';
   /** The muted line under the card's content, e.g. "Already have an account? Sign in". */
   footer?: ReactNode;
   children: ReactNode;
@@ -29,16 +30,16 @@ export function AuthCard({
     <Card
       className={cn(
         'auth-card gradient-border surface-glass anim-rise-scale w-full !bg-surface-elevated/70 p-5 shadow-pop sm:p-8',
-        width === 'md' ? 'max-w-md' : 'max-w-sm',
+        AUTH_WIDTH,
       )}
     >
-      <header className="flex flex-col items-center text-center">
+      <header className="@container flex flex-col items-center text-center">
         <Logo className="anim-logo logo-glow h-12 w-12 sm:h-14 sm:w-14" />
         {step && <StepIndicator {...step} />}
-        <h1 className={cn('brand-title text-balance text-xl text-foreground sm:text-[22px]', step ? 'mt-3' : 'mt-4')}>
+        <h1 className={cn('brand-title whitespace-nowrap text-foreground', step ? 'mt-3' : 'mt-4')}>
           {title}
         </h1>
-        {subtitle && <p className="mt-1.5 text-pretty text-sm leading-relaxed text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 text-balance text-sm leading-relaxed text-muted">{subtitle}</p>}
       </header>
 
       {children}

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { LoginForm } from '@/components/auth/LoginForm';
+import { AUTH_WIDTH } from '@/components/auth/AuthCard';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { SignupSuccessNotice } from '@/components/auth/SignupSuccessNotice';
 import { PasswordResetSuccessNotice } from '@/components/auth/PasswordResetSuccessNotice';
@@ -27,7 +28,7 @@ export default function LoginPage() {
       image="/images/hero/library.jpg"
       points={['Photos, videos and documents in one place', 'Classes and kid games that remember progress', 'Private by default, yours alone']}
     >
-      <div className="w-full max-w-sm">
+      <div className={`w-full ${AUTH_WIDTH}`}>
         <Suspense fallback={null}>
           <SignupSuccessNotice />
         </Suspense>

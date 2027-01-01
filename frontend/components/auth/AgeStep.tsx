@@ -35,7 +35,7 @@ export function AgeStep() {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="anim-rise mx-auto mt-8 flex w-full max-w-sm flex-col gap-4 rounded-3xl border border-border bg-surface p-6 text-left sm:p-7">
+    <form onSubmit={onSubmit} noValidate className="anim-rise mx-auto mt-8 flex w-full max-w-[500px] flex-col gap-4 rounded-3xl border border-border bg-surface p-6 text-left sm:p-7">
       <AgeField
         id="account-age"
         value={value}

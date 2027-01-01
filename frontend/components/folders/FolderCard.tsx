@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { FolderInput, FolderOpen, PencilLine, Trash2, Upload } from 'lucide-react';
@@ -42,7 +42,12 @@ export function folderMenuItems(folder: Folder, open: () => void, { onRename, on
 
 export function FolderCard({ folder, index = 0, square = false, ...actions }: FolderCardProps) {
   const router = useNavigationRouter();
-  const cover = typeof folder.coverImage === 'object' ? folder.coverImage : null;
+  const photo = typeof folder.coverImage === 'object' ? folder.coverImage : null;
+  // The small preview, then the photo itself; if neither loads, the plain folder rather than an empty tile.
+  const [failed, setFailed] = useState<{ id?: string; times: number }>({ times: 0 });
+  const sources = photo ? [photo.thumbnailUrl, photo.viewUrl].filter((url): url is string => Boolean(url)) : [];
+  const attempt = failed.id === photo?.id ? failed.times : 0;
+  const cover = sources[attempt];
   const href = `/folders/${folder._id}`;
   const itemLabel = `${folder.itemCount} ${folder.itemCount === 1 ? 'item' : 'items'}`;
 
@@ -68,8 +73,10 @@ export function FolderCard({ folder, index = 0, square = false, ...actions }: Fo
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={cover.thumbnailUrl ?? cover.viewUrl}
+            key={attempt}
+            src={cover}
             alt=""
+            onError={() => setFailed({ id: photo?.id, times: attempt + 1 })}
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.08]"

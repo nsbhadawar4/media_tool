@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { AdminLoginForm } from '@/components/auth/AdminLoginForm';
+import { AUTH_WIDTH } from '@/components/auth/AuthCard';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { PasswordResetSuccessNotice } from '@/components/auth/PasswordResetSuccessNotice';
 import { SessionExpiredNotice } from '@/components/auth/SessionExpiredNotice';
@@ -30,7 +31,7 @@ export default function AdminLoginPage() {
       image="/images/hero/study.jpg"
       points={['Users, plans and account activity', 'Classes, courses and learning content', 'Reviews, appearance and site settings']}
     >
-      <div className="w-full max-w-sm">
+      <div className={`w-full ${AUTH_WIDTH}`}>
         <Suspense fallback={null}>
           <PasswordResetSuccessNotice />
         </Suspense>

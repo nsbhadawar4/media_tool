@@ -3,20 +3,12 @@ import type { IMedia } from '../models/Media';
 import { serializeMedia } from './mediaUrls';
 
 /**
- * Folder.coverImage is populated with the raw Media document, which has no viewUrl/downloadUrl
- * (those are minted on demand by serializeMedia, not stored). This rebuilds the folder as a
- * plain object with a properly serialized cover so <img src={folder.coverImage.viewUrl}> works.
+ * A folder as the app reads it. `cover` is the photo its card shows (services/folderCovers), sent with
+ * its signed links (viewUrl, thumbnailUrl), which are minted per response and never stored.
  */
-export function serializeFolder(folder: IFolder, adminId: string) {
-  const plain = folder.toObject({ virtuals: false }) as Record<string, unknown> & {
-    coverImage?: IMedia | null;
-  };
-
-  const cover = plain.coverImage;
-  const isPopulatedMedia = Boolean(cover && typeof cover === 'object' && 'mimeType' in cover);
-
+export function serializeFolder(folder: IFolder, adminId: string, cover: IMedia | undefined) {
   return {
-    ...plain,
-    coverImage: isPopulatedMedia ? serializeMedia(cover as IMedia, adminId) : null,
+    ...(folder.toObject({ virtuals: false }) as Record<string, unknown>),
+    coverImage: cover ? serializeMedia(cover, adminId) : null,
   };
 }

@@ -3195,7 +3195,7 @@ html:has(.mk-root) {
 }
 /* The card's mark sits quietly: no glow, it is already on the panel. */
 :root .mk-home .auth-card .logo-glow { filter: none; }
-:root .mk-home .auth-card .brand-title { font-size: clamp(1.4rem, 1.1rem + 1vw, 1.75rem); line-height: 1.15; }
+:root .mk-home .auth-card .brand-title { font-size: min(1.75rem, 6.4cqi); line-height: 1.15; } /* always one line: shrinks with the card (its header is the container) */
 
 /* ---------------------------------------------------------------------------
    No hover flicker, anywhere. A card or button that lifts itself on hover moves

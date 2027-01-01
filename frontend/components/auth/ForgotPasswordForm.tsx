@@ -64,7 +64,7 @@ export function ForgotPasswordForm({
     <AuthCard
       step={{ current: 1, total: 3, label: 'Your email' }}
       title={account ? 'Reset your password' : 'Forgot your password?'}
-      subtitle={account ? 'We’ll send a 4-digit code to the email of the account you’re signed in to.' : 'Enter the email you signed up with and we’ll send you a 4-digit code.'}
+      subtitle={account ? 'We’ll send a 4‑digit code to the email of the account you’re signed in to.' : 'Enter the email you signed up with and we’ll send you a 4‑digit code.'}
       footer={
         <Link href={account ? homePathForRole(account.role) : '/login'} className={`${authLinkClass} inline-flex items-center gap-1.5`}>
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
