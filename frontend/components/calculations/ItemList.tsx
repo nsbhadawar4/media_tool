@@ -20,7 +20,7 @@ const STATE = {
 } as const;
 
 /** How sure an item is, at a glance: light green, yellow or red behind the whole row. */
-const TINT = { ok: 'bg-emerald-400/10', check: 'bg-amber-400/15', missing: 'bg-danger/10' } as const;
+const TINT = { ok: 'bg-green-600/7', check: 'bg-amber-400/12', missing: 'bg-danger/7' } as const;
 
 /** Same columns for the heading row and every item; on a phone each item is a card instead. */
 const COLUMNS = 'md:grid md:grid-cols-[minmax(0,1fr)_6rem_7rem_7.5rem_6rem] md:items-center md:gap-3';
