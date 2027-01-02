@@ -33,6 +33,7 @@ export interface CatalogSeedEntry {
   subject?: string;
   isVisible?: boolean;
   showOnLanding?: boolean;
+  isEnabled?: false;
   difficulty?: 'easy' | 'medium' | 'hard';
   gameType?: string;
 }

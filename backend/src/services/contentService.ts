@@ -73,7 +73,7 @@ export async function seedCatalog(): Promise<{ inserted: number; updated: number
       order: entry.order,
       classLevel: entry.classLevel ?? null,
       subject: entry.subject ?? null,
-      isEnabled: true,
+      isEnabled: entry.isEnabled ?? true,
       isVisible: entry.isVisible ?? true,
       showOnLanding: entry.showOnLanding ?? true,
       featured: false,
@@ -98,7 +98,7 @@ export async function seedCatalog(): Promise<{ inserted: number; updated: number
   const result = await ContentItem.bulkWrite(ops, { ordered: false });
   if (result.upsertedCount) logger.info(`content catalog: seeded ${result.upsertedCount} entries`);
   if (result.modifiedCount) logger.info(`content catalog: updated code-owned fields on ${result.modifiedCount} entries`);
-  const migrated = (await migrateSurfaceFields()) + (await renameSignupButton());
+  const migrated = (await migrateSurfaceFields()) + (await renameSignupButton()) + (await syncDashboardDefaults());
   return { inserted: result.upsertedCount, updated: result.modifiedCount + migrated };
 }
 
@@ -109,6 +109,26 @@ async function renameSignupButton(): Promise<number> {
     { $set: { title: 'Sign Up' } },
     { timestamps: false },
   );
+  return result.modifiedCount;
+}
+
+/**
+ * Dashboard blocks no administrator has ever changed follow the code's defaults (on or off, and the
+ * description), also in existing databases. Any change in the admin panel sets updatedBy, and the
+ * block is theirs from then on.
+ */
+async function syncDashboardDefaults(): Promise<number> {
+  const result = await ContentItem.bulkWrite(
+    CATALOG_SEED.filter((e) => e.type === 'dashboard_widget').map((e) => ({
+      updateOne: {
+        filter: { type: e.type, key: e.key, updatedBy: null },
+        update: { $set: { isEnabled: e.isEnabled ?? true, description: e.description } },
+        timestamps: false,
+      },
+    })),
+    { ordered: false },
+  );
+  if (result.modifiedCount) logger.info(`content catalog: applied the dashboard defaults to ${result.modifiedCount} blocks`);
   return result.modifiedCount;
 }
 

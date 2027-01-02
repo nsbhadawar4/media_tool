@@ -5,20 +5,17 @@ import { AdminOnlyNotice } from '@/components/auth/AdminOnlyNotice';
 import { MediaThumbnail } from '@/components/media/MediaThumbnail';
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpenCheck, FileText, FolderClosed, FolderPlus, Gamepad2, GraduationCap, HardDrive, Library, Image as ImageIcon, Layers, Trash2, type LucideIcon, Upload, Video } from 'lucide-react';
+import { Activity, ArrowRight, BookOpenCheck, FileText, FolderClosed, Gamepad2, GraduationCap, HardDrive, Library, Image as ImageIcon, Layers, Trash2, type LucideIcon, Upload } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState, InlineErrorState } from '@/components/ui/ErrorState';
-import { Button } from '@/components/ui/Button';
 import { StatCard, StatCardSkeleton } from '@/components/admin/StatCard';
 import { ActivityIcon } from '@/components/admin/ActivityIcon';
-import { UploadButton } from '@/components/media/UploadButton';
 import { MediaViewerModals } from '@/components/modals/MediaViewerModals';
 import { FolderGrid, FolderGridSkeleton } from '@/components/folders/FolderGrid';
 import { FolderCrudModals } from '@/components/folders/FolderCrudModals';
 import { FadeUp } from '@/components/ui/motion';
 import { KidGamesDashboardCard } from '@/components/kid-games/KidGamesDashboardCard';
-import { CalculationsDashboardCard } from '@/components/calculations/CalculationsDashboardCard';
 import { GamesDashboardCard } from '@/components/games/GamesDashboardCard';
 import { LearnClassPicker } from '@/components/courses/LearnClassPicker';
 import { LearningOverview } from '@/components/kid-games/progress/LearningOverview';
@@ -41,17 +38,15 @@ import { formatPrice, planInfo } from '@/lib/billing/plans';
 const RECENT_FOLDER_COUNT = 6;
 /** Recent files shown as named tiles; the API returns up to 12, newest first. */
 const RECENT_FILE_COUNT = 8;
+/** The latest activity only; the rest is on its own page. */
+const RECENT_ACTIVITY_COUNT = 5;
 
 interface QuickAction {
   label: string;
   hint: string;
   icon: LucideIcon;
   color: string;
-  /** A destination, or an action run on click. */
-  href?: string;
-  /** The page an action without a destination belongs to. */
-  page?: string;
-  onClick?: () => void;
+  href: string;
 }
 
 /**
@@ -62,21 +57,26 @@ interface QuickAction {
 export default function DashboardPage() {
   const { user } = useAuth();
   const crud = useFolderCrud(null);
-  const { addFiles, requestUpload } = useUploads();
+  const { requestUpload } = useUploads();
   // Blocks and shortcuts of a page that is closed to this account (hidden in Admin → Manage Pages, or
   // not for their age) go with it, and nothing is asked of the server for them.
   const { isOpen } = usePageAccess();
   const storageOpen = isOpen('/manage-storage');
 
+  const catalog = useContentCatalog();
+  // The enabled blocks, in the administrator's order. A block that is off asks the server for nothing.
+  const widgets = catalog.dashboardWidgets.filter((key) => !WIDGET_PAGE[key] || isOpen(WIDGET_PAGE[key]));
+  const shows = (...keys: string[]) => keys.some((key) => widgets.includes(key));
+
   const statsQuery = useQuery({
     queryKey: ['dashboard', 'stats'],
     queryFn: () => dashboardApi.stats(),
-    enabled: storageOpen,
+    enabled: storageOpen && shows('stats', 'storage'),
   });
   const recentQuery = useQuery({
     queryKey: ['dashboard', 'recent'],
     queryFn: () => dashboardApi.recent(),
-    enabled: storageOpen || isOpen('/activity'),
+    enabled: shows('recent-files', 'recent-activity'),
   });
   // There is no "recent folders" endpoint, and adding one is not what this change is for.
   // The existing list endpoint sorted newest-first answers it for top-level folders, which
@@ -84,33 +84,28 @@ export default function DashboardPage() {
   const recentFoldersQuery = useQuery({
     queryKey: ['folders', 'root', '', 'newest'],
     queryFn: () => foldersApi.list({ parentFolder: null, sort: 'newest' }),
-    enabled: storageOpen,
+    enabled: storageOpen && shows('recent-folders'),
   });
 
   const stats = statsQuery.data;
   const recentUploads = recentQuery.data?.data.recentUploads ?? [];
   const recentFiles = recentUploads.slice(0, RECENT_FILE_COUNT);
-  const recentActivity = recentQuery.data?.data.recentActivity ?? [];
+  const recentActivity = (recentQuery.data?.data.recentActivity ?? []).slice(0, RECENT_ACTIVITY_COUNT);
   const recentFolders = (recentFoldersQuery.data?.data.folders ?? []).slice(0, RECENT_FOLDER_COUNT);
   const viewer = useMediaViewer(recentFiles);
   const firstName = user?.name.trim().split(/\s+/)[0];
   // Games and Kid Games come and go with their feature (Admin → Manage Games).
-  const catalog = useContentCatalog();
-  // The dashboard's blocks, in the administrator's order (enabled ones only).
-  const widgets = catalog.dashboardWidgets.filter((key) => !WIDGET_PAGE[key] || isOpen(WIDGET_PAGE[key]));
   const showGames = catalog.arcadeGames.length > 0;
 
   const allQuickActions: QuickAction[] = [
     { label: 'Browse media', hint: 'Photos & videos', icon: ImageIcon, color: '#6BB3E2', href: '/media' },
-    { label: 'Upload files', hint: 'Add to your library', icon: Upload, color: 'var(--accent)', page: '/manage-storage', onClick: () => requestUpload(null) },
-    { label: 'Create folder', hint: 'Organise your files', icon: FolderPlus, color: 'var(--accent-2)', page: '/folders', onClick: () => crud.setIsCreateOpen(true) },
     { label: 'Browse documents', hint: 'PDF, Word, Excel', icon: FileText, color: '#266569', href: '/documents' },
     { label: 'Courses', hint: 'Classes, subjects & chapters', icon: BookOpenCheck, color: '#266569', href: '/courses' },
     ...(catalog.isSectionOn('games') ? [{ label: 'Play games', hint: 'Ludo, Snake & more', icon: Gamepad2, color: '#F59E0B', href: '/games' }] : []),
     ...(catalog.isSectionOn('kid-games') ? [{ label: 'Kid Games', hint: 'Learn with Classes 1–5', icon: GraduationCap, color: '#F59E0B', href: '/kid-games' }] : []),
     { label: 'Knowledge Hub', hint: 'Articles to explore', icon: Library, color: '#6BB3E2', href: '/knowledge' },
   ];
-  const quickActions = allQuickActions.filter((a) => isOpen(a.href ?? a.page ?? '/dashboard'));
+  const quickActions = allQuickActions.filter((a) => isOpen(a.href));
 
   /**
    * Every block of the dashboard, by its widget key (Admin → Manage Pages → Dashboard). Only the enabled
@@ -120,7 +115,7 @@ export default function DashboardPage() {
   const blocks: Record<string, ReactNode> = {
     welcome: (
       <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-8">
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative">
           <div className="min-w-0">
             <p className="mb-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-accent-2"><span aria-hidden className="h-0.5 w-8 shrink-0 rounded-full bg-[#F59E0B]" />{storageOpen ? 'My library' : 'My learning'}</p>
             <h1 className="brand-title text-3xl leading-tight text-foreground sm:text-[40px]">
@@ -132,14 +127,6 @@ export default function DashboardPage() {
                 : 'Your classes, subjects, courses and games — pick up where you left off.'}
             </p>
           </div>
-          {storageOpen && <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => crud.setIsCreateOpen(true)}>
-              <FolderPlus className="h-4 w-4" />
-              <span className="hidden sm:inline">Create folder</span>
-              <span className="sm:hidden">Folder</span>
-            </Button>
-            <UploadButton onFilesSelected={(files) => addFiles(files, null)} label="Upload files" />
-          </div>}
         </div>
       </section>
     ),
@@ -150,14 +137,14 @@ export default function DashboardPage() {
         ) : (
           <div
             className={cn(
-              'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6',
+              'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4',
               // Only once the real figures arrive: fading the skeleton in as well would
               // just delay the thing being waited for.
               !statsQuery.isLoading && stats && 'app-content-enter',
             )}
           >
             {statsQuery.isLoading || !stats ? (
-              Array.from({ length: 6 }).map((_, index) => <StatCardSkeleton key={index} />)
+              Array.from({ length: 4 }).map((_, index) => <StatCardSkeleton key={index} />)
             ) : (
               <>
                 <StatCard
@@ -167,18 +154,9 @@ export default function DashboardPage() {
                   value={(stats.data.totalImages + stats.data.totalVideos + stats.data.totalDocuments).toLocaleString()}
                   hint="Across your library"
                 />
-                <StatCard index={1} icon={ImageIcon} label="Images" value={stats.data.totalImages.toLocaleString()} hint="Photos & graphics" color="#6BB3E2" />
-                <StatCard index={2} icon={Video} label="Videos" value={stats.data.totalVideos.toLocaleString()} hint="Clips & recordings" color="#F59E0B" />
-                <StatCard index={3} icon={FileText} label="Documents" value={stats.data.totalDocuments.toLocaleString()} hint="PDF, Word, Excel, text" color="#266569" />
-                <StatCard index={4} icon={FolderClosed} label="Folders" value={stats.data.totalFolders.toLocaleString()} hint="Top-level & nested" color="var(--accent-2)" />
-                <StatCard
-                  index={5}
-                  icon={HardDrive}
-                  label="Storage used"
-                  value={formatBytes(stats.data.storageUsedBytes)}
-                  hint={stats.data.trashItems > 0 ? `${stats.data.trashItems} in trash` : 'Trash is empty'}
-                  color="var(--accent)"
-                />
+                <StatCard index={1} icon={FolderClosed} label="Folders" value={stats.data.totalFolders.toLocaleString()} hint="Top-level & nested" color="var(--accent-2)" />
+                <StatCard index={2} icon={HardDrive} label="Storage used" value={formatBytes(stats.data.storageUsedBytes)} hint="By all your files" color="#266569" />
+                <StatCard index={3} icon={Trash2} label="In trash" value={stats.data.trashItems.toLocaleString()} hint={stats.data.trashItems > 0 ? 'Can be restored' : 'Trash is empty'} color="#F59E0B" />
               </>
             )}
           </div>
@@ -222,12 +200,6 @@ export default function DashboardPage() {
               icon={Upload}
               title="No files yet"
               description="Upload photos, videos or documents and your newest ones will appear here."
-              action={
-                <Button onClick={() => requestUpload(null)}>
-                  <Upload className="h-4 w-4" />
-                  Upload files
-                </Button>
-              }
             />
           ) : (
             <ul className="app-content-enter grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -282,12 +254,12 @@ export default function DashboardPage() {
           </PageLink>
         </CardHeader>
         {/* padded={false} rather than a p-0 override — see CardBody for why. */}
-        <CardBody padded={false} className="max-h-[28rem] min-h-0 flex-1 overflow-y-auto">
+        <CardBody padded={false} className="flex-1">
           {recentQuery.isError ? (
             <InlineErrorState error={recentQuery.error} onRetry={() => recentQuery.refetch()} subject="activity" />
           ) : recentQuery.isLoading ? (
             <div className="space-y-3 p-5">
-              {Array.from({ length: 5 }).map((_, index) => (
+              {Array.from({ length: RECENT_ACTIVITY_COUNT }).map((_, index) => (
                 <div key={index} className="flex items-start gap-3">
                   <div className="h-7 w-7 shrink-0 animate-pulse rounded-lg bg-surface-hover" />
                   <div className="min-w-0 flex-1 space-y-1.5">
@@ -325,11 +297,13 @@ export default function DashboardPage() {
         documents={stats.data.totalDocuments}
         trashItems={stats.data.trashItems}
       />
+    ) : statsQuery.isLoading ? (
+      <div aria-hidden className="h-64 animate-pulse rounded-2xl border border-border bg-surface-hover" />
     ) : null,
     // The games an administrator lists for the app (dashboard visibility), featured first.
     games: showGames ? <GamesDashboardCard games={catalog.arcadeGames} featured={catalog.isArcadeFeatured} /> : null,
     'kid-games': <KidGamesDashboardCard />,
-    // Classes, courses, games completed and this week, with the progress charts — real data only.
+    // Courses, games completed and this week in one row — real data only.
     learning: <LearningOverview />,
     // Class first, then only that class's subjects — with this user's progress in each class.
     classes: (
@@ -362,31 +336,22 @@ export default function DashboardPage() {
             onDelete={crud.setFolderToDelete}
             onUpload={(folder) => requestUpload(folder._id)}
             emptyMessage="Create your first folder to organize your photos, videos and documents."
-            emptyAction={
-              <Button onClick={() => crud.setIsCreateOpen(true)}>
-                <FolderPlus className="h-4 w-4" />
-                Create folder
-              </Button>
-            }
           />
         )}
       </section>
     ),
   };
 
-  // Recent files and recent activity share a row when they sit next to each other.
+  // Recent activity shares a row with Storage or Recent files when they sit next to each other.
+  const isWide = (key: string) => key === 'storage' || key === 'recent-files';
   const rows: string[][] = [];
   for (const key of widgets) {
     if (!(key in blocks) || blocks[key] === null) continue;
     const last = rows[rows.length - 1];
-    const pair = last?.length === 1 && ((last[0] === 'recent-files' && key === 'recent-activity') || (last[0] === 'recent-activity' && key === 'recent-files'));
-    if (pair) last.push(key);
+    const pair = last?.length === 1 && ((isWide(last[0]) && key === 'recent-activity') || (last[0] === 'recent-activity' && isWide(key)));
+    // The wider block is always on the left.
+    if (pair) rows[rows.length - 1] = isWide(key) ? [key, last[0]] : [last[0], key];
     else rows.push([key]);
-  }
-  // Smart Calculation follows its page alone (Admin → Manage Pages, and the viewer's age): right below the welcome.
-  if (isOpen('/calculations')) {
-    blocks.calculations = <CalculationsDashboardCard />;
-    rows.splice(rows[0]?.[0] === 'welcome' ? 1 : 0, 0, ['calculations']);
   }
 
   return (
@@ -412,8 +377,7 @@ export default function DashboardPage() {
       {rows.map((row, index) =>
         row.length === 2 ? (
           <FadeUp key={row.join('+')} index={index} className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-3">
-            {/* Files take two columns wherever they sit in the pair. */}
-            {row.map((key) => (key === 'recent-files' ? <div key={key} className="min-w-0 xl:col-span-2 xl:[&>*]:h-full">{blocks[key]}</div> : <div key={key} className="min-w-0 xl:[&>*]:h-full">{blocks[key]}</div>))}
+            {row.map((key) => (isWide(key) ? <div key={key} className="min-w-0 xl:col-span-2 xl:[&>*]:h-full">{blocks[key]}</div> : <div key={key} className="min-w-0 xl:[&>*]:h-full">{blocks[key]}</div>))}
           </FadeUp>
         ) : (
           <FadeUp key={row[0]} index={index}>
@@ -430,7 +394,7 @@ export default function DashboardPage() {
   );
 }
 
-/** One quick action: a coloured tile that is a link or a button, depending on what it does. */
+/** One quick action: a coloured tile that links to a page. */
 function QuickActionTile({ action }: { action: QuickAction }) {
   const Icon = action.icon;
   const style = { '--tile': action.color } as CSSProperties;
@@ -463,14 +427,10 @@ function QuickActionTile({ action }: { action: QuickAction }) {
     </>
   );
 
-  return action.href ? (
+  return (
     <Link href={action.href} style={style} className={className}>
       {content}
     </Link>
-  ) : (
-    <button type="button" onClick={action.onClick} style={style} className={className}>
-      {content}
-    </button>
   );
 }
 
@@ -505,7 +465,7 @@ function StorageOverview({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <HardDrive className="h-4 w-4" />
           </span>
-          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Storage overview</h2>
+          <h2 className="brand-title text-base font-semibold tracking-tight text-foreground">Storage by file type</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* Trash's way in now that it has left the sidebar. */}

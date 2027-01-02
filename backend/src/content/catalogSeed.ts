@@ -14,6 +14,7 @@ export interface CatalogSeedEntry {
   subject?: string;
   isVisible?: boolean;
   showOnLanding?: boolean;
+  isEnabled?: false;
   difficulty?: 'easy' | 'medium' | 'hard';
   gameType?: string;
 }
@@ -2033,42 +2034,44 @@ export const CATALOG_SEED: readonly CatalogSeedEntry[] = [
     "type": "dashboard_widget",
     "key": "welcome",
     "title": "Welcome",
-    "description": "Greeting with the upload and new-folder buttons.",
+    "description": "Greeting with the user’s name.",
     "order": 1
   },
   {
     "type": "dashboard_widget",
     "key": "learning",
     "title": "Learning overview",
-    "description": "Classes, courses, games completed, this week, and the progress charts (needs Kid Games on).",
+    "description": "Courses, games completed and this week, in one row (needs Kid Games on).",
     "order": 1.5
   },
   {
     "type": "dashboard_widget",
     "key": "stats",
     "title": "Statistics",
-    "description": "Totals for files, photos, videos and documents.",
+    "description": "Files, folders, storage used and trash.",
     "order": 2
   },
   {
     "type": "dashboard_widget",
     "key": "quick-actions",
     "title": "Quick actions",
-    "description": "Shortcuts: browse, upload, create a folder, games.",
-    "order": 3
+    "description": "Shortcuts: media, documents, courses, games.",
+    "order": 3,
+    "isEnabled": false
   },
   {
     "type": "dashboard_widget",
     "key": "recent-files",
     "title": "Recent files",
     "description": "The latest uploads, with previews.",
-    "order": 4
+    "order": 4,
+    "isEnabled": false
   },
   {
     "type": "dashboard_widget",
     "key": "recent-activity",
     "title": "Recent activity",
-    "description": "What happened in the library lately.",
+    "description": "The latest five things that happened in the library.",
     "order": 5
   },
   {
@@ -2083,28 +2086,32 @@ export const CATALOG_SEED: readonly CatalogSeedEntry[] = [
     "key": "games",
     "title": "Games",
     "description": "Tiles for every listed game (needs the Games feature on).",
-    "order": 7
+    "order": 7,
+    "isEnabled": false
   },
   {
     "type": "dashboard_widget",
     "key": "kid-games",
     "title": "Kid Games",
     "description": "Class progress and Continue Learning (needs the Kid Games feature on).",
-    "order": 8
+    "order": 8,
+    "isEnabled": false
   },
   {
     "type": "dashboard_widget",
     "key": "classes",
     "title": "My Classes",
     "description": "The visible classes from Manage Courses (with game progress while Kid Games is on).",
-    "order": 9
+    "order": 9,
+    "isEnabled": false
   },
   {
     "type": "dashboard_widget",
     "key": "recent-folders",
     "title": "Recent folders",
     "description": "The newest top-level folders.",
-    "order": 10
+    "order": 10,
+    "isEnabled": false
   },
   {
     "type": "nav_item",

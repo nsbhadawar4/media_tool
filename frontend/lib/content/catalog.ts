@@ -139,7 +139,7 @@ function codeDefaults(): ResolvedCatalog {
     isArcadeFeatured: () => false,
     landingKidGames: listedGames,
     featuredKidGames: [],
-    dashboardWidgets: DASHBOARD_WIDGETS.map((w) => w.key),
+    dashboardWidgets: DASHBOARD_WIDGETS.filter((w) => w.isEnabled !== false).map((w) => w.key),
     isArcadePlayable: (slug) => GAMES.some((g) => g.slug === slug),
     applyArcade: (game) => game,
     isSectionOn: (key) => isSectionOn(null, key),
@@ -238,7 +238,7 @@ export function resolveCatalog(catalog: PublicCatalog | null | undefined): Resol
   const FEATURE_OF: Record<string, string> = { games: 'games', 'kid-games': 'kid-games', learning: 'kid-games' };
   const featureOn = (key: string) => (FEATURE_OF[key] ? isSectionOn(catalog, FEATURE_OF[key]) : true);
   const dashboardWidgets = (
-    widgetEntries?.length ? [...widgetEntries].filter((w) => w.isEnabled).sort((a, b) => a.order - b.order).map((w) => w.key) : DASHBOARD_WIDGETS.map((w) => w.key)
+    widgetEntries?.length ? [...widgetEntries].filter((w) => w.isEnabled).sort((a, b) => a.order - b.order).map((w) => w.key) : DASHBOARD_WIDGETS.filter((w) => w.isEnabled !== false).map((w) => w.key)
   ).filter(featureOn);
   const applyArcade = (game: GameMeta): GameMeta => {
     const entry = arcade.get(game.slug);

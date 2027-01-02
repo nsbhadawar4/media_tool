@@ -19,7 +19,7 @@ export function LoginPortalSwitch({ current }: { current: 'user' | 'admin' }) {
     <nav aria-label="Sign in as" className="relative grid grid-cols-2 rounded-xl border border-border bg-surface/70 p-1">
       <span
         aria-hidden
-        className="absolute bottom-1 top-1 rounded-lg bg-surface-elevated shadow-card ring-1 ring-border transition-transform duration-300 ease-[var(--ease-out)]"
+        className="absolute bottom-1 top-1 rounded-lg bg-linear-to-b from-[#8cc6ec] to-[#6bb3e2] transition-transform duration-300 ease-[var(--ease-out)]"
         style={{ left: 4, width: 'calc((100% - 8px) / 2)', transform: `translateX(${activeIndex * 100}%)` }}
       />
       {PORTALS.map(({ value, label, href, icon: Icon }) => {
@@ -32,10 +32,10 @@ export function LoginPortalSwitch({ current }: { current: 'user' | 'admin' }) {
             aria-current={selected ? 'page' : undefined}
             className={cn(
               'relative z-10 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-              selected ? 'pointer-events-none text-foreground' : 'text-muted hover:text-foreground-soft',
+              selected ? 'pointer-events-none text-white [text-shadow:0_1px_2px_rgba(11,38,56,0.35)]' : 'text-muted hover:text-foreground-soft',
             )}
           >
-            <Icon className={cn('h-4 w-4 transition-colors', selected && 'text-accent')} aria-hidden />
+            <Icon className="h-4 w-4" aria-hidden />
             {label}
           </Link>
         );

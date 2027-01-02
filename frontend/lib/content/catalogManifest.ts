@@ -22,6 +22,8 @@ export interface ManifestEntry {
   isVisible?: boolean;
   /** Seeded with the home page opt-in off (Games and Kid Games sections). */
   showOnLanding?: boolean;
+  /** Dashboard blocks: seeded switched off. */
+  isEnabled?: false;
   /** Kid Games: fixed by the game's content in code. */
   difficulty?: 'easy' | 'medium' | 'hard';
   gameType?: string;
@@ -76,19 +78,20 @@ export const SITE_SECTIONS: ReadonlyArray<SectionSeed> = [
  * in the administrator's order (Admin → Manage Pages → Dashboard); each key is a component in
  * app/(protected)/dashboard/page.tsx.
  */
-export const DASHBOARD_WIDGETS: ReadonlyArray<{ key: string; title: string; description: string; order?: number }> = [
-  { key: 'welcome', title: 'Welcome', description: 'Greeting with the upload and new-folder buttons.' },
+// isEnabled: false — available, but off until an administrator switches it on: the dashboard stays a short summary.
+export const DASHBOARD_WIDGETS: ReadonlyArray<{ key: string; title: string; description: string; order?: number; isEnabled?: false }> = [
+  { key: 'welcome', title: 'Welcome', description: 'Greeting with the user’s name.' },
   // Right under the welcome (1.5: between Welcome and Statistics, also in existing databases).
-  { key: 'learning', title: 'Learning overview', description: 'Classes, courses, games completed, this week, and the progress charts (needs Kid Games on).', order: 1.5 },
-  { key: 'stats', title: 'Statistics', description: 'Totals for files, photos, videos and documents.' },
-  { key: 'quick-actions', title: 'Quick actions', description: 'Shortcuts: browse, upload, create a folder, games.' },
-  { key: 'recent-files', title: 'Recent files', description: 'The latest uploads, with previews.' },
-  { key: 'recent-activity', title: 'Recent activity', description: 'What happened in the library lately.' },
+  { key: 'learning', title: 'Learning overview', description: 'Courses, games completed and this week, in one row (needs Kid Games on).', order: 1.5 },
+  { key: 'stats', title: 'Statistics', description: 'Files, folders, storage used and trash.' },
+  { key: 'quick-actions', title: 'Quick actions', description: 'Shortcuts: media, documents, courses, games.', isEnabled: false },
+  { key: 'recent-files', title: 'Recent files', description: 'The latest uploads, with previews.', isEnabled: false },
+  { key: 'recent-activity', title: 'Recent activity', description: 'The latest five things that happened in the library.' },
   { key: 'storage', title: 'Storage', description: 'Space used, by kind of file.' },
-  { key: 'games', title: 'Games', description: 'Tiles for every listed game (needs the Games feature on).' },
-  { key: 'kid-games', title: 'Kid Games', description: 'Class progress and Continue Learning (needs the Kid Games feature on).' },
-  { key: 'classes', title: 'My Classes', description: 'The visible classes from Manage Courses (with game progress while Kid Games is on).' },
-  { key: 'recent-folders', title: 'Recent folders', description: 'The newest top-level folders.' },
+  { key: 'games', title: 'Games', description: 'Tiles for every listed game (needs the Games feature on).', isEnabled: false },
+  { key: 'kid-games', title: 'Kid Games', description: 'Class progress and Continue Learning (needs the Kid Games feature on).', isEnabled: false },
+  { key: 'classes', title: 'My Classes', description: 'The visible classes from Manage Courses (with game progress while Kid Games is on).', isEnabled: false },
+  { key: 'recent-folders', title: 'Recent folders', description: 'The newest top-level folders.', isEnabled: false },
 ];
 
 /**
@@ -164,7 +167,7 @@ export function buildCatalogSeed(): ManifestEntry[] {
   }));
   // Positions count the original nine; a block added later carries its own (fractional) place.
   let n = 0;
-  const widgets = DASHBOARD_WIDGETS.map((w): ManifestEntry => ({ type: 'dashboard_widget', key: w.key, title: w.title, description: w.description, order: w.order ?? ++n }));
+  const widgets = DASHBOARD_WIDGETS.map((w): ManifestEntry => ({ type: 'dashboard_widget', key: w.key, title: w.title, description: w.description, order: w.order ?? ++n, ...(w.isEnabled === false ? { isEnabled: false as const } : {}) }));
   const nav = NAV_ITEMS.map((n, i): ManifestEntry => ({ type: 'nav_item', key: n.key, title: n.title, description: n.description, order: i + 1 }));
   return [...sections, ...classes, ...subjects, ...classSubjects, ...kidGames, ...games, ...widgets, ...nav];
 }

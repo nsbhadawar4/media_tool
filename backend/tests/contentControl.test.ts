@@ -87,7 +87,7 @@ test('new endpoints and fields are admin-only: 401 signed out, 403 for a normal 
   assert.equal(after.featured, false);
 });
 
-test('defaults keep today’s behaviour: features off the landing page, every game ready for it, blocks and links on', async () => {
+test('defaults keep today’s behaviour: features off the landing page, every game ready for it, a short dashboard', async () => {
   const c = await catalog();
   assert.equal(c.sections.find((s) => s.key === 'games')!.showOnLanding, false);
   assert.equal(c.sections.find((s) => s.key === 'kid-games')!.showOnLanding, false);
@@ -98,7 +98,7 @@ test('defaults keep today’s behaviour: features off the landing page, every ga
     c.dashboardWidgets.map((w) => w.key),
     ['welcome', 'learning', 'stats', 'quick-actions', 'recent-files', 'recent-activity', 'storage', 'games', 'kid-games', 'classes', 'recent-folders'],
   );
-  assert.ok(c.dashboardWidgets.every((w) => w.isEnabled));
+  assert.deepEqual(c.dashboardWidgets.filter((w) => w.isEnabled).map((w) => w.key), ['welcome', 'learning', 'stats', 'recent-activity', 'storage']);
   assert.deepEqual(c.navItems.map((n) => n.key), ['home', 'features', 'games', 'kid-games', 'faq', 'pricing', 'login', 'get-started']);
 });
 
@@ -114,6 +114,18 @@ test('migration: entries stored before the surface fields existed get them, once
   const again = await seedCatalog();
   assert.equal(again.inserted, 0);
   assert.equal(again.updated, 0, 'nothing left to backfill');
+});
+
+test('migration: untouched dashboard blocks take the new defaults once; one an administrator switched on stays on', async () => {
+  const files = await item('dashboard_widget', 'recent-files');
+  await ContentItem.collection.updateMany({ type: 'dashboard_widget' }, { $set: { isEnabled: true, updatedBy: null } });
+  await seedCatalog();
+  assert.equal((await item('dashboard_widget', 'recent-files')).isEnabled, false);
+  assert.equal((await item('dashboard_widget', 'stats')).isEnabled, true);
+  assert.equal((await patch(files._id, { isEnabled: true })).status, 200);
+  assert.equal((await seedCatalog()).updated, 0);
+  assert.equal((await item('dashboard_widget', 'recent-files')).isEnabled, true);
+  await patch(files._id, { isEnabled: false });
 });
 
 test('landing and dashboard are separate switches for the Games feature and for each game', async () => {
@@ -162,11 +174,11 @@ test('surface fields only where they mean something; code-defined lists can only
 
 test('dashboard blocks: switched off they leave the catalog’s ON list; reordered with the position in the audit', async () => {
   const folders = await item('dashboard_widget', 'recent-folders');
+  assert.equal((await patch(folders._id, { isEnabled: true })).status, 200);
   assert.equal((await patch(folders._id, { isEnabled: false })).status, 200);
   assert.match((await lastAudit('content_disabled')).message, /Turned off dashboard block “Recent folders”/);
   let c = await catalog();
   assert.equal(c.dashboardWidgets.find((w) => w.key === 'recent-folders')!.isEnabled, false);
-  await patch(folders._id, { isEnabled: true });
 
   const games = await item('dashboard_widget', 'games');
   const res = await call('POST', `/api/admin/content/items/${games._id}/move`, { direction: 'up' }, admin);
