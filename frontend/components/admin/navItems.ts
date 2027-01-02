@@ -3,7 +3,6 @@ import {
   Archive,
   BarChart3,
   BookOpenCheck,
-  Calculator,
   FileText,
   FolderClosed,
   Gamepad2,
@@ -14,13 +13,16 @@ import {
   FilePlus2,
   LayoutDashboard,
   Library,
+  ListChecks,
   type LucideIcon,
   NotebookPen,
   PanelsTopLeft,
   Puzzle,
+  ReceiptText,
   Settings,
   Star,
   Trash2,
+  Upload,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -81,7 +83,12 @@ export const USER_NAV_GROUPS: readonly NavGroup[] = [
   {
     // Bills read into item lists and totals. A feature of its own, for users aged 18 and over.
     label: 'Smart Calculation',
-    items: [{ href: '/calculations', label: 'Smart Calculation', icon: Calculator }],
+    items: [
+      { href: '/calculations', label: 'Upload Bill', icon: Upload, exact: true },
+      { href: '/calculations/bills', label: 'Uploaded Bills', icon: ReceiptText },
+      { href: '/calculations/saved', label: 'Saved Lists', icon: ListChecks },
+      { href: '/calculations/trash', label: 'Deleted Bills', icon: Trash2 },
+    ],
   },
   {
     // Courses follow Manage Courses alone: never hidden by the Kid Games switch.

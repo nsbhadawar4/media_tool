@@ -1,9 +1,7 @@
-'use client';
+import { redirect } from 'next/navigation';
+import { billPath } from '@/lib/calculations/paths';
 
-import { useParams } from 'next/navigation';
-import { CalculationWorkspace } from '@/components/calculations/CalculationWorkspace';
-
-export default function CalculationPage() {
-  const { id } = useParams<{ id: string }>();
-  return <CalculationWorkspace key={id} id={id} />;
+/** A bill's address before Uploaded Bills had its own page: links saved then still work. */
+export default async function OldBillPage({ params }: { params: Promise<{ id: string }> }) {
+  redirect(billPath((await params).id));
 }

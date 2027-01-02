@@ -13,6 +13,7 @@ import { getStorageProvider, getStorageProviderFor, storageFailure, type Storage
 import type { AiFile } from '../curriculum/providers';
 import { BillReadError, READING_VERSION, readBill, type ReadBill } from './extract';
 import { MAX_ITEMS, MAX_PRICE_MINOR, parseMoney, parseQuantity, quantityText, unitPriceFromAmount } from './money';
+import { periodStart, type ListPeriod } from './period';
 
 /**
  * Smart Calculation's rules. Every function takes the owner from the session and looks documents up by
@@ -23,7 +24,7 @@ const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
 /** A reading that hasn't finished by now never will (its process was stopped). */
 const STALE_AFTER_MS = 2 * 60_000;
 
-const notFound = () => AppError.notFound('We couldn’t find this calculation.');
+const notFound = () => AppError.notFound('We couldn’t find this bill.');
 const invalid = (message: string, code: string) => AppError.badRequest(message, undefined, code);
 
 // --------------------------------------------------------------------------------- what a browser gets
@@ -48,6 +49,12 @@ export function serializeItem(item: ICalculationItem) {
     deletedAt: item.deletedAt,
   };
 }
+
+/**
+ * Before edits were recorded, the last change of any kind is the closest there is. For a deleted bill
+ * that would be its deletion, which is no edit.
+ */
+const lastEdited = (calc: Pick<ICalculation, 'editedAt' | 'trashedAt' | 'updatedAt'>): Date | null => (calc.editedAt !== undefined ? calc.editedAt : calc.trashedAt ? null : calc.updatedAt);
 
 const isProcessing = (calc: Pick<ICalculation, 'status'>) => calc.status === 'processing';
 
@@ -77,10 +84,12 @@ export function serializeCalculation(calc: ICalculation) {
   };
 }
 
-export function serializeSummary(calc: Pick<ICalculation, '_id' | 'title' | 'status' | 'currency' | 'itemCount' | 'grandTotalMinor' | 'file' | 'trashedAt' | 'createdAt' | 'updatedAt'>) {
+export function serializeSummary(calc: Pick<ICalculation, '_id' | 'title' | 'buyerName' | 'sellerName' | 'status' | 'currency' | 'itemCount' | 'grandTotalMinor' | 'file' | 'trashedAt' | 'editedAt' | 'createdAt' | 'updatedAt'>) {
   return {
     id: calc._id.toString(),
     title: calc.title,
+    buyerName: calc.buyerName,
+    sellerName: calc.sellerName,
     status: calc.status,
     currency: calc.currency,
     itemCount: calc.itemCount,
@@ -92,6 +101,7 @@ export function serializeSummary(calc: Pick<ICalculation, '_id' | 'title' | 'sta
     },
     trashedAt: calc.trashedAt,
     createdAt: calc.createdAt,
+    editedAt: lastEdited(calc),
     updatedAt: calc.updatedAt,
   };
 }
@@ -108,6 +118,8 @@ async function find(ownerId: string, id: string): Promise<ICalculation> {
 async function change(ownerId: string, id: string, apply: (calc: ICalculation) => void): Promise<ICalculation> {
   for (let attempt = 1; ; attempt++) {
     const calc = await find(ownerId, id);
+    // Settled before this change moves updatedAt, so that deleting or archiving never looks like an edit.
+    calc.editedAt = lastEdited(calc);
     apply(calc);
     try {
       return await calc.save();
@@ -127,9 +139,16 @@ function edit(ownerId: string, id: string, apply: (calc: ICalculation) => void):
   });
 }
 
+/** The same, for a change to its contents by the user: this is what "Last edited" tells. */
+const editContent = (ownerId: string, id: string, apply: (calc: ICalculation) => void): Promise<ICalculation> =>
+  edit(ownerId, id, (calc) => {
+    apply(calc);
+    calc.editedAt = new Date();
+  });
+
 function assertEditable(calc: ICalculation): void {
-  if (calc.trashedAt) throw AppError.conflict('This calculation is in Trash. Restore it first.');
-  if (calc.status === 'archived') throw AppError.conflict('This calculation is archived. Move it out of the archive first.');
+  if (calc.trashedAt) throw AppError.conflict('This bill is deleted. Bring it back first.');
+  if (calc.status === 'archived') throw AppError.conflict('This bill is in the archive. Move it out of the archive first.');
   if (isProcessing(calc)) throw AppError.conflict('Please wait, your bill is still being read.');
 }
 
@@ -155,18 +174,26 @@ const validTimeZone = (tz: string | undefined) => {
   }
 };
 
-/** "Calculation - 01 Jan 2027", in the user's own day. */
+/** "Bill - 01 Jan 2027", in the user's own day. */
 function defaultTitle(tz: string | undefined, now = new Date()): string {
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: validTimeZone(tz), ...options }).format(now);
-  return `Calculation - ${part({ day: '2-digit' })} ${part({ month: 'short' })} ${part({ year: 'numeric' })}`;
+  return `Bill - ${part({ day: '2-digit' })} ${part({ month: 'short' })} ${part({ year: 'numeric' })}`;
 }
 
-export function createCalculation(ownerId: string, input: { title?: string; tz?: string }): Promise<ICalculation> {
-  return Calculation.create({ ownerId, title: input.title || defaultTitle(input.tz) });
+/** The seller on this user's newest bill that has one: a shopkeeper types the shop's name once. */
+async function lastSeller(ownerId: string): Promise<string> {
+  const last = await Calculation.findOne({ ownerId, trashedAt: null, sellerName: { $nin: ['', null] } }, { sellerName: 1 }).sort({ createdAt: -1, _id: -1 }).lean();
+  return last?.sellerName ?? '';
+}
+
+export async function createCalculation(ownerId: string, input: { title?: string; tz?: string }): Promise<ICalculation> {
+  return Calculation.create({ ownerId, sellerName: await lastSeller(ownerId), title: input.title || defaultTitle(input.tz), editedAt: null });
 }
 
 export interface DetailsInput {
   title?: string;
+  buyerName?: string;
+  sellerName?: string;
   currency?: Currency;
   discount?: string;
   extraCharges?: string;
@@ -179,9 +206,17 @@ const money = (value: string) => {
   return minor;
 };
 
+const buyerMissing = () => invalid('Please enter the buyer’s name.', 'BUYER_REQUIRED');
+
 export function updateDetails(ownerId: string, id: string, input: DetailsInput): Promise<ICalculation> {
-  return edit(ownerId, id, (calc) => {
+  return editContent(ownerId, id, (calc) => {
     if (input.title !== undefined) calc.title = input.title;
+    if (input.buyerName !== undefined) {
+      // A saved list keeps having one.
+      if (!input.buyerName && calc.buyerName && calc.status === 'completed') throw buyerMissing();
+      calc.buyerName = input.buyerName;
+    }
+    if (input.sellerName !== undefined) calc.sellerName = input.sellerName;
     if (input.currency !== undefined) calc.currency = input.currency;
     if (input.discount !== undefined) calc.discountMinor = money(input.discount);
     if (input.extraCharges !== undefined) calc.extraChargesMinor = money(input.extraCharges);
@@ -226,6 +261,9 @@ function applyItem(item: ICalculationItem, input: ItemInput): void {
   item.checked = item.name !== '' && itemTotal(item) !== null;
 }
 
+/** With the deleted ones, which are kept until the user deletes them for good. */
+const MAX_STORED_ITEMS = MAX_ITEMS * 5;
+
 const findItem = (calc: ICalculation, itemId: string, deleted: boolean) => {
   const item = calc.items.id(itemId);
   if (!item || Boolean(item.deletedAt) !== deleted) throw AppError.notFound('We couldn’t find this item.');
@@ -233,34 +271,34 @@ const findItem = (calc: ICalculation, itemId: string, deleted: boolean) => {
 };
 
 export function addItem(ownerId: string, id: string, input: Required<Pick<ItemInput, 'name' | 'quantity' | 'price'>> & ItemInput): Promise<ICalculation> {
-  return edit(ownerId, id, (calc) => {
-    if (calc.items.length >= MAX_ITEMS) throw invalid(`A calculation can have up to ${MAX_ITEMS} items.`, 'TOO_MANY_ITEMS');
+  return editContent(ownerId, id, (calc) => {
+    if (liveItems(calc).length >= MAX_ITEMS || calc.items.length >= MAX_STORED_ITEMS) throw invalid(`A bill can have up to ${MAX_ITEMS} items.`, 'TOO_MANY_ITEMS');
     calc.items.push({ source: 'manual' } as ICalculationItem);
     applyItem(calc.items[calc.items.length - 1]!, input);
   });
 }
 
-export const updateItem = (ownerId: string, id: string, itemId: string, input: ItemInput) => edit(ownerId, id, (calc) => applyItem(findItem(calc, itemId, false), input));
+export const updateItem = (ownerId: string, id: string, itemId: string, input: ItemInput) => editContent(ownerId, id, (calc) => applyItem(findItem(calc, itemId, false), input));
 
 export const deleteItem = (ownerId: string, id: string, itemId: string) =>
-  edit(ownerId, id, (calc) => {
+  editContent(ownerId, id, (calc) => {
     findItem(calc, itemId, false).deletedAt = new Date();
   });
 
 export const restoreItem = (ownerId: string, id: string, itemId: string) =>
-  edit(ownerId, id, (calc) => {
+  editContent(ownerId, id, (calc) => {
     findItem(calc, itemId, true).deletedAt = null;
   });
 
 /** Only from Deleted Items, so nothing goes for good in one step. */
 export const deleteItemForever = (ownerId: string, id: string, itemId: string) =>
-  edit(ownerId, id, (calc) => {
+  editContent(ownerId, id, (calc) => {
     calc.items.pull(findItem(calc, itemId, true)._id);
   });
 
 // --------------------------------------------------------------------------------- saving and keeping
 
-/** "Save Calculation": nothing may be missing; what is only uncertain needs the user's explicit yes. */
+/** "Save List": nothing may be missing, the buyer's name included; what is only uncertain needs the user's explicit yes. */
 export function completeCalculation(ownerId: string, id: string, confirmed: boolean): Promise<ICalculation> {
   return edit(ownerId, id, (calc) => {
     const items = liveItems(calc);
@@ -269,6 +307,7 @@ export function completeCalculation(ownerId: string, id: string, confirmed: bool
     if (missing) throw invalid(`${missing === 1 ? '1 item has' : `${missing} items have`} something missing. Please fill it in, or delete the item.`, 'ITEMS_MISSING');
     const { discountTooBig, grandTotalMinor } = calculationTotals(calc);
     if (discountTooBig) throw invalid('The discount can’t be more than the total.', 'DISCOUNT_TOO_BIG');
+    if (!calc.buyerName) throw buyerMissing();
     const unsure = items.some((i) => itemState(i) === 'check') || (calc.receiptTotalMinor !== null && calc.receiptTotalMinor !== grandTotalMinor);
     if (unsure && !confirmed) throw new AppError('Some items still need a look, or the total doesn’t match the bill.', 409, undefined, 'NEEDS_CONFIRMATION');
     calc.status = 'completed';
@@ -286,7 +325,7 @@ export const archiveCalculation = (ownerId: string, id: string) =>
 
 export const unarchiveCalculation = (ownerId: string, id: string) =>
   change(ownerId, id, (calc) => {
-    if (calc.status !== 'archived' || calc.trashedAt) throw AppError.conflict('This calculation is not in the archive.');
+    if (calc.status !== 'archived' || calc.trashedAt) throw AppError.conflict('This bill is not in the archive.');
     calc.status = calc.archivedFrom ?? 'draft';
     calc.archivedFrom = null;
   });
@@ -304,7 +343,7 @@ export const restoreCalculation = (ownerId: string, id: string) =>
 /** Only from Trash. The bill's photo goes first: a record without it can be deleted again, a lost photo can't. */
 export async function deleteCalculationForever(ownerId: string, id: string): Promise<void> {
   const calc = await find(ownerId, id);
-  if (!calc.trashedAt) throw AppError.conflict('Move this calculation to Trash first.');
+  if (!calc.trashedAt) throw AppError.conflict('Move this bill to Deleted Bills first.');
   if (calc.file) await removeFile(calc.file);
   await Calculation.deleteOne({ _id: calc._id, ownerId, trashedAt: { $ne: null } });
 }
@@ -317,6 +356,9 @@ export async function duplicateCalculation(ownerId: string, id: string): Promise
   return Calculation.create({
     ownerId,
     title: `${calc.title.slice(0, 93)} (copy)`,
+    buyerName: calc.buyerName,
+    sellerName: calc.sellerName,
+    editedAt: null,
     currency: calc.currency,
     items,
     discountMinor: calc.discountMinor,
@@ -328,6 +370,7 @@ export async function duplicateCalculation(ownerId: string, id: string): Promise
 
 export interface ListInput {
   view: 'all' | 'draft' | 'completed' | 'archived' | 'trash';
+  period: ListPeriod;
   search?: string;
   tz?: string;
   page: number;
@@ -358,10 +401,13 @@ export async function listCalculations(ownerId: string, input: ListInput) {
   else if (input.view === 'draft') filter.status = { $in: unfinished };
   else if (input.view !== 'trash') filter.status = input.view;
 
+  const since = periodStart(input.period, validTimeZone(input.tz));
+  if (since) filter.createdAt = { $gte: since };
+
   const text = input.search?.trim();
   if (text) {
     const words = { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
-    const either: QueryFilter<ICalculation>[] = [{ title: words }, { items: { $elemMatch: { name: words, deletedAt: null } } }];
+    const either: QueryFilter<ICalculation>[] = [{ title: words }, { buyerName: words }, { sellerName: words }, { items: { $elemMatch: { name: words, deletedAt: null } } }];
     const date = searchedDate(text);
     if (date) {
       const part = (op: string, value: number) => ({ $eq: [{ [op]: { date: '$createdAt', timezone: validTimeZone(input.tz) } }, value] });
@@ -371,7 +417,7 @@ export async function listCalculations(ownerId: string, input: ListInput) {
   }
 
   const [rows, total] = await Promise.all([
-    Calculation.find(filter, { items: 0 }).sort({ updatedAt: -1, _id: -1 }).skip((input.page - 1) * input.limit).limit(input.limit),
+    Calculation.find(filter, { items: 0 }).sort(input.view === 'trash' ? { trashedAt: -1, _id: -1 } : { createdAt: -1, _id: -1 }).skip((input.page - 1) * input.limit).limit(input.limit),
     Calculation.countDocuments(filter),
   ]);
   return { rows: rows.map(serializeSummary), total };
@@ -450,7 +496,7 @@ async function removeFile(file: StoredFile): Promise<void> {
 export async function openFile(ownerId: string, id: string) {
   const calc = await find(ownerId, id);
   const provider = calc.file && providerOf(calc.file);
-  if (!calc.file || !provider) throw AppError.notFound('This calculation has no photo.');
+  if (!calc.file || !provider) throw AppError.notFound('This bill has no photo.');
   const result = await provider.getObjectStream(calc.file.storageKey).catch(() => {
     throw AppError.notFound('The photo of this bill is no longer available.');
   });
@@ -488,7 +534,7 @@ export async function scanBill(ownerId: string, upload: Express.Multer.File, inp
         Object.assign(c, { file, processing, status: 'processing' });
       });
     } else {
-      calc = await Calculation.create({ ownerId, title: input.title || defaultTitle(input.tz), file, processing, status: 'processing' });
+      calc = await Calculation.create({ ownerId, sellerName: await lastSeller(ownerId), title: input.title || defaultTitle(input.tz), editedAt: null, file, processing, status: 'processing' });
     }
   } catch (err) {
     await removeFile(file).catch(() => undefined);
@@ -549,14 +595,10 @@ function finishWithError(calc: ICalculation, error: BillReadError['code']): void
 }
 
 function applyReading(calc: ICalculation, bill: ReadBill, nameIt: boolean): void {
-  // A new photo replaces what the last one gave. What the user typed stays, and what they had corrected
-  // waits in Deleted Items; the rest would only pile up there as copies.
-  for (const item of [...calc.items]) {
-    if (item.source !== 'scan') continue;
-    if (item.checked) item.deletedAt ??= new Date();
-    else calc.items.pull(item._id);
-  }
-  const room = Math.max(0, MAX_ITEMS - liveItems(calc).length);
+  // A new photo replaces what the last one gave. What the user typed stays, and every item read before
+  // waits in Deleted Items: only the user deletes anything for good.
+  for (const item of calc.items) if (item.source === 'scan') item.deletedAt ??= new Date();
+  const room = Math.max(0, Math.min(MAX_ITEMS - liveItems(calc).length, MAX_STORED_ITEMS - calc.items.length));
   for (const item of bill.items.slice(0, room)) calc.items.push({ ...item, source: 'scan' } as ICalculationItem);
   if (nameIt && bill.title) calc.title = bill.title;
   if (bill.currency) calc.currency = bill.currency;

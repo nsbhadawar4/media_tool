@@ -32,7 +32,7 @@ test('setup comes first for an account with no age, new or old', () => {
 
 test('menu: a minor sees education only, an adult everything but Courses and Classes', () => {
   assert.deepEqual(labels(minorAccess.hidden), [['Library', ['Dashboard']], ['Courses', ['Courses']], ['Games', ['Games']], ['Learning', ['Classes', 'Kid Games']], ['Account', ['Profile', 'Settings']]]);
-  assert.deepEqual(labels(adultAccess.hidden), [['Library', ['Dashboard']], ['Storage', ['Storage', 'Folders', 'Media', 'Documents']], ['Smart Calculation', ['Smart Calculation']], ['Games', ['Games']], ['Knowledge Hub', ['Knowledge Hub']], ['Learning', ['Kid Games']], ['Account', ['Profile', 'Settings']]]);
+  assert.deepEqual(labels(adultAccess.hidden), [['Library', ['Dashboard']], ['Storage', ['Storage', 'Folders', 'Media', 'Documents']], ['Smart Calculation', ['Upload Bill', 'Uploaded Bills', 'Saved Lists', 'Deleted Bills']], ['Games', ['Games']], ['Knowledge Hub', ['Knowledge Hub']], ['Learning', ['Kid Games']], ['Account', ['Profile', 'Settings']]]);
 });
 
 test('dashboard: storage and activity blocks belong to adult pages, class blocks to pages for under 18', () => {

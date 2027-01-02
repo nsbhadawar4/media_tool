@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, FileWarning, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { formatBytes } from '@/utils/format';
@@ -8,43 +8,44 @@ import { cn } from '@/utils/cn';
 import type { Media } from '@/types/api';
 
 interface ImageViewerModalProps {
-  media: Media;
+  images: Media[];
+  /** The image shown, in `images`. */
   index: number;
-  total: number;
+  /** Goes up by one for each Next and down for each Previous, without wrapping. */
+  step: number;
   onClose: () => void;
   onNext: () => void;
   onPrev: () => void;
-  /** Neighbouring images, fetched invisibly so next/prev feels instant. */
-  preloadUrls?: string[];
 }
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
 const ZOOM_STEP = 0.5;
+/** Slides kept on each side: two, so that one still gliding out on a quick second click isn't cut off. */
+const SIDE_SLIDES = 2;
+/** How far a finger or the mouse must pull to change the image. */
+const SWIPE_DISTANCE = 60;
 
-export function ImageViewerModal({
-  media,
-  index,
-  total,
-  onClose,
-  onNext,
-  onPrev,
-  preloadUrls = [],
-}: ImageViewerModalProps) {
-  // Rendered with `key={media.id}` by the caller, so this remounts (and zoom/offset reset)
-  // whenever the displayed image changes — no effect needed to sync them.
+/**
+ * Full-screen image viewer. It stays mounted from one image to the next: the images sit side by side
+ * and slide, so the backdrop and the controls never flicker.
+ */
+export function ImageViewerModal({ images, index, step, onClose, onNext, onPrev }: ImageViewerModalProps) {
+  const media = images[index]!;
+  const total = images.length;
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [isLoaded, setIsLoaded] = useState(false);
-  /**
-   * Without this the spinner below simply never stops. An image the browser cannot fetch
-   * or decode fires `error`, never `load`, so the viewer would sit spinning over a file
-   * that is never going to appear — indistinguishable from a slow connection, and with no
-   * way to tell that closing it is the only thing left to do.
-   */
-  const [hasError, setHasError] = useState(false);
+  /** How far the row of images is being pulled sideways. */
+  const [pull, setPull] = useState(0);
 
-  // Pan bookkeeping lives in refs: it updates on every mousemove and must not re-render.
+  // Each image opens fitted to the screen.
+  const [shownStep, setShownStep] = useState(step);
+  if (shownStep !== step) {
+    setShownStep(step);
+    setZoom(MIN_ZOOM);
+    setOffset({ x: 0, y: 0 });
+  }
+
   const dragState = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -96,41 +97,29 @@ export function ImageViewerModal({
     };
   }, [onClose, onNext, onPrev, zoomIn, zoomOut, resetZoom]);
 
-  // Dragging continues even when the pointer leaves the image, so these listen on the window.
-  useEffect(() => {
-    if (!isDragging) return;
-
-    const handleMove = (event: globalThis.MouseEvent) => {
-      const drag = dragState.current;
-      if (!drag) return;
-      setOffset({
-        x: drag.originX + (event.clientX - drag.startX),
-        y: drag.originY + (event.clientY - drag.startY),
-      });
-    };
-    const handleUp = () => {
-      dragState.current = null;
-      setIsDragging(false);
-    };
-
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
-    };
-  }, [isDragging]);
-
-  const startDrag = (event: ReactMouseEvent) => {
-    if (!isZoomed) return;
-    event.preventDefault();
-    dragState.current = {
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: offset.x,
-      originY: offset.y,
-    };
+  // Zoomed in, dragging moves the image; otherwise it pulls the row towards the next or previous one.
+  // The pointer is captured, so this goes on when it leaves the image.
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (!isZoomed && total < 2)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragState.current = { startX: event.clientX, startY: event.clientY, originX: offset.x, originY: offset.y };
     setIsDragging(true);
+  };
+  const drag = (event: ReactPointerEvent) => {
+    const from = dragState.current;
+    if (!from) return;
+    const x = event.clientX - from.startX;
+    if (isZoomed) setOffset({ x: from.originX + x, y: from.originY + (event.clientY - from.startY) });
+    else setPull(x);
+  };
+  const endDrag = (cancelled: boolean) => {
+    if (!dragState.current) return;
+    dragState.current = null;
+    setIsDragging(false);
+    setPull(0);
+    if (cancelled || isZoomed) return;
+    if (pull <= -SWIPE_DISTANCE) onNext();
+    else if (pull >= SWIPE_DISTANCE) onPrev();
   };
 
   // Wheel/trackpad zoom. Registered manually because React's synthetic wheel handler is
@@ -154,6 +143,8 @@ export function ImageViewerModal({
   }, []);
 
   if (typeof document === 'undefined') return null;
+
+  const slides = total > 1 ? Array.from({ length: SIDE_SLIDES * 2 + 1 }, (_, i) => i - SIDE_SLIDES) : [0];
 
   return createPortal(
     // A modal for assistive technology too, named after the file it shows.
@@ -215,64 +206,111 @@ export function ImageViewerModal({
         </div>
       </header>
 
-      <div ref={stageRef} className="relative flex flex-1 items-center justify-center overflow-hidden px-4 pb-6">
-        {total > 1 && (
-          <NavButton side="left" onClick={onPrev} label="Previous image">
-            <ChevronLeft className="h-5 w-5" />
-          </NavButton>
-        )}
-
-        {!isLoaded && !hasError && (
-          <div className="absolute h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
-        )}
-
-        {hasError && (
-          <div role="alert" className="flex flex-col items-center gap-3 px-6 text-center text-white/70">
-            <FileWarning className="h-10 w-10" strokeWidth={1.5} />
-            <p className="text-sm font-medium text-white/90">File unavailable</p>
-            <p className="max-w-xs text-xs">
-              This image could not be loaded. Its stored file may be missing or damaged.
-            </p>
-          </div>
-        )}
-
-        {/* Signed, access-controlled media URLs; next/image would add nothing but a
-            remote-pattern allowlist to maintain. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={media.viewUrl}
-          alt={media.originalName}
-          onLoad={() => setIsLoaded(true)}
-          onError={() => setHasError(true)}
-          onMouseDown={startDrag}
+      <div ref={stageRef} className="relative flex-1 overflow-hidden">
+        <div
+          onPointerDown={startDrag}
+          onPointerMove={drag}
+          onPointerUp={() => endDrag(false)}
+          onPointerCancel={() => endDrag(true)}
           onDoubleClick={() => (isZoomed ? resetZoom() : zoomTo(2))}
-          className={cn(
-            'max-h-full max-w-full select-none rounded-lg object-contain',
-            // Transitions are disabled mid-drag so panning tracks the cursor exactly.
-            isDragging ? 'transition-none' : 'transition-transform duration-200',
-            isLoaded && !hasError ? 'opacity-100' : 'opacity-0',
-            isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in',
-          )}
-          style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
-          draggable={false}
-        />
+          className={cn('absolute inset-0 touch-none select-none', isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in')}
+        >
+          {slides.map((distance) => (
+            <div
+              // By place in the row, not by file: with two images the same one is on both sides.
+              key={step + distance}
+              aria-hidden={distance !== 0}
+              className={cn(
+                'absolute inset-0 px-4 pb-6 will-change-transform motion-reduce:transition-none',
+                // Nothing lags behind the finger or the mouse.
+                isDragging ? 'transition-none' : 'transition-transform duration-350 ease-(--ease-out)',
+              )}
+              style={{ transform: `translate3d(calc(${distance * 100}% + ${pull}px), 0, 0)` }}
+            >
+              <div
+                className={cn('h-full w-full', isDragging ? 'transition-none' : 'transition-transform duration-200')}
+                style={distance === 0 ? { transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` } : undefined}
+              >
+                <Slide media={images[(((index + distance) % total) + total) % total]!} near={Math.abs(distance) <= 1} />
+              </div>
+            </div>
+          ))}
+        </div>
 
         {total > 1 && (
-          <NavButton side="right" onClick={onNext} label="Next image">
-            <ChevronRight className="h-5 w-5" />
-          </NavButton>
+          <>
+            <NavButton side="left" onClick={onPrev} label="Previous image">
+              <ChevronLeft className="h-5 w-5" />
+            </NavButton>
+            <NavButton side="right" onClick={onNext} label="Next image">
+              <ChevronRight className="h-5 w-5" />
+            </NavButton>
+          </>
         )}
-      </div>
-
-      {/* Warms the browser cache for the adjacent images so arrow-key browsing is instant. */}
-      <div className="hidden" aria-hidden>
-        {preloadUrls.map((url) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={url} src={url} alt="" />
-        ))}
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * One image, fitted to the screen and never larger than it is. Its small preview, already on the page
+ * behind, fills the same frame until the full one is there, so a slide is never empty.
+ */
+function Slide({ media, near }: { media: Media; /** Shown or right beside it: worth loading in full. */ near: boolean }) {
+  // Kept for as long as the slide lives: a refreshed list brings newly signed addresses for the same file.
+  const [src, setSrc] = useState(near ? media.viewUrl : null);
+  if (near && src === null) setSrc(media.viewUrl);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-white/70">
+        <FileWarning className="h-10 w-10" strokeWidth={1.5} />
+        <p className="text-sm font-medium text-white/90">File unavailable</p>
+        <p className="max-w-xs text-xs">This image could not be loaded. Its stored file may be missing or damaged.</p>
+      </div>
+    );
+  }
+
+  const { width, height } = media;
+  const isSized = Boolean(width && height);
+  return (
+    <div className="flex h-full w-full items-center justify-center [container-type:size]">
+      <div className="relative" style={isSized ? { width: `min(100cqw, ${(100 * width!) / height!}cqh, ${width}px)`, aspectRatio: `${width} / ${height}` } : { width: '100%', height: '100%' }}>
+        {/* Signed, access-controlled media URLs; next/image would add nothing but a
+            remote-pattern allowlist to maintain. */}
+        {isSized && media.thumbnailUrl && !isLoaded && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={media.thumbnailUrl} alt="" draggable={false} className="absolute inset-0 h-full w-full rounded-lg object-contain" />
+        )}
+        {src && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={media.originalName}
+            draggable={false}
+            onLoad={(event) => {
+              // Shown once it can be painted at once, not halfway through a slide.
+              void event.currentTarget.decode().catch(() => undefined).then(() => setIsLoaded(true));
+            }}
+            onError={() => {
+              // The address may have run out; a newer one is tried before giving up.
+              if (src !== media.viewUrl) setSrc(media.viewUrl);
+              else setHasError(true);
+            }}
+            className={cn('absolute inset-0 h-full w-full rounded-lg', isSized ? 'object-contain' : 'object-scale-down', !isLoaded && 'opacity-0')}
+          />
+        )}
+        {!isLoaded && (
+          // Only after a moment: a quick load shows no spinner at all.
+          <div className="absolute inset-0 flex items-center justify-center" style={{ animation: 'backdrop-in 0.2s ease-out 0.5s both' }}>
+            <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -318,7 +356,7 @@ function NavButton({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        'absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 p-2.5 text-white backdrop-blur-sm transition hover:bg-black/70',
+        'absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 p-2.5 text-white transition-colors hover:bg-black/70',
         side === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4',
       )}
     >

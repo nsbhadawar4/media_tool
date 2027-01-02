@@ -3,6 +3,7 @@ import { API_BASE_URL, ApiError, api } from './client';
 /** Amounts are whole numbers of the currency's smallest unit (paise); show them with formatMoney. */
 export type CalculationStatus = 'draft' | 'processing' | 'needs_review' | 'completed' | 'archived';
 export type CalculationView = 'all' | 'draft' | 'completed' | 'archived' | 'trash';
+export type CalculationPeriod = 'all' | 'week' | '1m' | '2m' | '6m' | '1y';
 
 export interface CalculationItem {
   id: string;
@@ -26,6 +27,9 @@ export interface CalculationItem {
 export interface CalculationSummary {
   id: string;
   title: string;
+  /** Empty: not given. The buyer is needed to save the list. */
+  buyerName: string;
+  sellerName: string;
   status: CalculationStatus;
   currency: string;
   itemCount: number;
@@ -34,6 +38,9 @@ export interface CalculationSummary {
   /** `version` changes when the photo is replaced. */
   file: { kind: 'image' | 'pdf'; version: string } | null;
   trashedAt: string | null;
+  /** When the user last changed its contents. Null: never. */
+  editedAt: string | null;
+  /** When it was uploaded (or started by hand). */
   createdAt: string;
   updatedAt: string;
 }
@@ -65,6 +72,8 @@ export interface ItemInput {
 
 export interface DetailsInput {
   title?: string;
+  buyerName?: string;
+  sellerName?: string;
   discount?: string;
   extraCharges?: string;
   receiptTotal?: string | null;
@@ -81,7 +90,7 @@ const billForm = (file: File) => {
 };
 
 export const calculationsApi = {
-  list: (params: { view?: CalculationView; search?: string; page?: number; limit?: number }, signal?: AbortSignal) =>
+  list: (params: { view?: CalculationView; period?: CalculationPeriod; search?: string; page?: number; limit?: number }, signal?: AbortSignal) =>
     api.get<CalculationSummary[]>('/api/calculations', { ...params, tz: timeZone() }, signal),
   get: (id: string, signal?: AbortSignal) => api.get<Calculation>(at(id), undefined, signal),
   create: () => api.post<Calculation>('/api/calculations', { tz: timeZone() }),

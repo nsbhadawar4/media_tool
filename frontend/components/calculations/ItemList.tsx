@@ -60,7 +60,7 @@ export function ItemList({ calc, change, busy, readOnly, startOpen }: { calc: Ca
             </div>
           </div>
         )}
-        {calc.items.length === 0 && open !== 'new' && <p className="px-5 py-10 text-center text-base text-muted">No items yet. Press “Add Item” to write your list.</p>}
+        {calc.items.length === 0 && open !== 'new' && <p className="px-5 py-10 text-center text-base text-muted">{readOnly ? 'No items yet. Press “Edit” at the top to write your list.' : 'No items yet. Press “Add Item” to write your list.'}</p>}
         <ul>
           {calc.items.map((item, index) => (
             <li key={item.id} className="border-b border-border last:border-b-0">
@@ -157,7 +157,7 @@ function Row({ number, item, currency, busy, readOnly, onEdit, onDelete }: { num
   const unknown = <span className="font-semibold text-danger">?</span>;
   const quantity = item.quantity === null ? unknown : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`;
   const price = item.unitPriceMinor === null ? unknown : formatMoney(item.unitPriceMinor, currency);
-  const iconButton = 'flex h-11 w-11 items-center justify-center rounded-xl text-muted transition hover:bg-surface-hover disabled:opacity-50';
+  const iconButton = 'flex h-11 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-muted transition hover:bg-surface-hover disabled:opacity-50';
 
   return (
     <div className={cn('flex px-4 py-3.5 sm:px-5', TINT[item.state])}>
@@ -176,11 +176,13 @@ function Row({ number, item, currency, busy, readOnly, onEdit, onDelete }: { num
           <p className="hidden text-right text-base font-semibold tabular-nums text-foreground md:block">{item.totalMinor === null ? '—' : formatMoney(item.totalMinor, currency)}</p>
           {!readOnly && (
             <div className="hidden justify-end md:flex">
-              <button type="button" className={cn(iconButton, 'hover:text-foreground')} onClick={onEdit} disabled={busy} aria-label={`Edit ${name}`} title="Edit">
-                <Pencil aria-hidden className="h-4.5 w-4.5" />
+              <button type="button" className={cn(iconButton, 'hover:text-foreground')} onClick={onEdit} disabled={busy} aria-label={`Edit ${name}`}>
+                <Pencil aria-hidden className="h-4 w-4" />
+                Edit
               </button>
-              <button type="button" className={cn(iconButton, 'hover:text-danger')} onClick={onDelete} disabled={busy} aria-label={`Delete ${name}`} title="Delete">
-                <Trash2 aria-hidden className="h-4.5 w-4.5" />
+              <button type="button" className={cn(iconButton, 'hover:text-danger')} onClick={onDelete} disabled={busy} aria-label={`Delete ${name}`}>
+                <Trash2 aria-hidden className="h-4 w-4" />
+                Delete
               </button>
             </div>
           )}

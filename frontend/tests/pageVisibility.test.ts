@@ -22,7 +22,9 @@ test('every signed-in page of the app is registered, and every registered page e
   assert.deepEqual(folders.filter((f) => !routes.includes(f)), [], 'add new pages to backend/src/content/userPages.ts');
   for (const route of routes) assert.ok(existsSync(join(dir, route, 'page.tsx')) || existsSync(join(app, route, 'page.tsx')), route);
   assert.ok(routes.every((r) => !r.startsWith('/admin')), 'admin pages are never managed here');
-  for (const href of liveNavItems(USER_NAV_GROUPS).map((i) => i.href)) assert.ok(routes.includes(href), `${href} is in the menu but not registered`);
+  // A menu entry is a registered page, or a part of one (Smart Calculation's lists): that page's switch closes it too.
+  for (const { href } of liveNavItems(USER_NAV_GROUPS)) assert.ok(routes.some((r) => r === href || (r !== '/' && href.startsWith(`${r}/`))), `${href} is in the menu but not registered`);
+  assert.ok(!hrefs('/calculations').some((h) => h.startsWith('/calculations')), 'one switch for all of Smart Calculation');
 });
 
 test('every registered page is gated on the server with its own address', () => {

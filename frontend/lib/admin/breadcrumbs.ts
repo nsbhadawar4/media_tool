@@ -90,6 +90,9 @@ const USER_SECTIONS: Record<string, string> = {
   calculations: 'Smart Calculation',
 };
 
+/** Smart Calculation's own pages (components/admin/navItems.ts). */
+const BILL_PAGES: Record<string, string> = { bills: 'Uploaded Bills', saved: 'Saved Lists', trash: 'Deleted Bills' };
+
 const SUBJECT_NAMES: Record<string, string> = { math: 'Mathematics', hindi: 'Hindi', english: 'English' };
 
 /** "memory-match" → "Memory Match", "class-2" → "Class 2". */
@@ -113,7 +116,7 @@ export function userCrumbs(pathname: string): Crumb[] {
     href += `/${segment}`;
     let label: string;
     if (section === 'folders') label = 'Folder';
-    else if (section === 'calculations') label = 'Calculation';
+    else if (section === 'calculations') label = BILL_PAGES[segment] ?? 'Bill';
     else if (section === 'kid-games' && i === 2) label = SUBJECT_NAMES[segment] ?? titleCase(segment);
     else if (section === 'kid-games' && i === 3) label = 'Game';
     else label = titleCase(decodeURIComponent(segment));

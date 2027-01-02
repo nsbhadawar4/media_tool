@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Archive, ArchiveRestore, ArrowLeft, Copy, Pencil, RefreshCw, RotateCcw, Save, Trash2, TriangleAlert } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Check, ClipboardCopy, Copy, Eye, Pencil, RefreshCw, RotateCcw, Save, Trash2, TriangleAlert } from 'lucide-react';
+import { BillDates } from './BillDates';
+import { BillNames, NamesModal } from './BillNames';
 import { BillPhoto } from './BillPhoto';
 import { BillPicker } from './BillPicker';
 import { ItemList } from './ItemList';
@@ -17,35 +19,46 @@ import { RenameModal } from '@/components/ui/RenameModal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { calculationsApi, type Calculation } from '@/lib/api/calculations';
 import { ApiError } from '@/lib/api/client';
+import { billText, copyText } from '@/lib/calculations/copy';
 import { STATUS, formatMoney } from '@/lib/calculations/format';
+import { BILLS_PATH, DELETED_PATH, SAVED_PATH, billPath } from '@/lib/calculations/paths';
 import { prepareBill } from '@/lib/calculations/photo';
 import { useCalculation } from '@/lib/calculations/useCalculation';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { useToast } from '@/lib/toast/ToastContext';
+import { cn } from '@/utils/cn';
 
-/** One calculation: its bill being read, then its items to check and correct, the total, and saving. */
-export function CalculationWorkspace({ id }: { id: string }) {
+/**
+ * One bill: being read, then its items, the total, and saving. It opens to look at; the Edit button
+ * turns changing on, and Done turns it off again.
+ */
+export function CalculationWorkspace({ id, startEditing = false }: { id: string; startEditing?: boolean }) {
   const router = useNavigationRouter();
   const toast = useToast();
   const { query, change, busy } = useCalculation(id);
   const [isRenaming, setIsRenaming] = useState(false);
   const [asksToSave, setAsksToSave] = useState(false);
-  /** "Enter Items Manually" after a bill that couldn't be read. */
+  const [wantsToEdit, setWantsToEdit] = useState(startEditing);
+  /** The names are open: on their own, or because the list can't be saved without a buyer. */
+  const [names, setNames] = useState<'edit' | 'save' | null>(null);
+  const [asksToDelete, setAsksToDelete] = useState(false);
+  /** "Write List Myself" after a bill that couldn't be read. */
   const [byHand, setByHand] = useState(false);
   const calc = query.data;
 
+  const home = calc?.trashedAt ? { href: DELETED_PATH, label: 'Deleted Bills' } : calc?.status === 'completed' ? { href: SAVED_PATH, label: 'Saved Lists' } : { href: BILLS_PATH, label: 'Uploaded Bills' };
   const back = (
-    <Link href="/calculations" className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-muted transition hover:text-foreground">
+    <Link href={home.href} className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-muted transition hover:text-foreground">
       <ArrowLeft aria-hidden className="h-4 w-4" />
-      My Calculations
+      {home.label}
     </Link>
   );
-  if (query.isPending) return <FullPageSpinner label="Loading your calculation…" />;
+  if (query.isPending) return <FullPageSpinner label="Loading your bill…" />;
   if (query.isError && !calc) {
     return (
       <div className="space-y-4">
         {back}
-        <ErrorState error={query.error} onRetry={query.error instanceof ApiError && query.error.status === 404 ? undefined : () => void query.refetch()} subject="this calculation" />
+        <ErrorState error={query.error} onRetry={query.error instanceof ApiError && query.error.status === 404 ? undefined : () => void query.refetch()} subject="this bill" />
       </div>
     );
   }
@@ -53,20 +66,35 @@ export function CalculationWorkspace({ id }: { id: string }) {
 
   const isReading = calc.status === 'processing';
   const readOnly = calc.status === 'archived' || calc.trashedAt !== null;
+  const editing = wantsToEdit && !readOnly && !isReading;
   const failed = !readOnly && calc.processing?.step === 'failed' && calc.items.length === 0 && !byHand;
 
-  const save = async (confirm: boolean) => {
+  const save = async (confirm: boolean, now: Calculation = calc) => {
+    if (!now.buyerName && now.items.length > 0 && !now.totals?.missing) return setNames('save');
     // Something uncertain is saved only after a clear yes; the server asks the same.
     const uncertain = calc.totals && (calc.totals.toCheck > 0 || calc.totals.receipt === 'mismatch') && calc.totals.missing === 0;
     if (uncertain && !confirm) return setAsksToSave(true);
     const saved = await change(() => calculationsApi.complete(id, confirm));
     setAsksToSave(false);
-    if (saved) toast.success('Calculation saved.');
+    if (!saved) return;
+    setWantsToEdit(false);
+    toast.success('Saved. You will find it in Saved Lists.');
   };
+  const saveNames = async (input: { buyerName: string; sellerName: string }) => {
+    const updated = await change(() => calculationsApi.update(id, input));
+    if (!updated) return;
+    setNames(null);
+    if (names === 'save') await save(false, updated);
+  };
+  const copyList = () =>
+    copyText(billText(calc)).then(
+      () => toast.success('List copied. Now paste it anywhere.'),
+      (err: unknown) => toast.error(err instanceof Error ? err.message : 'The list could not be copied. Please try again.'),
+    );
   const leave = async (work: Parameters<typeof change>[0], message: string) => {
     if (!(await change(work))) return;
     toast.success(message);
-    router.push('/calculations');
+    router.push(BILLS_PATH);
   };
   const attach = (file: File) => {
     setByHand(false);
@@ -77,42 +105,66 @@ export function CalculationWorkspace({ id }: { id: string }) {
   const menu = [
     { label: 'Change name', icon: <Pencil className={icon} />, onClick: () => setIsRenaming(true) },
     {
-      label: 'Duplicate',
+      label: 'Duplicate bill',
       icon: <Copy className={icon} />,
       onClick: () =>
         void calculationsApi.duplicate(id).then(
           ({ data }) => {
             toast.success('A copy was made.');
-            router.push(`/calculations/${data.id}`);
+            router.push(billPath(data.id));
           },
           (err: unknown) => toast.error(err instanceof Error ? err.message : 'Something went wrong. Please try again.'),
         ),
     },
-    { label: 'Archive', icon: <Archive className={icon} />, onClick: () => void leave(() => calculationsApi.archive(id), 'Moved to the archive.') },
-    { label: 'Delete', icon: <Trash2 className={icon} />, danger: true, divider: true, onClick: () => void leave(() => calculationsApi.trash(id), 'Moved to Trash. You can bring it back from there.') },
+    { label: 'Move to archive', icon: <Archive className={icon} />, onClick: () => void leave(() => calculationsApi.archive(id), 'Moved to the archive. You will find it in Uploaded Bills, under Archive.') },
+    { label: 'Delete', icon: <Trash2 className={icon} />, danger: true, divider: true, onClick: () => setAsksToDelete(true) },
   ];
 
   return (
     <div className="space-y-5">
       <div>
         {back}
-        <div className="mt-1 flex items-start justify-between gap-3">
+        <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h1 className="brand-title break-words text-[26px] leading-tight text-foreground sm:text-[32px]">{calc.title}</h1>
-            <div className="mt-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Badge variant={STATUS[calc.status].variant}>{STATUS[calc.status].label}</Badge>
+              <BillDates calc={calc} inline />
             </div>
           </div>
-          {!readOnly && !isReading && <DropdownMenu items={menu} triggerLabel="More actions for this calculation" sheetTitle={calc.title} width={190} />}
+          <div className="flex shrink-0 items-center gap-2">
+            {!isReading && calc.items.length > 0 && (
+              <Button variant="secondary" className="min-h-11" onClick={() => void copyList()}>
+                <ClipboardCopy aria-hidden className={icon} />
+                Copy List
+              </Button>
+            )}
+            {!readOnly && !isReading && <DropdownMenu items={menu} triggerLabel="More actions for this bill" sheetTitle={calc.title} width={190} />}
+          </div>
         </div>
       </div>
 
+      {!readOnly && !isReading && !failed && (
+        <div className={cn('flex flex-col gap-3 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between', editing ? 'border-accent! bg-accent/10' : 'border-border bg-surface')}>
+          <p role="status" className="flex items-start gap-3 text-[15px] text-foreground-soft">
+            {editing ? <Pencil aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-accent-2" /> : <Eye aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-muted" />}
+            <span>
+              <span className="font-semibold text-foreground">{editing ? 'You are editing.' : 'You are only viewing.'}</span> {editing ? 'Press Done when you have finished.' : 'Press Edit to change something.'}
+            </span>
+          </p>
+          <Button variant={editing ? 'primary' : 'secondary'} className="min-h-11 shrink-0" disabled={busy} onClick={() => setWantsToEdit(!editing)}>
+            {editing ? <Check aria-hidden className={icon} /> : <Pencil aria-hidden className={icon} />}
+            {editing ? 'Done' : 'Edit'}
+          </Button>
+        </div>
+      )}
+
       {readOnly && (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-hover/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[15px] text-foreground-soft">{calc.trashedAt ? 'This calculation is in Trash. Restore it to make changes.' : 'This calculation is archived. Move it back to make changes.'}</p>
+          <p className="text-[15px] text-foreground-soft">{calc.trashedAt ? 'This bill is deleted. Bring it back to make changes.' : 'This bill is in the archive. Move it back to make changes.'}</p>
           <Button variant="secondary" disabled={busy} onClick={() => void change(() => (calc.trashedAt ? calculationsApi.restore(id) : calculationsApi.unarchive(id)))}>
             {calc.trashedAt ? <RotateCcw aria-hidden className={icon} /> : <ArchiveRestore aria-hidden className={icon} />}
-            {calc.trashedAt ? 'Restore' : 'Move out of archive'}
+            {calc.trashedAt ? 'Bring back' : 'Move out of archive'}
           </Button>
         </div>
       )}
@@ -124,27 +176,31 @@ export function CalculationWorkspace({ id }: { id: string }) {
         </div>
       ) : failed ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <ReadingFailed calc={calc} busy={busy} onPhoto={attach} onRetry={() => void change(() => calculationsApi.readAgain(id))} onManual={() => setByHand(true)} />
+          <ReadingFailed calc={calc} busy={busy} onPhoto={attach} onRetry={() => void change(() => calculationsApi.readAgain(id))} onManual={() => {
+              setByHand(true);
+              setWantsToEdit(true);
+            }} />
           <BillPhoto calc={calc} />
         </div>
       ) : (
         <>
+          <BillNames calc={calc} editing={editing} busy={busy} onEdit={() => setNames('edit')} />
           {!readOnly && calc.totals && calc.file && calc.totals.missing + calc.totals.toCheck > 0 && (
             <div role="status" className="flex items-start gap-3 rounded-2xl bg-warning/10 px-5 py-4">
               <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
               <p className="text-[15px] text-foreground-soft">
                 <span className="font-semibold text-foreground">Please check your items.</span>{' '}
-                {calc.totals.missing > 0 ? 'We couldn’t clearly read some parts of the bill. Fill them in yourself, or upload a clearer photo.' : 'Look at the marked items and compare them with your bill. All other numbers were read the same twice.'}
+                {calc.totals.missing > 0 ? 'We couldn’t clearly read some parts of the bill.' : 'Look at the marked items and compare them with your bill.'} {!editing && 'Press Edit to correct them.'}
               </p>
             </div>
           )}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-            {/* The list starts with its form open once "Enter Items Manually" is pressed. */}
-            <ItemList key={byHand ? 'by-hand' : 'items'} calc={calc} change={change} busy={busy} readOnly={readOnly} startOpen={byHand || !calc.file} />
+            {/* The list starts with its form open for someone who writes it by hand. */}
+            <ItemList key={editing ? 'editing' : 'viewing'} calc={calc} change={change} busy={busy} readOnly={!editing} startOpen={byHand || !calc.file} />
             <div className="space-y-5 lg:sticky lg:top-0">
-              <SummaryCard calc={calc} busy={busy} readOnly={readOnly} onDetails={async (input) => (await change(() => calculationsApi.update(id, input))) !== null} onSave={() => void save(false)} />
+              <SummaryCard calc={calc} busy={busy} readOnly={readOnly} editing={editing} onDetails={async (input) => (await change(() => calculationsApi.update(id, input))) !== null} onSave={() => void save(false)} />
               <BillPhoto calc={calc} />
-              {!readOnly && calc.file && (
+              {editing && calc.file && (
                 <div className="flex justify-center">
                   <NewPhoto busy={busy} onPick={attach} />
                 </div>
@@ -160,13 +216,14 @@ export function CalculationWorkspace({ id }: { id: string }) {
               </div>
               <Button className="min-h-12 shrink-0 px-5!" onClick={() => void save(false)} isLoading={busy} disabled={calc.status === 'completed'}>
                 {!busy && <Save aria-hidden className="h-5 w-5" />}
-                {calc.status === 'completed' ? 'Saved' : 'Save Calculation'}
+                {calc.status === 'completed' ? 'Saved' : 'Save List'}
               </Button>
             </div>
           )}
         </>
       )}
 
+      {names && <NamesModal calc={calc} saving={names === 'save'} busy={busy} onClose={() => setNames(null)} onSubmit={(input) => void saveNames(input)} />}
       {isRenaming && (
         <RenameModal
           isOpen
@@ -178,6 +235,15 @@ export function CalculationWorkspace({ id }: { id: string }) {
           }}
         />
       )}
+      <ConfirmDialog
+        isOpen={asksToDelete}
+        onClose={() => setAsksToDelete(false)}
+        onConfirm={() => void leave(() => calculationsApi.trash(id), 'Moved to Deleted Bills. You can bring it back from there.')}
+        title="Delete this bill?"
+        description={`“${calc.title}” will move to Deleted Bills. You can bring it back any time.`}
+        confirmLabel="Delete"
+        isLoading={busy}
+      />
       <ConfirmDialog
         isOpen={asksToSave}
         onClose={() => setAsksToSave(false)}
@@ -224,7 +290,7 @@ function ReadingFailed({ calc, busy, onPhoto, onRetry, onManual }: { calc: Calcu
           </Button>
         )}
         <Button variant="secondary" size="lg" className="min-h-13" onClick={onManual} disabled={busy}>
-          Enter Items Manually
+          Write List Myself
         </Button>
       </div>
     </section>
@@ -259,7 +325,7 @@ function NewPhoto({ busy, onPick }: { busy: boolean; onPick: (file: File) => voi
         }}
         isDangerous={false}
         title="Read the new photo?"
-        description="The items read from the old photo move to Deleted Items. Items you added yourself stay."
+        description="The new photo takes the place of the old one. Items read from the old photo move to Deleted Items. Items you added yourself stay."
         confirmLabel="Read it"
       />
     </>

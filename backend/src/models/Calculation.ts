@@ -50,6 +50,10 @@ export interface ICalculation extends Document {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
   title: string;
+  /** Who bought: needed to save the list. Empty: not given yet. */
+  buyerName: string;
+  /** Who sold, if given: most often the owner's own shop, so a new bill starts with the last one. */
+  sellerName: string;
   status: CalculationStatus;
   /** What to go back to when it leaves the archive. */
   archivedFrom: 'draft' | 'needs_review' | 'completed' | null;
@@ -69,8 +73,13 @@ export interface ICalculation extends Document {
    */
   reading?: { hash: string; version: number; bill: unknown } | null;
   processing: { step: ProcessingStep; attempt: string; startedAt: Date; error: ProcessingError | null } | null;
-  /** In the owner's Trash since. */
+  /** In the owner's Trash since. Only the owner takes it out or deletes it for good: nothing does so by itself. */
   trashedAt: Date | null;
+  /**
+   * When the owner last changed what is in it (not: saved, archived, deleted, or read by the AI).
+   * Null: never. Undefined: from before this was recorded.
+   */
+  editedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -96,6 +105,8 @@ const calculationSchema = new Schema<ICalculation>(
   {
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     title: { type: String, required: true, trim: true, maxlength: 100 },
+    buyerName: { type: String, default: '', trim: true, maxlength: 80 },
+    sellerName: { type: String, default: '', trim: true, maxlength: 80 },
     status: { type: String, enum: CALCULATION_STATUSES, default: 'draft' },
     archivedFrom: { type: String, enum: ['draft', 'needs_review', 'completed', null], default: null },
     currency: { type: String, enum: CURRENCIES, default: 'INR' },
@@ -116,6 +127,7 @@ const calculationSchema = new Schema<ICalculation>(
       default: null,
     },
     trashedAt: { type: Date, default: null },
+    editedAt: { type: Date },
   },
   // Two edits at once never overwrite each other: the second is applied again on top of the first.
   { timestamps: true, optimisticConcurrency: true },
@@ -161,6 +173,6 @@ calculationSchema.pre('save', function () {
   this.itemCount = liveItems(this).length;
 });
 
-calculationSchema.index({ ownerId: 1, trashedAt: 1, updatedAt: -1 });
+calculationSchema.index({ ownerId: 1, trashedAt: 1, createdAt: -1 });
 
 export const Calculation = model<ICalculation>('Calculation', calculationSchema);

@@ -8,6 +8,8 @@ import type { Media } from '@/types/api';
  */
 export function useMediaViewer(media: Media[]) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** Counts steps taken, never wrapping: it tells the viewer which way to slide, also from the last image to the first. */
+  const [imageStep, setImageStep] = useState(0);
 
   const images = useMemo(() => media.filter((m) => m.fileType === 'image'), [media]);
   const activeMedia = useMemo(() => media.find((m) => m.id === activeId) ?? null, [media, activeId]);
@@ -19,24 +21,17 @@ export function useMediaViewer(media: Media[]) {
   const goNextImage = useCallback(() => {
     if (images.length === 0 || activeImageIndex === -1) return;
     const next = images[(activeImageIndex + 1) % images.length];
-    if (next) setActiveId(next.id);
+    if (!next) return;
+    setActiveId(next.id);
+    setImageStep((step) => step + 1);
   }, [images, activeImageIndex]);
 
   const goPrevImage = useCallback(() => {
     if (images.length === 0 || activeImageIndex === -1) return;
     const prev = images[(activeImageIndex - 1 + images.length) % images.length];
-    if (prev) setActiveId(prev.id);
-  }, [images, activeImageIndex]);
-
-  /**
-   * Full-size URLs either side of the current image. The viewer renders these hidden so
-   * the browser has them cached by the time the user arrows onto them.
-   */
-  const neighbourImageUrls = useMemo(() => {
-    if (images.length < 2 || activeImageIndex === -1) return [];
-    const next = images[(activeImageIndex + 1) % images.length];
-    const prev = images[(activeImageIndex - 1 + images.length) % images.length];
-    return [...new Set([next?.viewUrl, prev?.viewUrl])].filter((url): url is string => Boolean(url));
+    if (!prev) return;
+    setActiveId(prev.id);
+    setImageStep((step) => step - 1);
   }, [images, activeImageIndex]);
 
   return {
@@ -46,8 +41,8 @@ export function useMediaViewer(media: Media[]) {
     goNextImage,
     goPrevImage,
     imageIndex: activeImageIndex,
-    totalImages: images.length,
-    neighbourImageUrls,
+    images,
+    imageStep,
   };
 }
 

@@ -8,8 +8,15 @@ import { Button } from '@/components/ui/Button';
 import { CALCULATIONS_KEY, calculationsApi, type Calculation } from '@/lib/api/calculations';
 import type { ApiResult } from '@/lib/api/client';
 import { prepareBill } from '@/lib/calculations/photo';
+import { billPath } from '@/lib/calculations/paths';
 import { useNavigationRouter } from '@/lib/navigation/progress';
 import { cn } from '@/utils/cn';
+
+const STEPS = [
+  { title: 'Upload', text: 'Add a photo of the bill' },
+  { title: 'Check', text: 'See if the list is right' },
+  { title: 'Save', text: 'Find it in Saved Lists' },
+];
 
 /** The way in: a bill to read (chosen, photographed or dropped here), or an empty list to fill in. */
 export function StartCalculation() {
@@ -27,7 +34,7 @@ export function StartCalculation() {
       const { data } = await work();
       queryClient.setQueryData([...CALCULATIONS_KEY, 'one', data.id], data);
       void queryClient.invalidateQueries({ queryKey: [...CALCULATIONS_KEY, 'list'] });
-      router.push(`/calculations/${data.id}`);
+      router.push(billPath(data.id, kind === 'manual'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       setBusy(null);
@@ -58,14 +65,24 @@ export function StartCalculation() {
       <span className="icon-tile flex h-14 w-14 items-center justify-center rounded-2xl border">
         <ReceiptText aria-hidden className="h-7 w-7" strokeWidth={1.75} />
       </span>
-      <p className="mt-4 max-w-xl text-base text-foreground-soft">
-        Upload a shop bill, grocery list, handwritten note or purchase slip. We’ll try to read the items, quantities and prices for you.
-      </p>
+      <ol className="mt-5 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-3">
+        {STEPS.map((step, i) => (
+          <li key={step.title} className="flex items-start gap-3 rounded-2xl bg-surface-hover/60 p-3.5">
+            <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#266569] text-sm font-bold text-white">
+              {i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold text-foreground">{step.title}</span>
+              <span className="block text-sm text-muted">{step.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
       <div className="mt-6 flex w-full justify-center">
         <BillPicker onPick={scan} isLoading={busy === 'scan'}>
           <Button variant="secondary" size="lg" className="min-h-13" disabled={busy !== null} isLoading={busy === 'manual'} onClick={() => void start('manual', calculationsApi.create)}>
             {busy !== 'manual' && <ListPlus aria-hidden className="h-5 w-5" />}
-            Enter Items Manually
+            Write List Myself
           </Button>
         </BillPicker>
       </div>

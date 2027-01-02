@@ -5,8 +5,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as browserMoney from 'media-tool-backend/calculationMoney';
 import * as serverMoney from '../../backend/src/services/calculations/money';
-import { type CalculationItem } from '../lib/api/calculations';
-import { dayLabel, formatMoney, itemAdvice, moneyInput } from '../lib/calculations/format';
+import { type Calculation, type CalculationItem } from '../lib/api/calculations';
+import { isNavItemActive, liveNavItems, USER_NAV_GROUPS } from '../components/admin/navItems';
+import { userCrumbs } from '../lib/admin/breadcrumbs';
+import { billPath } from '../lib/calculations/paths';
+import { billText } from '../lib/calculations/copy';
+import { dayLabel, formatMoney, fullDateTime, itemAdvice, moneyInput, recentDateTime } from '../lib/calculations/format';
 import { MAX_UPLOAD_BYTES, billProblem } from '../lib/calculations/photo';
 
 const item = (over: Partial<CalculationItem>): CalculationItem => ({ id: '1', name: 'Milk', quantity: '2', unit: '', unitPriceMinor: 6000, totalMinor: 12000, state: 'ok', unclear: [], corrected: false, checked: false, source: 'scan', billText: '', billAmountMinor: null, ...over });
@@ -47,6 +51,24 @@ test('files are refused with a reason before anything is sent', () => {
 test('days', () => {
   const now = new Date(2027, 0, 1, 0, 30);
   assert.deepEqual([new Date(2027, 0, 1, 0, 5), new Date(2026, 11, 31, 23, 50), new Date(2026, 11, 12)].map((d) => dayLabel(d.toISOString(), now)), ['Today', 'Yesterday', '12 Dec 2026']);
+});
+
+test('a bill’s dates: day, date and time', () => {
+  const iso = new Date(2027, 0, 2, 15, 5).toISOString();
+  assert.deepEqual([fullDateTime(iso), recentDateTime(iso, new Date(2027, 0, 2, 20))], ['Sat, 2 Jan 2027, 3:05 pm', 'Today, 3:05 pm']);
+});
+
+test('the copied list has the date, the names that are given, every item and the total', () => {
+  const calc = { title: 'Bill 1', createdAt: new Date(2027, 0, 2, 15, 5).toISOString(), buyerName: 'Ramesh', sellerName: 'My Shop', currency: 'INR', discountMinor: 1000, extraChargesMinor: 0, items: [item({ unit: 'kg' }), item({ name: 'Patel', quantity: null, unitPriceMinor: null, totalMinor: 20000 })], totals: { subtotalMinor: 32000, grandTotalMinor: 31000, missing: 0 } } as unknown as Calculation;
+  const rule = '-'.repeat(30);
+  assert.equal(billText(calc), ['Bill 1', 'Date: Sat, 2 Jan 2027', 'Seller: My Shop', 'Buyer: Ramesh', rule, '1. Milk: 2 kg × ₹60 = ₹120', '2. Patel: ₹200', rule, 'Total items: 2', 'Subtotal: ₹320', 'Discount: − ₹10', 'TOTAL: ₹310'].join('\n'));
+  assert.doesNotMatch(billText({ ...calc, buyerName: '', sellerName: '' }), /Buyer|Seller/);
+});
+
+test('each bill page lights its own entry in the menu, and a bill belongs to Uploaded Bills', () => {
+  const lit = (path: string) => liveNavItems(USER_NAV_GROUPS).filter((i) => isNavItemActive(path, i.href, i.exact, i.except)).map((i) => i.label);
+  assert.deepEqual(['/calculations', '/calculations/bills', billPath('abc'), '/calculations/saved', '/calculations/trash'].map(lit), [['Upload Bill'], ['Uploaded Bills'], ['Uploaded Bills'], ['Saved Lists'], ['Deleted Bills']]);
+  assert.deepEqual(userCrumbs(billPath('abc')).map((c) => c.label), ['Library', 'Smart Calculation', 'Uploaded Bills', 'Bill']);
 });
 
 test('the module adds no shadows and holds no sample bills', () => {

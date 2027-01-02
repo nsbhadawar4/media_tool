@@ -25,6 +25,7 @@ import { apiRateLimiter, billScanRateLimiter } from '../src/middleware/rateLimit
 import { flushBackgroundTasks } from '../src/services/backgroundTasks';
 import { searchedDate } from '../src/services/calculations/calculationService';
 import { billFromReply, BillReadError, compareReadings, readBill, setBillReaders, type BillReply } from '../src/services/calculations/extract';
+import { periodStart } from '../src/services/calculations/period';
 import { lineTotal, parseMoney, parseQuantity, quantityText, totalsOf, unitPriceFromAmount } from '../src/services/calculations/money';
 import { AiProviderError, type AiProvider } from '../src/services/curriculum/providers';
 import { signSessionToken } from '../src/services/tokenService';
@@ -169,6 +170,20 @@ test('a search can name a date', () => {
   for (const [text, date] of cases) assert.deepEqual(searchedDate(text), date, text);
 });
 
+test('a period starts at midnight where the user is, so many calendar months back', () => {
+  const at = (period: Parameters<typeof periodStart>[0], tz: string, now: string) => periodStart(period, tz, new Date(now))?.toISOString() ?? null;
+  // 20:00 UTC on 1 January is already 2 January in India, where midnight is 18:30 UTC.
+  const now = '2027-01-01T20:00:00Z';
+  assert.equal(at('all', 'Asia/Kolkata', now), null);
+  assert.equal(at('week', 'Asia/Kolkata', now), '2026-12-25T18:30:00.000Z');
+  assert.equal(at('1m', 'Asia/Kolkata', now), '2026-12-01T18:30:00.000Z');
+  assert.equal(at('2m', 'Asia/Kolkata', now), '2026-11-01T18:30:00.000Z');
+  assert.equal(at('6m', 'Asia/Kolkata', now), '2026-07-01T18:30:00.000Z');
+  assert.equal(at('1y', 'Asia/Kolkata', now), '2026-01-01T18:30:00.000Z');
+  assert.equal(at('1m', 'UTC', '2027-03-31T10:00:00Z'), '2027-02-28T00:00:00.000Z', 'a shorter month');
+  assert.equal(at('1m', 'America/New_York', '2027-04-02T12:00:00Z'), '2027-03-02T05:00:00.000Z', 'before the clocks changed');
+});
+
 // ------------------------------------------------------------------------------------ the API
 
 let mongo: MongoMemoryServer;
@@ -260,6 +275,8 @@ test('scan → review → correct → save, with the bill’s own total compared
   const edited = (await call('PATCH', `/${calc.id}/items/${bread.id}`, { quantity: '3', totalMinor: 1, grandTotalMinor: 1 })).data;
   assert.deepEqual([edited.totals.grandTotalMinor, edited.totals.receipt, edited.items[1].state], [31000, 'mismatch', 'ok']);
 
+  assert.equal((await call('POST', `/${calc.id}/complete`, { confirm: true })).code, 'BUYER_REQUIRED');
+  assert.deepEqual((await call('PATCH', `/${calc.id}`, { buyerName: ' Ramesh ' })).data.buyerName, 'Ramesh');
   assert.deepEqual([(await call('POST', `/${calc.id}/complete`, {})).code], ['NEEDS_CONFIRMATION']);
   await call('PATCH', `/${calc.id}/items/${sugar.id}`, {});
   assert.equal((await call('POST', `/${calc.id}/complete`, {})).status, 409, 'the total still doesn’t match');
@@ -267,13 +284,15 @@ test('scan → review → correct → save, with the bill’s own total compared
   assert.deepEqual([matched.totals.subtotalMinor, matched.totals.grandTotalMinor, matched.totals.receipt, matched.totals.toCheck], [31000, 50000, 'match', 0]);
   assert.equal((await call('POST', `/${calc.id}/complete`, {})).data.status, 'completed');
   assert.equal((await call('GET', `/${calc.id}`)).data.totals.grandTotalMinor, 50000, 'still there on the next visit');
+  assert.equal((await call('PATCH', `/${calc.id}`, { buyerName: '' })).code, 'BUYER_REQUIRED', 'a saved list keeps its buyer');
+  assert.equal((await call('PATCH', `/${calc.id}`, { buyerName: 'x'.repeat(81) })).status, 400);
   assert.equal((await call('POST', `/${calc.id}/recalculate`)).data.totals.grandTotalMinor, 50000);
   assert.equal((await call('PATCH', `/${calc.id}`, { discount: '9999' })).code, 'DISCOUNT_TOO_BIG');
 });
 
 test('by hand: 310, decimals, delete, restore and delete for good', async () => {
   const { id, title, status } = (await call('POST', '/', { tz: 'Asia/Kolkata' })).data;
-  assert.match(title, /^Calculation - \d\d [A-Z][a-z]{2} \d{4}$/);
+  assert.match(title, /^Bill - \d\d [A-Z][a-z]{2} \d{4}$/);
   assert.equal(status, 'draft');
   assert.equal((await call('POST', `/${id}/complete`, {})).code, 'NO_ITEMS');
   let calc: any;
@@ -318,7 +337,7 @@ test('a bill that can’t be read says so, keeps the photo, and can be tried aga
   assert.equal((await call('POST', `/${calc.id}/bill`, bill())).status, 200);
   await flushBackgroundTasks();
   now = (await call('GET', `/${calc.id}`)).data;
-  assert.deepEqual([now.items.map((i: any) => i.name), now.deletedItems.map((i: any) => i.name), now.totals.grandTotalMinor], [['Typed', 'Eggs'], [], 5200]);
+  assert.deepEqual([now.items.map((i: any) => i.name), now.deletedItems.map((i: any) => i.name), now.totals.grandTotalMinor], [['Typed', 'Eggs'], ['Milk'], 5200], 'what was read before waits in Deleted Items');
   assert.ok(!stored(oldKey));
 
   const failed = await scan(() => Promise.reject(new AiProviderError('upstream', 'secret upstream text')));
@@ -355,7 +374,7 @@ test('the same photo gives the same result every time, and a written line amount
   assert.deepEqual([same.totals.grandTotalMinor, same.items.length, same.deletedItems.length], [172000, 3, 0], 'the user’s correction stays');
 
   const other = await upload(`/${first.id}/bill`, lines('90'), '#123');
-  assert.deepEqual([other.totals.grandTotalMinor, other.items.length, other.deletedItems.map((i: any) => i.name)], [169000, 3, ['Dairy Milk']], 'only what the user had corrected is kept aside');
+  assert.deepEqual([other.totals.grandTotalMinor, other.items.length, other.deletedItems.map((i: any) => i.name)], [169000, 3, ['Rajshree', 'Patel', 'Dairy Milk']], 'every item read before is kept aside, none is lost');
   const theirs = await upload('/scan', lines('100'), '#abc', cookies.bob);
   assert.equal(theirs.totals.grandTotalMinor, 170000, 'one user’s reading is never used for another');
   await Calculation.deleteOne({ _id: theirs.id });
@@ -450,6 +469,8 @@ test('list: search by title, item and date; archive, duplicate, Trash and back',
 
   const copy = (await call('POST', `/${grocery}/duplicate`, undefined, cookies.bob)).data;
   assert.deepEqual([copy.title, copy.totals.grandTotalMinor, copy.file, copy.status], ['Grocery Bill (copy)', 6000, null, 'draft']);
+  await call('PATCH', `/${grocery}`, { buyerName: 'Suresh Kumar', sellerName: 'My Shop' }, cookies.bob);
+  assert.deepEqual([await list('search=suresh'), await list('search=my%20shop')], [['Grocery Bill'], ['Grocery Bill']]);
   await call('POST', `/${grocery}/complete`, {}, cookies.bob);
   assert.deepEqual(await list('view=completed'), ['Grocery Bill']);
   assert.equal((await call('POST', `/${grocery}/archive`, undefined, cookies.bob)).data.status, 'archived');
@@ -462,6 +483,51 @@ test('list: search by title, item and date; archive, duplicate, Trash and back',
   assert.deepEqual([await list('view=trash'), (await list('')).includes('Home (Items)')], [['Home (Items)'], false]);
   await call('POST', `/${home}/restore`, undefined, cookies.bob);
   assert.ok((await list('')).includes('Home (Items)'));
+});
+
+test('bill lists: newest upload first, by period; “last edited” moves only when the user edits', async () => {
+  await Calculation.deleteMany({ ownerId: (await User.findOne({ email: 'bob@example.com' }))!._id });
+  const bob = (method: string, path: string, body?: unknown) => call(method, path, body, cookies.bob);
+  const ids: Record<string, string> = {};
+  const DAY = 86_400_000;
+  for (const [title, days] of [['today', 0], ['5 days', 5], ['20 days', 20], ['45 days', 45], ['150 days', 150], ['300 days', 300], ['500 days', 500]] as const) {
+    ids[title] = (await bob('POST', '/', { title })).data.id;
+    await Calculation.collection.updateOne({ _id: new mongoose.Types.ObjectId(ids[title]) }, { $set: { createdAt: new Date(Date.now() - days * DAY) } });
+  }
+  const list = async (query: string) => (await bob('GET', `/?tz=Asia/Kolkata&${query}`)).data.map((c: any) => c.title);
+  const all = ['today', '5 days', '20 days', '45 days', '150 days', '300 days', '500 days'];
+  assert.deepEqual(await list(''), all, 'without a period, everything however old');
+  for (const [period, count] of [['week', 2], ['1m', 3], ['2m', 4], ['6m', 5], ['1y', 6]] as const) assert.deepEqual(await list(`period=${period}`), all.slice(0, count), period);
+  assert.equal((await bob('GET', '/?period=3d')).status, 400);
+
+  const id = ids['500 days']!;
+  const edited = async () => (await bob('GET', `/${id}`)).data.editedAt;
+  assert.equal(await edited(), null, 'never edited');
+  const first = (await bob('POST', `/${id}/items`, { name: 'Milk', quantity: '1', price: '5' })).data.editedAt;
+  assert.ok(first);
+  await Calculation.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $set: { buyerName: 'Ramesh' } });
+  assert.equal((await bob('POST', `/${id}/complete`, {})).status, 200);
+  await bob('POST', `/${id}/archive`);
+  await bob('POST', `/${id}/unarchive`);
+  await bob('DELETE', `/${id}`);
+  await bob('POST', `/${id}/restore`);
+  assert.equal(await edited(), first, 'saving, archiving, deleting and restoring are not edits');
+  assert.deepEqual(await list(''), all, 'and nothing changes its place in the list');
+  // A bill from before edits were recorded.
+  await Calculation.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $unset: { editedAt: '' } });
+  const before = await edited();
+  assert.ok(before);
+  assert.equal((await bob('DELETE', `/${id}`)).data.editedAt, before, 'deleting an older bill is not an edit either');
+});
+
+test('the seller is typed once: the next bill starts with it, the buyer never', async () => {
+  const { id } = (await call('POST', '/', {}, cookies.bob)).data;
+  await call('PATCH', `/${id}`, { buyerName: 'Ramesh', sellerName: 'My Shop' }, cookies.bob);
+  const next = (await call('POST', '/', {}, cookies.bob)).data;
+  assert.deepEqual([next.sellerName, next.buyerName], ['My Shop', '']);
+  const copy = (await call('POST', `/${id}/duplicate`, undefined, cookies.bob)).data;
+  assert.deepEqual([copy.sellerName, copy.buyerName], ['My Shop', 'Ramesh']);
+  assert.notEqual((await call('POST', '/', {})).data.sellerName, 'My Shop', 'not in someone else’s');
 });
 
 test('deleting for good removes the photo too; scans are limited per account', async () => {

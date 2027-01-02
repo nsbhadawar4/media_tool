@@ -1,18 +1,16 @@
-'use client';
-
-import { Calculator } from 'lucide-react';
-import { CalculationList } from '@/components/calculations/CalculationList';
+import { Upload } from 'lucide-react';
+import { BillPlaces } from '@/components/calculations/BillPlaces';
 import { StartCalculation } from '@/components/calculations/StartCalculation';
 import { PageHeader } from '@/components/ui/PageHeader';
 
-export default function CalculationsPage() {
+export default function UploadBillPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
-        <PageHeader icon={Calculator} title="Smart Calculation" description="Scan a bill, create an item list and calculate the total." />
+        <PageHeader icon={Upload} title="Upload Bill" description="Add a photo of your bill. We make the list and the total for you." />
         <StartCalculation />
       </div>
-      <CalculationList />
+      <BillPlaces />
     </div>
   );
 }

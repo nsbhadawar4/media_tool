@@ -1,24 +1,29 @@
 'use client';
 
 import { useId, useState } from 'react';
+import Link from 'next/link';
 import { CheckCircle2, Save, TriangleAlert } from 'lucide-react';
 import { MAX_TOTAL_MINOR, parseMoney } from 'media-tool-backend/calculationMoney';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
 import { type Calculation, type DetailsInput } from '@/lib/api/calculations';
 import { formatMoney, moneyInput } from '@/lib/calculations/format';
+import { SAVED_PATH } from '@/lib/calculations/paths';
 import { cn } from '@/utils/cn';
 
 interface Props {
   calc: Calculation;
   busy: boolean;
+  /** In the archive or deleted: nothing can be done here. */
   readOnly: boolean;
+  /** The discount, charges and bill total can be typed. */
+  editing: boolean;
   onDetails: (input: DetailsInput) => Promise<boolean>;
   onSave: () => void;
 }
 
-/** The sum, how it compares with the bill's own total, and Save Calculation. */
-export function SummaryCard({ calc, busy, readOnly, onDetails, onSave }: Props) {
+/** The sum, how it compares with the bill's own total, and Save List. */
+export function SummaryCard({ calc, busy, readOnly, editing, onDetails, onSave }: Props) {
   const { totals, currency } = calc;
   if (!totals) return null;
   const money = (minor: number) => formatMoney(minor, currency);
@@ -40,8 +45,7 @@ export function SummaryCard({ calc, busy, readOnly, onDetails, onSave }: Props) 
 
       <TotalNotice calc={calc} />
 
-      {!readOnly && (
-        <>
+      {editing && (
           <details className="mt-4 rounded-xl border border-border" open={extras || undefined}>
             <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2.5 text-[15px] font-medium text-foreground-soft">Discount, extra charges, bill total</summary>
             <div className="space-y-3 border-t border-border p-4">
@@ -50,10 +54,26 @@ export function SummaryCard({ calc, busy, readOnly, onDetails, onSave }: Props) 
               <MoneyField key={`r${calc.receiptTotalMinor}`} label="Total written on the bill" value={calc.receiptTotalMinor} onSave={(value) => onDetails({ receiptTotal: value || null })} />
             </div>
           </details>
+      )}
+      {!readOnly && (
+        <>
           <Button className="mt-5 min-h-13 w-full max-lg:hidden" onClick={onSave} isLoading={busy} disabled={calc.status === 'completed'}>
             {!busy && (calc.status === 'completed' ? <CheckCircle2 aria-hidden className="h-5 w-5" /> : <Save aria-hidden className="h-5 w-5" />)}
-            {calc.status === 'completed' ? 'Saved' : 'Save Calculation'}
+            {calc.status === 'completed' ? 'Saved' : 'Save List'}
           </Button>
+          <p className="mt-3 text-center text-sm text-muted">
+            {calc.status === 'completed' ? (
+              <>
+                This list is kept in{' '}
+                <Link href={SAVED_PATH} className="font-semibold text-accent-2 underline underline-offset-2">
+                  Saved Lists
+                </Link>
+                .
+              </>
+            ) : (
+              'After saving, you will find it in Saved Lists.'
+            )}
+          </p>
         </>
       )}
     </section>

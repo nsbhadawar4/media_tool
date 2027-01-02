@@ -13,23 +13,22 @@ export function MediaViewerModals({ viewer }: { viewer: MediaViewerState }) {
     goNextImage,
     goPrevImage,
     imageIndex,
-    totalImages,
-    neighbourImageUrls,
+    images,
+    imageStep,
   } = viewer;
 
   if (!activeMedia) return null;
 
   if (activeMedia.fileType === 'image') {
+    // No key: the viewer stays open while its images slide.
     return (
       <ImageViewerModal
-        key={activeMedia.id}
-        media={activeMedia}
+        images={images}
         index={imageIndex}
-        total={totalImages}
+        step={imageStep}
         onClose={close}
         onNext={goNextImage}
         onPrev={goPrevImage}
-        preloadUrls={neighbourImageUrls}
       />
     );
   }

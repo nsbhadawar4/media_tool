@@ -1,4 +1,4 @@
-import type { CalculationItem, CalculationStatus } from '@/lib/api/calculations';
+import type { CalculationItem, CalculationPeriod, CalculationStatus } from '@/lib/api/calculations';
 
 /** 47500 → "₹475", 12050 → "₹120.50". */
 export function formatMoney(minor: number, currency: string): string {
@@ -19,6 +19,26 @@ export function dayLabel(iso: string, now = new Date()): string {
   const ago = Math.round((day(now) - day(date)) / 86_400_000);
   return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
+
+const show = (iso: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', options).format(new Date(iso));
+/** "3:05 pm" */
+const clock = (iso: string) => show(iso, { hour: 'numeric', minute: '2-digit', hour12: true });
+/** "Sat, 2 Jan 2027" */
+export const fullDate = (iso: string) => `${show(iso, { weekday: 'short' })}, ${show(iso, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+/** "Sat, 2 Jan 2027, 3:05 pm" */
+export const fullDateTime = (iso: string) => `${fullDate(iso)}, ${clock(iso)}`;
+/** "Today, 3:05 pm" */
+export const recentDateTime = (iso: string, now = new Date()) => `${dayLabel(iso, now)}, ${clock(iso)}`;
+
+/** How far back the bill lists go; the server works out the dates. */
+export const PERIODS: ReadonlyArray<{ value: CalculationPeriod; label: string }> = [
+  { value: 'all', label: 'All time' },
+  { value: 'week', label: 'Last 1 week' },
+  { value: '1m', label: 'Last 1 month' },
+  { value: '2m', label: 'Last 2 months' },
+  { value: '6m', label: 'Last 6 months' },
+  { value: '1y', label: 'Last 1 year' },
+];
 
 export const itemsLabel = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
 
